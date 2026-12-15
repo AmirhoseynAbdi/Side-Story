@@ -13,6 +13,7 @@ import {
   LogIn,
   LogOut,
   Music,
+  Palette,
   Pencil,
   Play,
   RotateCcw,
@@ -47,6 +48,8 @@ import {
   RetroMenuMusicSnapshot,
   retroMenuMusicEngine,
 } from '../services/retroMenuMusicEngine';
+import { COLOR_THEMES, resolveColorTheme } from '../services/themeService';
+import { ColorThemeId } from '../types';
 import { useAuth } from '../context/AuthContext';
 
 interface StoryPackLibraryProps {
@@ -54,6 +57,8 @@ interface StoryPackLibraryProps {
   packVersion: number;
   isMusicMuted?: boolean;
   onToggleMenuMusic?: () => void;
+  activeColorTheme?: ColorThemeId;
+  onChangeColorTheme?: (theme: ColorThemeId) => void;
   onOpenAuth: () => void;
   onOpenPackMenu: (packId: string) => Promise<void>;
   onEditPackStudio: (packId: string) => Promise<void>;
@@ -93,12 +98,17 @@ export const StoryPackLibrary: React.FC<StoryPackLibraryProps> = ({
   packVersion,
   isMusicMuted = false,
   onToggleMenuMusic,
+  activeColorTheme,
+  onChangeColorTheme,
   onOpenAuth,
   onOpenPackMenu,
   onEditPackStudio,
   onLibraryMutated,
 }) => {
   const { account, cloudSyncState, profilesVersion, signOutAccount } = useAuth();
+  const currentTheme = resolveColorTheme(activeColorTheme);
+  const [isThemeMenuOpen, setIsThemeMenuOpen] = useState(false);
+  const themeMenuRef = useRef<HTMLDivElement | null>(null);
   const [musicSnapshot, setMusicSnapshot] = useState<RetroMenuMusicSnapshot>(() =>
     retroMenuMusicEngine.getSnapshot()
   );
@@ -152,6 +162,24 @@ export const StoryPackLibrary: React.FC<StoryPackLibraryProps> = ({
       setPacks(storyPackLibraryService.listPacks());
     });
   }, []);
+
+  useEffect(() => {
+    if (!isThemeMenuOpen) return;
+    const handlePointerDown = (event: MouseEvent) => {
+      if (themeMenuRef.current && !themeMenuRef.current.contains(event.target as Node)) {
+        setIsThemeMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setIsThemeMenuOpen(false);
+    };
+    window.addEventListener('mousedown', handlePointerDown);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('mousedown', handlePointerDown);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isThemeMenuOpen]);
 
   const packSaveSummaries = useMemo(() => {
     void profilesVersion;
@@ -415,10 +443,19 @@ export const StoryPackLibrary: React.FC<StoryPackLibraryProps> = ({
         className="fixed inset-0 bg-cover bg-center opacity-25 pointer-events-none"
         style={{ backgroundImage: `url("${GENERATED_ASSETS.realmBackdrop}")` }}
       />
-      <div className="fixed inset-0 bg-gradient-to-b from-[#0d0a08]/88 via-[#120f0c]/82 to-[#0d0a08]/96 pointer-events-none" />
+      <div
+        className="fixed inset-0 pointer-events-none transition-all duration-300"
+        style={{
+          background:
+            currentTheme.id === 'classic'
+              ? 'linear-gradient(180deg, rgba(13, 10, 8, 0.88) 0%, rgba(18, 15, 12, 0.82) 50%, rgba(13, 10, 8, 0.96) 100%)'
+              : currentTheme.stageBackdropCss,
+          opacity: currentTheme.id === 'classic' ? 1 : 0.9,
+        }}
+      />
 
       <div className="relative z-10 w-full max-w-6xl mx-auto flex flex-col flex-1">
-        {/* Top Bar: Dungeon Agent Engine Wordmark + Music & Account */}
+        {/* Top Bar: Side Story Engine Wordmark + Theme, Music & Account */}
         <header className="w-full flex flex-wrap items-center justify-between gap-3 pb-5 border-b border-[#e8ce9e]/12">
           <div className="flex items-center gap-3 min-w-0">
             <svg
@@ -430,20 +467,20 @@ export const StoryPackLibrary: React.FC<StoryPackLibraryProps> = ({
               shapeRendering="crispEdges"
               className="shrink-0"
             >
-              <rect x="7" y="1" width="2" height="2" fill="#dfb563" />
-              <rect x="5" y="3" width="2" height="2" fill="#dfb563" />
-              <rect x="9" y="3" width="2" height="2" fill="#dfb563" />
-              <rect x="3" y="5" width="2" height="2" fill="#dfb563" />
-              <rect x="11" y="5" width="2" height="2" fill="#dfb563" />
-              <rect x="1" y="7" width="2" height="2" fill="#f7dc9c" />
-              <rect x="13" y="7" width="2" height="2" fill="#f7dc9c" />
-              <rect x="3" y="9" width="2" height="2" fill="#b88836" />
-              <rect x="11" y="9" width="2" height="2" fill="#b88836" />
-              <rect x="5" y="11" width="2" height="2" fill="#b88836" />
-              <rect x="9" y="11" width="2" height="2" fill="#b88836" />
-              <rect x="7" y="13" width="2" height="2" fill="#8f6722" />
-              <rect x="6" y="6" width="4" height="4" fill="#f7dc9c" />
-              <rect x="7" y="7" width="2" height="2" fill="#cf564e" />
+              <rect x="7" y="1" width="2" height="2" fill={currentTheme.tokens.accent} />
+              <rect x="5" y="3" width="2" height="2" fill={currentTheme.tokens.accent} />
+              <rect x="9" y="3" width="2" height="2" fill={currentTheme.tokens.accent} />
+              <rect x="3" y="5" width="2" height="2" fill={currentTheme.tokens.accent} />
+              <rect x="11" y="5" width="2" height="2" fill={currentTheme.tokens.accent} />
+              <rect x="1" y="7" width="2" height="2" fill={currentTheme.tokens.accentHover} />
+              <rect x="13" y="7" width="2" height="2" fill={currentTheme.tokens.accentHover} />
+              <rect x="3" y="9" width="2" height="2" fill={currentTheme.tokens.accentDeep} />
+              <rect x="11" y="9" width="2" height="2" fill={currentTheme.tokens.accentDeep} />
+              <rect x="5" y="11" width="2" height="2" fill={currentTheme.tokens.accentDeep} />
+              <rect x="9" y="11" width="2" height="2" fill={currentTheme.tokens.accentDeep} />
+              <rect x="7" y="13" width="2" height="2" fill={currentTheme.tokens.accentDeep} />
+              <rect x="6" y="6" width="4" height="4" fill={currentTheme.tokens.accentHover} />
+              <rect x="7" y="7" width="2" height="2" fill={currentTheme.tokens.accentSecondary} />
             </svg>
             <div className="flex items-baseline gap-2.5 min-w-0">
               <span
@@ -460,6 +497,109 @@ export const StoryPackLibrary: React.FC<StoryPackLibraryProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
+            {onChangeColorTheme && (
+              <div ref={themeMenuRef} className="relative">
+                <button
+                  type="button"
+                  data-testid="library-theme-btn"
+                  aria-expanded={isThemeMenuOpen}
+                  aria-haspopup="dialog"
+                  onClick={() => {
+                    audioService.playUiSound('click');
+                    setIsThemeMenuOpen((open) => !open);
+                  }}
+                  className="inline-flex items-center gap-2 text-xs bg-[#1b1612]/90 hover:bg-[#241d17] border border-[#e8ce9e]/18 rounded-full px-4 py-2 text-[#f4ead5] transition-colors cursor-pointer whitespace-nowrap shadow-sm"
+                >
+                  <span
+                    className="w-4 h-3 rounded-full border border-white/25 shrink-0"
+                    style={{ background: currentTheme.previewGradientCss }}
+                    aria-hidden="true"
+                  />
+                  <Palette size={13} className="text-[#dfb563] shrink-0" />
+                  <span className="font-medium">{currentTheme.name}</span>
+                </button>
+
+                {isThemeMenuOpen && (
+                  <div
+                    role="dialog"
+                    aria-label="Choose Color Theme"
+                    data-testid="library-theme-popover"
+                    className="absolute right-0 mt-2 w-[310px] sm:w-[360px] max-w-[calc(100vw-2rem)] z-50 bg-[#1b1612] border border-[#dfb563]/40 rounded-3xl p-4 shadow-2xl space-y-3"
+                  >
+                    <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#e8ce9e]/12">
+                      <div>
+                        <div className="text-xs font-serif font-semibold text-[#f4ead5]">
+                          Color Palette Theme
+                        </div>
+                        <div className="text-[10px] text-[#9d8e77]">
+                          Applies live across library, gameplay &amp; studio
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        aria-label="Close theme picker"
+                        onClick={() => setIsThemeMenuOpen(false)}
+                        className="p-1.5 rounded-full text-[#9d8e77] hover:text-[#f4ead5] hover:bg-[#241d17] cursor-pointer"
+                      >
+                        <X size={14} />
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2 max-h-[min(460px,68vh)] overflow-y-auto no-scrollbar pr-0.5">
+                      {COLOR_THEMES.map((theme) => {
+                        const isSelected = currentTheme.id === theme.id;
+                        return (
+                          <button
+                            key={theme.id}
+                            type="button"
+                            data-testid={`quick-theme-${theme.id}`}
+                            aria-pressed={isSelected}
+                            onClick={() => {
+                              audioService.playUiSound('click');
+                              onChangeColorTheme(theme.id);
+                            }}
+                            className={`overflow-hidden rounded-2xl border text-left transition-colors cursor-pointer flex flex-col ${
+                              isSelected
+                                ? 'bg-[#241d17] border-[#dfb563] text-[#f4ead5]'
+                                : 'bg-[#120f0c] border-[#e8ce9e]/14 text-[#ddd0b8] hover:border-[#dfb563]/45 hover:text-[#f4ead5]'
+                            }`}
+                          >
+                            <div
+                              className="h-3 w-full shrink-0 border-b border-black/35"
+                              style={{ background: theme.previewGradientCss }}
+                            />
+                            <div className="px-2.5 py-2 flex flex-col gap-1">
+                              <div className="flex items-center justify-between gap-1">
+                                <span className="text-[11px] font-semibold truncate">
+                                  {theme.name}
+                                </span>
+                                {isSelected ? (
+                                  <Check size={11} className="text-[#dfb563] shrink-0" />
+                                ) : (
+                                  <span className="font-mono text-[9px] text-[#9d8e77]">
+                                    {theme.studyIndex || '00'}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="flex items-center gap-1">
+                                {theme.stops.map((stop, idx) => (
+                                  <span
+                                    key={`${theme.id}-quick-stop-${idx}`}
+                                    className="w-2.5 h-2.5 rounded-full border border-white/20 shrink-0"
+                                    style={{ backgroundColor: stop.hex }}
+                                  />
+                                ))}
+                              </div>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
             <button
               type="button"
               data-testid="library-music-toggle-btn"
@@ -478,7 +618,7 @@ export const StoryPackLibrary: React.FC<StoryPackLibraryProps> = ({
                 }
                 if (onToggleMenuMusic) onToggleMenuMusic();
               }}
-              className={`inline-flex items-center gap-2 text-xs bg-[#1b1612]/90 hover:bg-[#241d17] rounded-xl px-3.5 py-2 transition-colors cursor-pointer whitespace-nowrap shadow-sm ${
+              className={`inline-flex items-center gap-2 text-xs bg-[#1b1612]/90 hover:bg-[#241d17] border border-[#e8ce9e]/14 rounded-full px-4 py-2 transition-colors cursor-pointer whitespace-nowrap shadow-sm ${
                 isMusicMuted
                   ? 'text-[#9d8e77] hover:text-[#ddd0b8]'
                   : 'text-[#f4ead5]'
@@ -499,7 +639,7 @@ export const StoryPackLibrary: React.FC<StoryPackLibraryProps> = ({
             </button>
 
             {account ? (
-              <div className="flex items-center gap-3 text-xs text-[#ddd0b8] bg-[#1b1612]/90 rounded-xl px-3.5 py-2 shadow-sm">
+              <div className="flex items-center gap-3 text-xs text-[#ddd0b8] bg-[#1b1612]/90 border border-[#e8ce9e]/14 rounded-full px-4 py-2 shadow-sm">
                 <div className="flex items-center gap-2 min-w-0">
                   <User size={13} className="text-[#dfb563] shrink-0" />
                   <span className="font-medium text-[#f4ead5] truncate max-w-[140px]">
@@ -528,7 +668,7 @@ export const StoryPackLibrary: React.FC<StoryPackLibraryProps> = ({
                 </button>
               </div>
             ) : (
-              <div className="flex items-center gap-3 text-xs text-[#b6a68d] bg-[#1b1612]/90 rounded-xl px-3.5 py-2 shadow-sm">
+              <div className="flex items-center gap-3 text-xs text-[#b6a68d] bg-[#1b1612]/90 border border-[#e8ce9e]/14 rounded-full px-4 py-2 shadow-sm">
                 <span className="whitespace-nowrap">Guest Mode</span>
                 <button
                   type="button"
@@ -569,9 +709,9 @@ export const StoryPackLibrary: React.FC<StoryPackLibraryProps> = ({
                 setDrawer((cur) => (cur === 'import' ? 'none' : 'import'));
               }}
               aria-expanded={drawer === 'import'}
-              className={`min-h-[42px] px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap shadow-sm ${
+              className={`min-h-[42px] px-5 py-2 rounded-full text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap shadow-sm border border-[#e8ce9e]/16 ${
                 drawer === 'import'
-                  ? 'bg-[#2a2117] text-[#dfb563]'
+                  ? 'bg-[#2a2117] text-[#dfb563] border-[#dfb563]/45'
                   : 'bg-[#1b1612] hover:bg-[#241d17] text-[#ddd0b8] hover:text-[#f4ead5]'
               }`}
             >
@@ -588,7 +728,7 @@ export const StoryPackLibrary: React.FC<StoryPackLibraryProps> = ({
                 setDrawer((cur) => (cur === 'create' ? 'none' : 'create'));
               }}
               aria-expanded={drawer === 'create'}
-              className="min-h-[42px] px-4 py-2 rounded-xl bg-[#dfb563] hover:bg-[#ecc981] text-[#120f0c] text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap shadow-md"
+              className="min-h-[42px] px-5 py-2 rounded-full bg-[#dfb563] hover:bg-[#ecc981] text-[#120f0c] text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap shadow-md"
             >
               <FolderPlus size={14} />
               <span>New Story Pack</span>
@@ -601,7 +741,7 @@ export const StoryPackLibrary: React.FC<StoryPackLibraryProps> = ({
           <div
             role="status"
             data-testid="library-feedback"
-            className={`mb-5 px-4 py-3 rounded-xl text-xs flex items-center justify-between gap-3 shadow-md ${
+            className={`mb-5 px-5 py-3 rounded-full text-xs flex items-center justify-between gap-3 shadow-md ${
               feedback.ok
                 ? 'bg-[#1b221c] text-[#c9ebd3]'
                 : 'bg-[#261615] text-[#f4c6c3]'
@@ -631,7 +771,7 @@ export const StoryPackLibrary: React.FC<StoryPackLibraryProps> = ({
           <form
             data-testid="library-create-form"
             onSubmit={handleCreateSubmit}
-            className="mb-6 bg-[#1b1612] border border-[#dfb563]/35 rounded-2xl p-5 space-y-4"
+            className="mb-6 bg-[#1b1612] border border-[#dfb563]/35 rounded-3xl p-6 space-y-4 shadow-xl"
           >
             <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#e8ce9e]/12">
               <div>
@@ -646,7 +786,7 @@ export const StoryPackLibrary: React.FC<StoryPackLibraryProps> = ({
                 type="button"
                 aria-label="Close create panel"
                 onClick={() => setDrawer('none')}
-                className="p-1.5 rounded-lg text-[#9d8e77] hover:text-[#f4ead5] hover:bg-[#241d17] cursor-pointer"
+                className="p-1.5 rounded-full text-[#9d8e77] hover:text-[#f4ead5] hover:bg-[#241d17] cursor-pointer"
               >
                 <X size={16} />
               </button>
@@ -667,7 +807,7 @@ export const StoryPackLibrary: React.FC<StoryPackLibraryProps> = ({
                   setNewTemplate('DEFAULT_COPY');
                   setCreateError(null);
                 }}
-                className="px-2.5 py-1 rounded-lg bg-[#241d17] hover:bg-[#31271e] border border-[#dfb563]/30 text-[11px] font-semibold text-[#ecc981] transition-colors cursor-pointer"
+                className="px-3.5 py-1.5 rounded-full bg-[#241d17] hover:bg-[#31271e] border border-[#dfb563]/30 text-[11px] font-semibold text-[#ecc981] transition-colors cursor-pointer"
               >
                 Batman · Gotham: Nocturne of Shadows
               </button>
@@ -684,7 +824,7 @@ export const StoryPackLibrary: React.FC<StoryPackLibraryProps> = ({
                   setNewTemplate('DEFAULT_COPY');
                   setCreateError(null);
                 }}
-                className="px-2.5 py-1 rounded-lg bg-[#241d17] hover:bg-[#31271e] border border-[#e8ce9e]/18 text-[11px] font-medium text-[#ddd0b8] transition-colors cursor-pointer"
+                className="px-3.5 py-1.5 rounded-full bg-[#241d17] hover:bg-[#31271e] border border-[#e8ce9e]/18 text-[11px] font-medium text-[#ddd0b8] transition-colors cursor-pointer"
               >
                 Super Mario: Star Kingdom
               </button>
@@ -785,7 +925,7 @@ export const StoryPackLibrary: React.FC<StoryPackLibraryProps> = ({
               <button
                 type="button"
                 onClick={() => setDrawer('none')}
-                className="min-h-[38px] px-4 py-2 rounded-xl bg-[#241d17] hover:bg-[#2d251d] border border-[#e8ce9e]/14 text-xs font-medium text-[#ddd0b8] cursor-pointer"
+                className="min-h-[38px] px-5 py-2 rounded-full bg-[#241d17] hover:bg-[#2d251d] border border-[#e8ce9e]/14 text-xs font-medium text-[#ddd0b8] cursor-pointer"
               >
                 Cancel
               </button>
@@ -793,7 +933,7 @@ export const StoryPackLibrary: React.FC<StoryPackLibraryProps> = ({
                 type="submit"
                 data-testid="create-pack-submit-btn"
                 disabled={isCreating}
-                className="min-h-[38px] px-4 py-2 rounded-xl bg-[#dfb563] hover:bg-[#ecc981] text-[#120f0c] text-xs font-semibold flex items-center gap-2 cursor-pointer disabled:opacity-60"
+                className="min-h-[38px] px-5 py-2 rounded-full bg-[#dfb563] hover:bg-[#ecc981] text-[#120f0c] text-xs font-semibold flex items-center gap-2 cursor-pointer disabled:opacity-60"
               >
                 {isCreating ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
                 <span>Create Story Pack</span>
@@ -806,7 +946,7 @@ export const StoryPackLibrary: React.FC<StoryPackLibraryProps> = ({
         {drawer === 'import' && (
           <div
             data-testid="library-import-panel"
-            className="mb-6 bg-[#1b1612] border border-[#dfb563]/35 rounded-2xl p-5 space-y-4"
+            className="mb-6 bg-[#1b1612] border border-[#dfb563]/35 rounded-3xl p-6 space-y-4 shadow-xl"
           >
             <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#e8ce9e]/12">
               <div>
@@ -821,7 +961,7 @@ export const StoryPackLibrary: React.FC<StoryPackLibraryProps> = ({
                 type="button"
                 aria-label="Close import panel"
                 onClick={() => setDrawer('none')}
-                className="p-1.5 rounded-lg text-[#9d8e77] hover:text-[#f4ead5] hover:bg-[#241d17] cursor-pointer"
+                className="p-1.5 rounded-full text-[#9d8e77] hover:text-[#f4ead5] hover:bg-[#241d17] cursor-pointer"
               >
                 <X size={16} />
               </button>
@@ -840,7 +980,7 @@ export const StoryPackLibrary: React.FC<StoryPackLibraryProps> = ({
                 data-testid="library-import-file-btn"
                 onClick={() => importFileInputRef.current?.click()}
                 disabled={isReadingImport}
-                className="min-h-[40px] px-4 py-2 rounded-xl bg-[#241d17] hover:bg-[#2d251d] border border-[#e8ce9e]/18 text-xs font-semibold text-[#f4ead5] flex items-center gap-2 cursor-pointer"
+                className="min-h-[40px] px-5 py-2 rounded-full bg-[#241d17] hover:bg-[#2d251d] border border-[#e8ce9e]/18 text-xs font-semibold text-[#f4ead5] flex items-center gap-2 cursor-pointer"
               >
                 {isReadingImport ? (
                   <Loader2 size={14} className="animate-spin text-[#dfb563]" />
@@ -906,7 +1046,7 @@ export const StoryPackLibrary: React.FC<StoryPackLibraryProps> = ({
                         data-testid="library-confirm-import-add-btn"
                         disabled={isImporting}
                         onClick={() => void handleConfirmImport(false)}
-                        className="min-h-[38px] px-4 py-2 rounded-xl bg-[#241d17] hover:bg-[#2d251d] border border-[#e8ce9e]/18 text-xs font-semibold text-[#f4ead5] cursor-pointer"
+                        className="min-h-[38px] px-5 py-2 rounded-full bg-[#241d17] hover:bg-[#2d251d] border border-[#e8ce9e]/18 text-xs font-semibold text-[#f4ead5] cursor-pointer"
                       >
                         Add to Library
                       </button>
@@ -915,7 +1055,7 @@ export const StoryPackLibrary: React.FC<StoryPackLibraryProps> = ({
                         data-testid="library-confirm-import-open-btn"
                         disabled={isImporting}
                         onClick={() => void handleConfirmImport(true)}
-                        className="min-h-[38px] px-4 py-2 rounded-xl bg-[#dfb563] hover:bg-[#ecc981] text-[#120f0c] text-xs font-semibold cursor-pointer"
+                        className="min-h-[38px] px-5 py-2 rounded-full bg-[#dfb563] hover:bg-[#ecc981] text-[#120f0c] text-xs font-semibold cursor-pointer"
                       >
                         Import &amp; Open
                       </button>
@@ -963,9 +1103,9 @@ export const StoryPackLibrary: React.FC<StoryPackLibraryProps> = ({
                 <article
                   key={pack.id}
                   data-testid={`story-pack-card-${pack.id}`}
-                  className={`bg-[#1b1612]/96 rounded-2xl overflow-hidden flex flex-col justify-between border transition-colors ${
+                  className={`bg-[#1b1612]/96 rounded-3xl overflow-hidden flex flex-col justify-between border transition-colors shadow-lg ${
                     isActive
-                      ? 'border-[#dfb563]/60'
+                      ? 'border-[#dfb563]/65'
                       : 'border-[#e8ce9e]/14 hover:border-[#dfb563]/40'
                   }`}
                 >
@@ -1040,14 +1180,14 @@ export const StoryPackLibrary: React.FC<StoryPackLibraryProps> = ({
                         <button
                           type="button"
                           onClick={() => setEditingMetaId(null)}
-                          className="px-3 py-1.5 rounded-lg bg-[#241d17] text-xs text-[#b6a68d] hover:text-[#f4ead5] cursor-pointer"
+                          className="px-4 py-1.5 rounded-full bg-[#241d17] text-xs text-[#b6a68d] hover:text-[#f4ead5] cursor-pointer"
                         >
                           Cancel
                         </button>
                         <button
                           type="button"
                           onClick={() => void handleSaveMeta(pack.id)}
-                          className="px-3 py-1.5 rounded-lg bg-[#dfb563] hover:bg-[#ecc981] text-[#120f0c] text-xs font-semibold cursor-pointer"
+                          className="px-4 py-1.5 rounded-full bg-[#dfb563] hover:bg-[#ecc981] text-[#120f0c] text-xs font-semibold cursor-pointer"
                         >
                           Save
                         </button>
@@ -1102,7 +1242,7 @@ export const StoryPackLibrary: React.FC<StoryPackLibraryProps> = ({
                   {!isEditing && (
                     <div className="space-y-2.5 pt-1">
                       {isConfirming ? (
-                        <div className="p-3 rounded-xl bg-[#120f0c] border border-[#cf564e]/35 space-y-2">
+                        <div className="p-3.5 rounded-2xl bg-[#120f0c] border border-[#cf564e]/35 space-y-2">
                           <p className="text-[11px] text-[#f4c6c3]">
                             {isConfirming === 'delete'
                               ? `Delete "${pack.manifest.name}" and its isolated saves?`
@@ -1113,14 +1253,14 @@ export const StoryPackLibrary: React.FC<StoryPackLibraryProps> = ({
                               type="button"
                               data-testid={`confirm-${isConfirming}-pack-${pack.id}`}
                               onClick={() => void handleConfirmDeleteOrReset(pack, isConfirming)}
-                              className="flex-1 min-h-[34px] px-3 py-1.5 rounded-lg bg-[#a13c35] hover:bg-[#b7463e] text-[#f4ead5] text-xs font-semibold cursor-pointer"
+                              className="flex-1 min-h-[34px] px-4 py-1.5 rounded-full bg-[#a13c35] hover:bg-[#b7463e] text-[#f4ead5] text-xs font-semibold cursor-pointer"
                             >
                               {isConfirming === 'delete' ? 'Delete Pack' : 'Reset Defaults'}
                             </button>
                             <button
                               type="button"
                               onClick={() => setConfirmAction(null)}
-                              className="px-3 min-h-[34px] py-1.5 rounded-lg bg-[#241d17] text-xs text-[#b6a68d] hover:text-[#f4ead5] cursor-pointer"
+                              className="px-4 min-h-[34px] py-1.5 rounded-full bg-[#241d17] text-xs text-[#b6a68d] hover:text-[#f4ead5] cursor-pointer"
                             >
                               Cancel
                             </button>
@@ -1135,7 +1275,7 @@ export const StoryPackLibrary: React.FC<StoryPackLibraryProps> = ({
                               aria-label={`Open ${pack.manifest.name}`}
                               disabled={Boolean(busyPackId)}
                               onClick={() => void handleOpenPack(pack.id)}
-                              className={`flex-1 min-h-[42px] px-4 py-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap disabled:opacity-60 ${
+                              className={`flex-1 min-h-[42px] px-5 py-2 rounded-full text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap disabled:opacity-60 ${
                                 isActive
                                   ? 'bg-[#dfb563] hover:bg-[#ecc981] text-[#120f0c]'
                                   : 'bg-[#261e17] hover:bg-[#dfb563] text-[#f4ead5] hover:text-[#120f0c]'
@@ -1155,7 +1295,7 @@ export const StoryPackLibrary: React.FC<StoryPackLibraryProps> = ({
                               aria-label={`Edit ${pack.manifest.name} in Studio`}
                               disabled={Boolean(busyPackId)}
                               onClick={() => void handleEditPack(pack.id)}
-                              className="min-h-[42px] px-3.5 py-2 rounded-xl bg-[#261e17] hover:bg-[#33291f] text-[#ddd0b8] hover:text-[#f4ead5] text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                              className="min-h-[42px] px-4 py-2 rounded-full bg-[#261e17] hover:bg-[#33291f] text-[#ddd0b8] hover:text-[#f4ead5] text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
                             >
                               <Wrench size={13} className="text-[#dfb563]" />
                               <span>Edit</span>

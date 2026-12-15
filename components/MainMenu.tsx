@@ -155,7 +155,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
               type="button"
               data-testid="menu-back-to-library-btn"
               onClick={() => handleAction(onBackToLibrary)}
-              className="inline-flex items-center gap-2 text-xs bg-[#1b1612]/94 border border-[#e8ce9e]/18 hover:border-[#dfb563]/60 text-[#f4ead5] rounded-xl px-3.5 py-2 transition-colors cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-2 text-xs bg-[#1b1612]/94 border border-[#e8ce9e]/18 hover:border-[#dfb563]/60 text-[#f4ead5] rounded-full px-4 py-2 transition-colors cursor-pointer whitespace-nowrap"
             >
               <ArrowLeft size={13} className="text-[#dfb563] shrink-0" />
               <span className="font-medium">Story Library</span>
@@ -181,7 +181,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                 onToggleMenuMusic();
               }
             }}
-            className={`inline-flex items-center gap-2 text-xs bg-[#1b1612]/94 border rounded-xl px-3.5 py-2 transition-colors cursor-pointer whitespace-nowrap ${
+            className={`inline-flex items-center gap-2 text-xs bg-[#1b1612]/94 border rounded-full px-4 py-2 transition-colors cursor-pointer whitespace-nowrap ${
               isMusicMuted
                 ? 'border-[#e8ce9e]/14 text-[#9d8e77] hover:text-[#ddd0b8]'
                 : 'border-[#dfb563]/35 text-[#f4ead5] hover:border-[#dfb563]/65'
@@ -203,7 +203,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
         </div>
 
         {account ? (
-          <div className="flex items-center gap-3 text-xs text-[#ddd0b8] bg-[#1b1612]/94 border border-[#e8ce9e]/16 rounded-xl px-3.5 py-2">
+          <div className="flex items-center gap-3 text-xs text-[#ddd0b8] bg-[#1b1612]/94 border border-[#e8ce9e]/16 rounded-full px-4 py-2">
             <div className="flex items-center gap-2 min-w-0">
               <User size={13} className="text-[#dfb563] shrink-0" />
               <span className="font-medium text-[#f4ead5] truncate max-w-[160px]">
@@ -230,7 +230,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
             </button>
           </div>
         ) : (
-          <div className="flex items-center gap-3 text-xs text-[#b6a68d] bg-[#1b1612]/94 border border-[#e8ce9e]/16 rounded-xl px-3.5 py-2">
+          <div className="flex items-center gap-3 text-xs text-[#b6a68d] bg-[#1b1612]/94 border border-[#e8ce9e]/16 rounded-full px-4 py-2">
             <span className="whitespace-nowrap">Guest Mode · Local Saves</span>
             <button
               type="button"
@@ -386,7 +386,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                     : onContinueProfile(quickPlayProfile.profileId)
                 )
               }
-              className="w-full min-h-[48px] py-3 px-5 pixel-btn-gold bg-[#dfb563] hover:bg-[#ecc981] text-[#120f0c] font-serif font-bold text-xs sm:text-sm tracking-wide flex items-center justify-center gap-2.5 transition-colors cursor-pointer whitespace-nowrap"
+              className="w-full min-h-[48px] py-3 px-6 rounded-full pixel-btn-gold bg-[#dfb563] hover:bg-[#ecc981] text-[#120f0c] font-serif font-bold text-xs sm:text-sm tracking-wide flex items-center justify-center gap-2.5 transition-colors cursor-pointer whitespace-nowrap"
             >
               {quickPlayProfile.isEmpty ? <Plus size={16} /> : <Play size={15} />}
               <span>
@@ -488,7 +488,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                     data-testid={`profile-start-${profile.profileId}`}
                     data-start={isPrimaryCta ? 'true' : undefined}
                     onClick={() => handleAction(() => onStartNewProfile(profile.profileId))}
-                    className={`w-full min-h-[42px] py-2.5 px-4 font-semibold text-xs tracking-wide flex items-center justify-center gap-2 transition-colors cursor-pointer active:scale-[0.99] whitespace-nowrap ${
+                    className={`w-full min-h-[42px] py-2.5 px-5 rounded-full font-semibold text-xs tracking-wide flex items-center justify-center gap-2 transition-colors cursor-pointer active:scale-[0.99] whitespace-nowrap ${
                       isPrimaryCta
                         ? 'bg-[#dfb563] hover:bg-[#ecc981] text-[#120f0c]'
                         : 'bg-[#241d17] hover:bg-[#dfb563] text-[#f4ead5] hover:text-[#120f0c]'
@@ -510,14 +510,14 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                           setPendingConfirm(null);
                           handleAction(() => onStartNewProfile(profile.profileId));
                         }}
-                        className="flex-1 min-h-[40px] py-2 px-3 bg-[#dfb563] hover:bg-[#ecc981] text-[#120f0c] font-semibold text-xs cursor-pointer transition-colors whitespace-nowrap"
+                        className="flex-1 min-h-[40px] py-2 px-4 rounded-full bg-[#dfb563] hover:bg-[#ecc981] text-[#120f0c] font-semibold text-xs cursor-pointer transition-colors whitespace-nowrap"
                       >
                         Start Fresh
                       </button>
                       <button
                         type="button"
                         onClick={() => setPendingConfirm(null)}
-                        className="min-h-[40px] py-2 px-3 bg-[#241d17] hover:bg-[#2d251d] text-[#ddd0b8] text-xs font-medium cursor-pointer transition-colors whitespace-nowrap"
+                        className="min-h-[40px] py-2 px-4 rounded-full bg-[#241d17] hover:bg-[#2d251d] text-[#ddd0b8] text-xs font-medium cursor-pointer transition-colors whitespace-nowrap"
                       >
                         Cancel
                       </button>
@@ -538,14 +538,14 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                           setPendingConfirm(null);
                           refreshProfiles();
                         }}
-                        className="flex-1 min-h-[40px] py-2 px-3 rounded-xl bg-[#2d1716] hover:bg-[#3a1d1c] text-[#f4c0bc] border border-[#cf564e]/45 font-semibold text-xs cursor-pointer transition-colors whitespace-nowrap"
+                        className="flex-1 min-h-[40px] py-2 px-4 rounded-full bg-[#2d1716] hover:bg-[#3a1d1c] text-[#f4c0bc] border border-[#cf564e]/45 font-semibold text-xs cursor-pointer transition-colors whitespace-nowrap"
                       >
                         Delete
                       </button>
                       <button
                         type="button"
                         onClick={() => setPendingConfirm(null)}
-                        className="min-h-[40px] py-2 px-3 rounded-xl bg-[#241d17] hover:bg-[#2d251d] text-[#ddd0b8] border border-[#e8ce9e]/14 text-xs font-medium cursor-pointer transition-colors whitespace-nowrap"
+                        className="min-h-[40px] py-2 px-4 rounded-full bg-[#241d17] hover:bg-[#2d251d] text-[#ddd0b8] border border-[#e8ce9e]/14 text-xs font-medium cursor-pointer transition-colors whitespace-nowrap"
                       >
                         Cancel
                       </button>
@@ -558,7 +558,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                       data-testid={`profile-continue-${profile.profileId}`}
                       data-start={isPrimaryCta ? 'true' : undefined}
                       onClick={() => handleAction(() => onContinueProfile(profile.profileId))}
-                      className={`w-full min-h-[42px] py-2.5 px-4 rounded-xl font-semibold text-xs tracking-wide flex items-center justify-center gap-2 transition-colors cursor-pointer active:scale-[0.99] whitespace-nowrap ${
+                      className={`w-full min-h-[42px] py-2.5 px-5 rounded-full font-semibold text-xs tracking-wide flex items-center justify-center gap-2 transition-colors cursor-pointer active:scale-[0.99] whitespace-nowrap ${
                         isPrimaryCta
                           ? 'bg-[#dfb563] hover:bg-[#ecc981] text-[#120f0c]'
                           : 'bg-[#241d17] hover:bg-[#dfb563] text-[#f4ead5] hover:text-[#120f0c] border border-[#dfb563]/35'
@@ -576,7 +576,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                           audioService.playUiSound('click');
                           setPendingConfirm({ profileId: profile.profileId, type: 'overwrite' });
                         }}
-                        className="flex-1 min-h-[38px] py-2 px-3 rounded-xl bg-[#241d17] hover:bg-[#2d251d] text-[#ddd0b8] hover:text-[#f4ead5] border border-[#e8ce9e]/14 text-xs font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                        className="flex-1 min-h-[38px] py-2 px-4 rounded-full bg-[#241d17] hover:bg-[#2d251d] text-[#ddd0b8] hover:text-[#f4ead5] border border-[#e8ce9e]/14 text-xs font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
                       >
                         <RotateCcw size={12} />
                         <span>New Game</span>
@@ -590,7 +590,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                           audioService.playUiSound('click');
                           setPendingConfirm({ profileId: profile.profileId, type: 'delete' });
                         }}
-                        className="min-h-[38px] px-3 rounded-xl bg-[#241d17] hover:bg-[#2d1716] text-[#b6a68d] hover:text-[#f4c0bc] border border-[#e8ce9e]/14 hover:border-[#cf564e]/40 transition-colors cursor-pointer flex items-center justify-center"
+                        className="min-h-[38px] w-[38px] rounded-full bg-[#241d17] hover:bg-[#2d1716] text-[#b6a68d] hover:text-[#f4c0bc] border border-[#e8ce9e]/14 hover:border-[#cf564e]/40 transition-colors cursor-pointer flex items-center justify-center shrink-0"
                       >
                         <Trash2 size={13} />
                       </button>
@@ -608,7 +608,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
             type="button"
             data-testid="title-tutorials-btn"
             onClick={() => handleAction(onTutorials)}
-            className="w-full min-h-[42px] py-2.5 px-3 rounded-xl bg-[#1b1612] hover:bg-[#241d17] text-[#dfb563] hover:text-[#ecc981] border border-[#dfb563]/30 text-xs font-medium flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
+            className="w-full min-h-[42px] py-2.5 px-4 rounded-full bg-[#1b1612] hover:bg-[#241d17] text-[#dfb563] hover:text-[#ecc981] border border-[#dfb563]/30 text-xs font-medium flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
           >
             <BookOpen size={14} className="shrink-0" />
             <span>Tutorials</span>
@@ -617,7 +617,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
             type="button"
             data-testid="title-story-packs-btn"
             onClick={() => handleAction(() => onStoryPacks?.())}
-            className="w-full min-h-[42px] py-2.5 px-3 rounded-xl bg-[#1b1612] hover:bg-[#241d17] text-[#f4ead5] border border-[#dfb563]/28 hover:border-[#dfb563]/55 text-xs font-medium flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
+            className="w-full min-h-[42px] py-2.5 px-4 rounded-full bg-[#1b1612] hover:bg-[#241d17] text-[#f4ead5] border border-[#dfb563]/28 hover:border-[#dfb563]/55 text-xs font-medium flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
           >
             <Package size={14} className="text-[#dfb563] shrink-0" />
             <span>Story Packs</span>
@@ -626,7 +626,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
             type="button"
             data-testid="title-settings-btn"
             onClick={() => handleAction(() => onSettings?.())}
-            className="w-full min-h-[42px] py-2.5 px-3 rounded-xl bg-[#1b1612] hover:bg-[#241d17] text-[#f4ead5] border border-[#e8ce9e]/14 text-xs font-medium flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
+            className="w-full min-h-[42px] py-2.5 px-4 rounded-full bg-[#1b1612] hover:bg-[#241d17] text-[#f4ead5] border border-[#e8ce9e]/14 text-xs font-medium flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
           >
             <SlidersHorizontal size={14} className="text-[#b6a68d] shrink-0" />
             <span>Sound &amp; Settings</span>
@@ -635,7 +635,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
             type="button"
             data-testid="title-editor-studio-btn"
             onClick={() => handleAction(onTools)}
-            className="w-full min-h-[42px] py-2.5 px-3 rounded-xl bg-[#1b1612] hover:bg-[#241d17] text-[#ddd0b8] hover:text-[#f4ead5] border border-[#e8ce9e]/14 text-xs font-medium flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
+            className="w-full min-h-[42px] py-2.5 px-4 rounded-full bg-[#1b1612] hover:bg-[#241d17] text-[#ddd0b8] hover:text-[#f4ead5] border border-[#e8ce9e]/14 text-xs font-medium flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
           >
             <Wrench size={14} className="text-[#dfb563] shrink-0" />
             <span>Editor Studio</span>

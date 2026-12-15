@@ -1,4 +1,5 @@
-import { ScreenBackdropId } from '../types';
+import { ColorThemeId, ScreenBackdropId } from '../types';
+import { resolveColorTheme } from './themeService';
 
 export interface ScreenBackdropPreset {
   id: ScreenBackdropId;
@@ -11,6 +12,16 @@ export interface ScreenBackdropPreset {
 }
 
 export const SCREEN_BACKDROP_PRESETS: ScreenBackdropPreset[] = [
+  {
+    id: 'theme_match',
+    name: 'Match Color Theme',
+    subtitle: 'Adapts automatically to your active color palette',
+    baseColor: '#120f0c',
+    backgroundCss:
+      'radial-gradient(ellipse 75% 60% at 50% 35%, rgba(180, 120, 50, 0.14) 0%, rgba(28, 22, 30, 0.72) 48%, rgba(9, 8, 12, 0.98) 100%)',
+    accentGlowCss: 'radial-gradient(circle at 50% 42%, rgba(217, 155, 67, 0.16), transparent 62%)',
+    swatchCss: 'var(--theme-gradient, linear-gradient(90deg, #1b1612 0%, #dfb563 100%))',
+  },
   {
     id: 'obsidian_sanctuary',
     name: 'Obsidian Sanctuary',
@@ -74,10 +85,11 @@ export interface ResolvedScreenBackdrop {
 
 export function resolveScreenBackdrop(
   backdropId?: ScreenBackdropId,
-  customImageUrl?: string
+  customImageUrl?: string,
+  colorTheme?: ColorThemeId
 ): ResolvedScreenBackdrop {
   const trimmedUrl = (customImageUrl || '').trim();
-  const fallback = SCREEN_BACKDROP_PRESETS[0];
+  const fallback = SCREEN_BACKDROP_PRESETS[1]; // obsidian_sanctuary
 
   if (backdropId === 'custom' && trimmedUrl) {
     return {
@@ -88,6 +100,20 @@ export function resolveScreenBackdrop(
         'radial-gradient(ellipse 90% 80% at 50% 45%, rgba(12, 10, 14, 0.35) 0%, rgba(8, 7, 10, 0.78) 100%)',
       accentGlowCss: 'radial-gradient(circle at 50% 45%, rgba(217, 155, 67, 0.1), transparent 65%)',
       customImageUrl: trimmedUrl,
+    };
+  }
+
+  const effectiveTheme = resolveColorTheme(colorTheme);
+  if (
+    backdropId === 'theme_match' ||
+    (!backdropId && effectiveTheme.id !== 'classic')
+  ) {
+    return {
+      id: 'theme_match',
+      name: `${effectiveTheme.name} Aura`,
+      baseColor: effectiveTheme.tokens.canvas,
+      backgroundCss: effectiveTheme.stageBackdropCss,
+      accentGlowCss: effectiveTheme.stageGlowCss,
     };
   }
 

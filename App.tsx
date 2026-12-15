@@ -17,6 +17,7 @@ import { useGame } from './context/GameContext';
 import { useAuth } from './context/AuthContext';
 import { SAVE_PROFILE_LABELS, SaveProfileId } from './services/storageService';
 import { applyFontPresetToDocument } from './services/fontService';
+import { applyColorThemeToDocument } from './services/themeService';
 import { ambientAudioManager } from './services/AmbientAudioManager';
 import { audioService } from './services/audioService';
 import { musicEngine } from './services/musicEngine';
@@ -208,6 +209,10 @@ const App: React.FC = () => {
     applyFontPresetToDocument(gameSettings.fontFamily);
   }, [gameSettings.fontFamily]);
 
+  useEffect(() => {
+    applyColorThemeToDocument(gameSettings.colorTheme);
+  }, [gameSettings.colorTheme]);
+
   const isMenuAudioActive = view !== 'GAME' || showAuthOverlay || (!account && !isGuest);
 
   useEffect(() => {
@@ -356,6 +361,15 @@ const App: React.FC = () => {
           packVersion={state.packVersion + storyPackVersionTick}
           isMusicMuted={isMenuMusicMuted}
           onToggleMenuMusic={handleToggleMenuMusic}
+          activeColorTheme={gameSettings.colorTheme}
+          onChangeColorTheme={(colorTheme) =>
+            actions.setGameSettings((prev) => ({
+              ...prev,
+              colorTheme,
+              screenBackdrop:
+                prev.screenBackdrop === 'custom' ? 'custom' : 'theme_match',
+            }))
+          }
           onOpenAuth={() => setShowAuthOverlay(true)}
           onOpenPackMenu={async (packId) => {
             await actions.switchStoryPack(packId);
@@ -766,6 +780,7 @@ const App: React.FC = () => {
               controlMode={gameSettings.controlMode}
               screenBackdrop={gameSettings.screenBackdrop}
               customScreenBackdropUrl={gameSettings.customScreenBackdropUrl}
+              colorTheme={gameSettings.colorTheme}
               currentTurn={state.turnCount}
               resourceNpcLastGatheredTurn={state.resourceNpcLastGatheredTurn}
             />
@@ -778,7 +793,7 @@ const App: React.FC = () => {
             onClick={() => setShowLog(!showLog)}
             title="Toggle Activity Log"
             aria-label="Toggle Activity Log"
-            className="hidden sm:flex text-left fixed bottom-4 right-4 z-40 w-56 h-24 rounded-xl bg-[#16120e]/85 hover:bg-[#1e1813]/95 p-2.5 shadow-lg cursor-pointer overflow-hidden flex-col transition-colors backdrop-blur-md"
+            className="hidden sm:flex text-left fixed bottom-4 right-4 z-40 w-56 h-24 rounded-2xl border border-[#e8ce9e]/16 bg-[#16120e]/85 hover:bg-[#1e1813]/95 p-3 shadow-lg cursor-pointer overflow-hidden flex-col transition-colors backdrop-blur-md"
           >
             <div className="flex items-center justify-between text-[10px] font-medium text-[#b6a68d] pb-1 mb-1">
               <span>Activity Log</span>
@@ -800,8 +815,8 @@ const App: React.FC = () => {
           </button>
 
           {showLog && (
-            <div className="fixed top-[72px] sm:top-auto sm:bottom-32 left-3 right-3 sm:left-auto sm:right-4 sm:w-96 h-60 bg-[#16120e]/98 rounded-xl shadow-2xl z-50 flex flex-col overflow-hidden backdrop-blur-md">
-              <div className="flex items-center justify-between px-3.5 py-2.5 bg-[#1f1913]">
+            <div className="fixed top-[72px] sm:top-auto sm:bottom-32 left-3 right-3 sm:left-auto sm:right-4 sm:w-96 h-60 bg-[#16120e]/98 border border-[#e8ce9e]/18 rounded-2xl shadow-2xl z-50 flex flex-col overflow-hidden backdrop-blur-md">
+              <div className="flex items-center justify-between px-4 py-2.5 bg-[#1f1913]">
                 <span className="text-xs font-semibold text-[#f4ead5]">
                   Activity Log
                 </span>
@@ -809,7 +824,7 @@ const App: React.FC = () => {
                   type="button"
                   onClick={() => setShowLog(false)}
                   aria-label="Close Activity Log"
-                  className="text-[#b6a68d] hover:text-[#f4ead5] p-1 rounded-md hover:bg-white/5 transition-colors cursor-pointer"
+                  className="text-[#b6a68d] hover:text-[#f4ead5] p-1.5 rounded-full hover:bg-white/10 transition-colors cursor-pointer"
                 >
                   <X size={14} />
                 </button>

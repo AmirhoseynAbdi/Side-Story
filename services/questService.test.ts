@@ -737,21 +737,21 @@ test('all player, NPC, and monster knownAbilities resolve to valid enabled ABILI
   }
 });
 
-test('demo combat balance allows Level 1 player to reliably win Crossroads and mid-tier battles', async () => {
+test('demo combat balance keeps Lv.1 starter mobs approachable while making higher-tier foes genuinely dangerous', async () => {
   const { combatService } = await import('./combatService');
   const { statService } = await import('./statService');
   const { spellService } = await import('./spellService');
   const { INITIAL_AGENTS } = await import('../static/agentData');
   const { MOB_TEMPLATES } = await import('../static/mobData');
+  const { SPELLS } = await import('../static/spellData');
 
   // Verify Magic Missile guaranteed 100% hit chance
   const basePlayer = statService.recalculateDerivedStats(INITIAL_AGENTS.player);
   const warlord = statService.recalculateDerivedStats(INITIAL_AGENTS.boss_warlord);
-  const mmSpell = basePlayer.knownSpells.find((s) => s.id === 'magic_missile')!;
-  const mmAction = combatService.createActionFromSelection('SPELL', mmSpell, [warlord.id]);
+  const mmAction = combatService.createActionFromSelection('SPELL', SPELLS.MAGIC_MISSILE, [warlord.id]);
   assert.equal(combatService.getEstimatedHitChance(basePlayer, warlord, mmAction), 100);
 
-  const simulateWinRate = (mobTemplate: any, trials = 40): number => {
+  const simulateWinRate = (mobTemplate: any, trials = 50): number => {
     let wins = 0;
     for (let i = 0; i < trials; i++) {
       let player = statService.recalculateDerivedStats(JSON.parse(JSON.stringify(INITIAL_AGENTS.player)));
@@ -765,28 +765,23 @@ test('demo combat balance allows Level 1 player to reliably win Crossroads and m
         let playerLoopGuard = 0;
         while (player.stats.concentration > 0 && enemy.stats.hp > 0 && player.stats.hp > 0 && playerLoopGuard++ < 8) {
           const prevConcentration = player.stats.concentration;
-          const healSpell = player.knownSpells.find((s) => s.id === 'minor_heal');
           const fireBolt = player.knownSpells.find((s) => s.id === 'fire_bolt');
           const canAffordFireBolt = !!fireBolt && combatService.canAfford(player, { ...fireBolt.costs, concentration: fireBolt.costs?.concentration ?? 1 });
           const actions = combatService.getAvailableCombatActions(player);
           const affordableAction = actions.find((a) => !a.disabled && combatService.canAfford(player, a.costs));
+          const quickSlash = actions.find((a) => a.id === 'quick_slash' && !a.disabled && combatService.canAfford(player, a.costs));
+          const swordAtk = actions.find((a) => a.type === 'attack' && !a.disabled && combatService.canAfford(player, a.costs));
           let chosen;
-          if (player.stats.hp <= player.stats.maxHp * 0.45 && healSpell && combatService.canAfford(player, { ...healSpell.costs, concentration: 1 })) {
-            chosen = combatService.createActionFromSelection('SPELL', healSpell, [player.id]);
+          if (quickSlash && enemy.resistances.includes('slashing') && canAffordFireBolt && fireBolt) {
+            chosen = combatService.createActionFromSelection('SPELL', fireBolt, [enemy.id]);
+          } else if (quickSlash) {
+            chosen = { ...quickSlash, targetIds: [enemy.id] };
+          } else if (canAffordFireBolt && fireBolt && enemy.stats.hp > 8) {
+            chosen = combatService.createActionFromSelection('SPELL', fireBolt, [enemy.id]);
+          } else if (swordAtk || affordableAction) {
+            chosen = { ...(swordAtk || affordableAction!), targetIds: [enemy.id] };
           } else {
-            const quickSlash = actions.find((a) => a.id === 'quick_slash' && !a.disabled && combatService.canAfford(player, a.costs));
-            const swordAtk = actions.find((a) => a.type === 'attack' && !a.disabled && combatService.canAfford(player, a.costs));
-            if (quickSlash && enemy.resistances.includes('slashing') && canAffordFireBolt && fireBolt) {
-              chosen = combatService.createActionFromSelection('SPELL', fireBolt, [enemy.id]);
-            } else if (quickSlash) {
-              chosen = { ...quickSlash, targetIds: [enemy.id] };
-            } else if (canAffordFireBolt && fireBolt && enemy.stats.hp > 10) {
-              chosen = combatService.createActionFromSelection('SPELL', fireBolt, [enemy.id]);
-            } else if (swordAtk || affordableAction) {
-              chosen = { ...(swordAtk || affordableAction!), targetIds: [enemy.id] };
-            } else {
-              break;
-            }
+            break;
           }
           const res = combatService.processPlayerTurn(player, { [enemy.id]: enemy }, {}, chosen);
           player = res.updatedPlayer!;
@@ -824,13 +819,13 @@ test('demo combat balance allows Level 1 player to reliably win Crossroads and m
   const wolfWinRate = simulateWinRate(MOB_TEMPLATES.mob_wolf);
   const banditWinRate = simulateWinRate(MOB_TEMPLATES.mob_bandit_cutthroat);
   const orcWinRate = simulateWinRate(MOB_TEMPLATES.mob_orc_raider);
-  const specterWinRate = simulateWinRate(MOB_TEMPLATES.mob_specter);
 
-  assert.ok(goblinWinRate >= 0.9, `Goblin Raider win rate (${goblinWinRate}) must be >= 90%`);
-  assert.ok(wolfWinRate >= 0.85, `Dire Wolf win rate (${wolfWinRate}) must be >= 85%`);
-  assert.ok(banditWinRate >= 0.8, `Highway Cutthroat win rate (${banditWinRate}) must be >= 80%`);
-  assert.ok(orcWinRate >= 0.65, `Orc Raider win rate (${orcWinRate}) must be >= 65%`);
-  assert.ok(specterWinRate >= 0.7, `Restless Specter win rate (${specterWinRate}) must be >= 70%`);
+  // Lv.1 starter mobs are forgiving so a fragile Lv.1 hero can get started
+  assert.ok(goblinWinRate >= 0.85, `Goblin Raider starter win rate (${goblinWinRate}) must be >= 85%`);
+  assert.ok(wolfWinRate >= 0.8, `Dire Wolf starter win rate (${wolfWinRate}) must be >= 80%`);
+  // Higher-tier mobs meaningfully punish an under-geared Lv.1 hero
+  assert.ok(banditWinRate <= 0.85, `Lv.2 Highway Cutthroat (${banditWinRate}) should challenge a Lv.1 hero`);
+  assert.ok(orcWinRate <= 0.3, `Lv.3 Iron-Tusk Raider (${orcWinRate}) must punish an under-leveled Lv.1 hero`);
 });
 
 test('quest starter cards and quest step options execute universal world/NPC/location/audio/cinematic effects on success, failure, and combat resolution', async () => {

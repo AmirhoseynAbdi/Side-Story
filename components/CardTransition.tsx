@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { motion, useMotionValue, useTransform, animate, AnimationPlaybackControls } from 'framer-motion';
-import { Agent, EventOption, GameEvent, ScreenBackdropId, WorldNode } from '../types';
+import { Agent, ColorThemeId, EventOption, GameEvent, ScreenBackdropId, WorldNode } from '../types';
 import { assetService, BiomeType } from '../services/assetService';
 import { isResourceNpc, normalizeResourceConfig, canGatherFromResourceNpc } from '../services/resourceService';
 import { evaluateCardSwipe, SwipeDirection, TAP_MAX_DISTANCE_PX } from '../services/cardSwipeRules';
@@ -53,6 +53,7 @@ interface CardTransitionProps {
   remainingCards?: number;
   screenBackdrop?: ScreenBackdropId;
   customScreenBackdropUrl?: string;
+  colorTheme?: ColorThemeId;
 }
 
 const MotionDiv = motion.div as any;
@@ -161,6 +162,7 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
   remainingCards = 0,
   screenBackdrop,
   customScreenBackdropUrl,
+  colorTheme,
 }) => {
   const x = useMotionValue(0);
   const y = useMotionValue(0);
@@ -253,8 +255,8 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
     [location.backgroundImage, location.name, location.environmentTheme]
   );
   const resolvedScreenBackdrop = useMemo(
-    () => resolveScreenBackdrop(screenBackdrop, customScreenBackdropUrl),
-    [screenBackdrop, customScreenBackdropUrl]
+    () => resolveScreenBackdrop(screenBackdrop, customScreenBackdropUrl, colorTheme),
+    [screenBackdrop, customScreenBackdropUrl, colorTheme]
   );
 
   const dialogueLines = useMemo(
@@ -794,7 +796,7 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
             }`}
           >
             <div
-              className={`relative overflow-hidden rounded-xl border-2 backdrop-blur-md shadow-[0_24px_56px_rgba(0,0,0,0.92)] transition-colors duration-150 ${
+              className={`relative overflow-hidden rounded-3xl border-2 backdrop-blur-md shadow-[0_24px_56px_rgba(0,0,0,0.92)] transition-colors duration-150 ${
                 activeSwipeAvail.disabled
                   ? 'bg-[#251214]/97 border-[#cf564e]'
                   : isCommitReady
@@ -989,14 +991,14 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
           {remainingCards > 1 && (
             <div
               aria-hidden="true"
-              className="absolute inset-0 bg-[#15110e] translate-y-4 scale-[0.92] opacity-55 pointer-events-none shadow-lg"
+              className="absolute inset-0 rounded-[26px] border border-[#e8ce9e]/12 bg-[#15110e] translate-y-4 scale-[0.92] opacity-55 pointer-events-none shadow-lg"
             />
           )}
           {remainingCards > 0 && (
             <MotionDiv
               aria-hidden="true"
               style={{ scale: nextCardScale, y: nextCardY }}
-              className="absolute inset-0 bg-[#1a1511] opacity-80 pointer-events-none shadow-xl"
+              className="absolute inset-0 rounded-[26px] border border-[#e8ce9e]/16 bg-[#1a1511] opacity-80 pointer-events-none shadow-xl"
             />
           )}
 
@@ -1047,12 +1049,6 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
                     : cardBorderAccent
                 } flex flex-col`}
               >
-                {/* 16-Bit Pixel Gold Corner Rivets */}
-                <span aria-hidden="true" className="absolute top-1 left-1 z-30 w-1.5 h-1.5 bg-[#dfb563] shadow-[1px_1px_0_#0b0907] pointer-events-none" />
-                <span aria-hidden="true" className="absolute top-1 right-1 z-30 w-1.5 h-1.5 bg-[#dfb563] shadow-[1px_1px_0_#0b0907] pointer-events-none" />
-                <span aria-hidden="true" className="absolute bottom-1 left-1 z-30 w-1.5 h-1.5 bg-[#dfb563] shadow-[1px_1px_0_#0b0907] pointer-events-none" />
-                <span aria-hidden="true" className="absolute bottom-1 right-1 z-30 w-1.5 h-1.5 bg-[#dfb563] shadow-[1px_1px_0_#0b0907] pointer-events-none" />
-
                 {/* HYBRID CARD LAYER 1: LOCATION SCENE BACKGROUND INSIDE THE CARD */}
                 <div
                   data-testid="card-location-backdrop"
@@ -1116,7 +1112,7 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
                         setIsInfoTypingComplete(true);
                       }
                     }}
-                    className="absolute inset-x-3 top-12 z-30 rounded-xl bg-[#14100d]/96 border border-[#dfb563]/65 shadow-[0_20px_50px_rgba(0,0,0,0.92)] p-3.5 text-left backdrop-blur-md"
+                    className="absolute inset-x-3 top-12 z-30 rounded-2xl bg-[#14100d]/96 border border-[#dfb563]/65 shadow-[0_20px_50px_rgba(0,0,0,0.92)] p-3.5 text-left backdrop-blur-md"
                   >
                     <div className="flex items-start justify-between gap-2 pb-2 border-b border-[#e8ce9e]/15">
                       <div className="min-w-0">
@@ -1144,7 +1140,7 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
                         data-testid="card-explanation-close-btn"
                         aria-label="Close encounter explanation"
                         onClick={handleToggleInfoAlert}
-                        className="p-1 rounded-md text-[#cbbca3] hover:text-white hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+                        className="p-1.5 rounded-full text-[#cbbca3] hover:text-white hover:bg-white/10 transition-colors cursor-pointer shrink-0"
                       >
                         <X size={14} />
                       </button>
@@ -1241,7 +1237,7 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
                   backfaceVisibility: 'hidden',
                   WebkitBackfaceVisibility: 'hidden',
                 }}
-                className={`absolute inset-0 rounded-2xl overflow-hidden bg-[#1b1612] border ${cardBorderAccent} p-4 flex flex-col justify-between text-[#f4ead5]`}
+                className={`absolute inset-0 rounded-[26px] overflow-hidden bg-[#1b1612] border-2 ${cardBorderAccent} p-4 flex flex-col justify-between text-[#f4ead5]`}
               >
 
                 {/* Back Header */}
@@ -1554,7 +1550,7 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
                       e.stopPropagation();
                       triggerChoice(opt, dir);
                     }}
-                    className={`min-h-[48px] px-3.5 py-2.5 text-sm sm:text-[15px] font-medium flex items-center justify-between gap-2 shadow-md transition-colors ${
+                    className={`min-h-[48px] px-4 py-2.5 rounded-full border border-[#e8ce9e]/16 text-sm sm:text-[15px] font-medium flex items-center justify-between gap-2 shadow-md transition-colors ${
                       visibleActionItems.length === 3 && idx === 2 ? 'col-span-2' : ''
                     } ${toneClass}`}
                   >
@@ -1617,9 +1613,9 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
       {mode === 'hunter' && (
         <div
           data-testid="hunter-dpad"
-          className="absolute right-3 bottom-48 sm:right-64 sm:bottom-4 z-30 pointer-events-auto bg-[#1b1612]/95 border border-[#e8ce9e]/18 rounded-2xl p-2 shadow-2xl"
+          className="absolute right-3 bottom-48 sm:right-64 sm:bottom-4 z-30 pointer-events-auto bg-[#1b1612]/95 border border-[#e8ce9e]/18 rounded-3xl p-2.5 shadow-2xl"
         >
-          <div className="grid grid-cols-3 gap-1 w-28 h-28">
+          <div className="grid grid-cols-3 gap-1.5 w-28 h-28">
             <div />
             <button
               type="button"
@@ -1627,7 +1623,7 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
               onClick={() => triggerChoice(optUp, 'UP')}
               title={optUp ? `${cleanArrowLabel(optUp)} (W / ↑)` : 'Unavailable'}
               aria-label="Hunter D-Pad Up"
-              className={`rounded-lg border flex items-center justify-center transition-colors ${
+              className={`rounded-full border flex items-center justify-center transition-colors ${
                 optUp && !getOptionAvailability(optUp).disabled
                   ? 'bg-[#241d17] hover:bg-[#dfb563] hover:text-[#120f0c] border-[#e8ce9e]/20 text-[#dfb563] cursor-pointer active:scale-95'
                   : 'bg-[#120f0c] border-[#e8ce9e]/8 text-[#5c5042] cursor-not-allowed'
@@ -1643,7 +1639,7 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
               onClick={() => triggerChoice(optLeft, 'LEFT')}
               title={optLeft ? `${cleanArrowLabel(optLeft)} (A / ←)` : 'Unavailable'}
               aria-label="Hunter D-Pad Left"
-              className={`rounded-lg border flex items-center justify-center transition-colors ${
+              className={`rounded-full border flex items-center justify-center transition-colors ${
                 optLeft && !getOptionAvailability(optLeft).disabled
                   ? 'bg-[#241d17] hover:bg-[#dfb563] hover:text-[#120f0c] border-[#e8ce9e]/20 text-[#dfb563] cursor-pointer active:scale-95'
                   : 'bg-[#120f0c] border-[#e8ce9e]/8 text-[#5c5042] cursor-not-allowed'
@@ -1651,7 +1647,7 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
             >
               <ChevronLeft size={16} />
             </button>
-            <div className="rounded-lg bg-[#120f0c] border border-[#e8ce9e]/12 flex items-center justify-center text-[9px] font-mono text-[#9d8e77]">
+            <div className="rounded-full bg-[#120f0c] border border-[#e8ce9e]/12 flex items-center justify-center text-[9px] font-mono text-[#9d8e77]">
               WASD
             </div>
             <button
@@ -1660,7 +1656,7 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
               onClick={() => triggerChoice(optRight, 'RIGHT')}
               title={optRight ? `${cleanArrowLabel(optRight)} (D / →)` : 'Unavailable'}
               aria-label="Hunter D-Pad Right"
-              className={`rounded-lg border flex items-center justify-center transition-colors ${
+              className={`rounded-full border flex items-center justify-center transition-colors ${
                 optRight && !getOptionAvailability(optRight).disabled
                   ? 'bg-[#241d17] hover:bg-[#dfb563] hover:text-[#120f0c] border-[#e8ce9e]/20 text-[#dfb563] cursor-pointer active:scale-95'
                   : 'bg-[#120f0c] border-[#e8ce9e]/8 text-[#5c5042] cursor-not-allowed'
@@ -1676,7 +1672,7 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
               onClick={() => triggerChoice(optDown, 'DOWN')}
               title={optDown ? `${cleanArrowLabel(optDown)} (S / ↓)` : 'Unavailable'}
               aria-label="Hunter D-Pad Down"
-              className={`rounded-lg border flex items-center justify-center transition-colors ${
+              className={`rounded-full border flex items-center justify-center transition-colors ${
                 optDown && !getOptionAvailability(optDown).disabled
                   ? 'bg-[#241d17] hover:bg-[#dfb563] hover:text-[#120f0c] border-[#e8ce9e]/20 text-[#dfb563] cursor-pointer active:scale-95'
                   : 'bg-[#120f0c] border-[#e8ce9e]/8 text-[#5c5042] cursor-not-allowed'

@@ -789,7 +789,21 @@ export interface DiceRollRequest {
 }
 
 export type FontPresetId = 'pixel' | 'fantasy' | 'classic' | 'mono' | 'arcade';
+export type ColorThemeId =
+  | 'classic'
+  | 'horizon'
+  | 'sorbet'
+  | 'aurora'
+  | 'blossom'
+  | 'opal'
+  | 'synthwave'
+  | 'afterglow'
+  | 'ember'
+  | 'supernova'
+  | 'riviera';
+
 export type ScreenBackdropId =
+  | 'theme_match'
   | 'obsidian_sanctuary'
   | 'crimson_velvet'
   | 'midnight_astral'
@@ -815,6 +829,7 @@ export interface GameSettings {
     isVibrationEnabled: boolean;
     fontSize: 'normal' | 'large' | 'huge';
     fontFamily?: FontPresetId;
+    colorTheme?: ColorThemeId;
     screenBackdrop?: ScreenBackdropId;
     customScreenBackdropUrl?: string;
 }

@@ -11,26 +11,23 @@ export const INITIAL_PLAYER: Agent = {
   level: 1,
   icon: 'valerius.png',
   locationId: 'crossroads',
-  gold: 45,
-  power: 14,
+  gold: 20,
+  power: 8,
   stats: { ...INITIAL_STATS },
   inventory: [
     { itemId: 'weathered_notebook', quantity: 1 },
     { itemId: 'ancient_chronicle', quantity: 1 },
     { itemId: 'potion_heal_minor', quantity: 1 },
-    { itemId: 'potion_mana_minor', quantity: 1 },
     { itemId: 'red_herb', quantity: 1 },
     { itemId: 'blue_herb', quantity: 1 },
     { itemId: 'spring_water', quantity: 1 }
   ],
   equipment: {
-    mainHand: 'rusty_sword',
-    body: 'leather_armor',
-    offHand: 'wooden_shield'
+    mainHand: 'rusty_sword'
   },
   activeBuffs: [],
-  knownSpells: [SPELLS.FIRE_BOLT, SPELLS.RAY_OF_FROST, SPELLS.MINOR_HEAL, SPELLS.MAGIC_MISSILE],
-  knownAbilities: ['quick_slash', 'shield_bash', 'second_wind'],
+  knownSpells: [SPELLS.FIRE_BOLT],
+  knownAbilities: ['quick_slash'],
   resistances: [],
   weaknesses: [],
   factions: ['ADVENTURERS', 'KINGDOM'],

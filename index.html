@@ -138,10 +138,22 @@
         --bg-canvas: #120f0c;
         --bg-surface: #1b1612;
         --bg-elevated: #241d17;
+        --bg-hover: #2e251d;
         --border-pixel: rgba(232, 206, 158, 0.28);
+        --theme-border-rgb: 232, 206, 158;
+        --theme-accent-rgb: 223, 181, 99;
+        --theme-secondary-rgb: 182, 166, 141;
         --text-primary: #f4ead5;
         --text-secondary: #b6a68d;
+        --text-muted: #8d7e69;
         --accent-gold: #dfb563;
+        --accent-hover: #ecc981;
+        --accent-deep: #a67b32;
+        --accent-secondary: #d6c7ae;
+        --accent-on: #120f0c;
+        --theme-gradient: linear-gradient(90deg, #1b1612 0%, #6d5227 37%, #dfb563 67%, #f4ead5 100%);
+        --theme-stage-backdrop: radial-gradient(ellipse 75% 60% at 50% 35%, rgba(180, 120, 50, 0.14) 0%, rgba(28, 22, 30, 0.72) 48%, rgba(18, 15, 12, 0.98) 100%);
+        --theme-stage-glow: radial-gradient(circle at 50% 42%, rgba(217, 155, 67, 0.16), transparent 62%);
         --font-ui-sans: "Pixelify Sans", ui-sans-serif, system-ui, sans-serif;
         --font-ui-serif: "Silkscreen", "Pixelify Sans", monospace;
         --font-ui-display: "Silkscreen", "Pixelify Sans", monospace;
@@ -149,7 +161,7 @@
       }
 
       *, ::before, ::after {
-        border-color: rgba(232, 206, 158, 0.08);
+        border-color: rgba(var(--theme-border-rgb), 0.1);
       }
 
       .no-scrollbar::-webkit-scrollbar { display: none; }
@@ -164,10 +176,11 @@
         background: transparent;
       }
       ::-webkit-scrollbar-thumb {
-        background: rgba(182, 166, 141, 0.24);
+        background: rgba(var(--theme-border-rgb), 0.26);
+        border-radius: 9999px;
       }
       ::-webkit-scrollbar-thumb:hover {
-        background: rgba(223, 181, 99, 0.65);
+        background: rgba(var(--theme-accent-rgb), 0.72);
       }
 
       body {
@@ -175,11 +188,24 @@
         padding: 0;
         height: 100dvh;
         overflow: hidden;
-        background-color: #120f0c;
-        color: #f4ead5;
+        background-color: var(--bg-canvas);
+        color: var(--text-primary);
         font-family: var(--font-ui-sans);
         -webkit-font-smoothing: none;
         -moz-osx-font-smoothing: grayscale;
+      }
+
+      /* Signature 4-stop top edge accent ribbon for active colored palette themes */
+      html[data-color-theme]:not([data-color-theme="classic"]) body::after {
+        content: "";
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 2px;
+        background: var(--theme-gradient);
+        pointer-events: none;
+        z-index: 9999;
       }
 
       #root {
@@ -214,18 +240,12 @@
         letter-spacing: -0.02em;
       }
 
-      /* Global 16-Bit Sharp Pixel Geometry */
-      .pixel-theme .rounded-sm,
-      .pixel-theme .rounded,
-      .pixel-theme .rounded-md,
-      .pixel-theme .rounded-lg,
-      .pixel-theme .rounded-xl,
-      .pixel-theme .rounded-2xl,
-      .pixel-theme .rounded-3xl {
-        border-radius: 0px !important;
+      /* Soft Sculpted Game UI Geometry (Rounded Corners, Pill Buttons & Tactile Surfaces) */
+      .pixel-theme input[type="range"] {
+        border-radius: 9999px;
       }
 
-      /* Clean Ambient Elevation (Zero Heavy Inner Bevel Borders) */
+      /* Clean Ambient Elevation (Soft Modern Tabletop Depth) */
       .pixel-theme .shadow-md,
       .pixel-theme .shadow-lg {
         box-shadow: 0 10px 26px rgba(4, 3, 2, 0.46) !important;
@@ -244,25 +264,28 @@
       .pixel-theme input:focus-visible,
       .pixel-theme select:focus-visible,
       .pixel-theme textarea:focus-visible {
-        outline: 2px solid #dfb563;
+        outline: 2px solid var(--accent-gold);
         outline-offset: 2px;
       }
 
-      /* Borderless Surface Primitives — Elevation & Tonal Contrast Instead of Box Clutter */
+      /* Soft Sculpted Surface Primitives */
       .pixel-panel {
         border: none;
+        border-radius: 22px;
         box-shadow: 0 14px 36px rgba(4, 3, 2, 0.52);
       }
 
       .pixel-panel-gold {
         border: none;
+        border-radius: 22px;
         box-shadow:
-          inset 0 2px 0 rgba(223, 181, 99, 0.7),
+          inset 0 2px 0 rgba(var(--theme-accent-rgb), 0.72),
           0 14px 36px rgba(4, 3, 2, 0.56);
       }
 
       .pixel-btn-gold {
         border: none;
+        border-radius: 9999px;
         box-shadow:
           inset 0 1px 0 rgba(255, 248, 220, 0.45),
           0 6px 18px rgba(4, 3, 2, 0.42);
@@ -270,121 +293,126 @@
 
       .pixel-btn-dark {
         border: none;
+        border-radius: 9999px;
         box-shadow: 0 6px 18px rgba(4, 3, 2, 0.36);
       }
 
-      /* Purposeful Collectible Card Frame (Strictly for Encounter Cards, Pack Cards, & Portrait Cards) */
+      /* Collectible Rounded Card Frame (Encounter Cards, Pack Cards, & Hero Cards) */
       .rpg-card-frame {
-        border: 2px solid rgba(232, 206, 158, 0.24);
+        border-radius: 26px;
+        border: 2px solid rgba(var(--theme-border-rgb), 0.28);
         box-shadow:
-          inset 0 0 0 1px rgba(255, 240, 200, 0.08),
+          inset 0 0 0 1px rgba(var(--theme-border-rgb), 0.1),
           0 18px 42px rgba(4, 3, 2, 0.68);
       }
 
       .rpg-card-frame-active {
-        border: 2px solid rgba(223, 181, 99, 0.78);
+        border-radius: 26px;
+        border: 2px solid rgba(var(--theme-accent-rgb), 0.82);
         box-shadow:
-          inset 0 0 0 1px rgba(255, 240, 200, 0.16),
-          0 20px 46px rgba(4, 3, 2, 0.72);
+          inset 0 0 0 1px rgba(var(--theme-border-rgb), 0.18),
+          0 20px 46px rgba(4, 3, 2, 0.72),
+          0 0 28px rgba(var(--theme-accent-rgb), 0.16);
       }
 
-      /* Crisp Portrait Thumbnail Frame */
+      /* Rounded Portrait Thumbnail Frame */
       .rpg-portrait-frame {
-        border: 1.5px solid rgba(223, 181, 99, 0.45);
-        box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.55);
+        border-radius: 16px;
+        border: 1.5px solid rgba(var(--theme-accent-rgb), 0.52);
+        box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.45);
       }
 
-      /* Unified 16-Bit Dark Fantasy Tabletop RPG Modal & Button Chrome */
+      /* Unified Sculpted Dark Fantasy RPG Modal & Pill Button Chrome */
       .rpg-modal-frame {
-        background-color: #16110d;
-        border: 2px solid #b58d47;
+        border-radius: 26px;
+        background-color: var(--bg-surface);
+        border: 2px solid rgba(var(--theme-accent-rgb), 0.62);
         box-shadow:
-          inset 0 0 0 2px #0a0705,
-          inset 0 0 0 3px rgba(223, 181, 99, 0.22),
-          0 24px 56px rgba(3, 2, 1, 0.85);
-        background-image:
-          linear-gradient(90deg, #f3d285 4px, transparent 4px),
-          linear-gradient(270deg, #f3d285 4px, transparent 4px),
-          linear-gradient(90deg, #f3d285 4px, transparent 4px),
-          linear-gradient(270deg, #f3d285 4px, transparent 4px);
-        background-position: top left, top right, bottom left, bottom right;
-        background-size: 8px 4px;
-        background-repeat: no-repeat;
+          inset 0 1px 0 rgba(var(--theme-border-rgb), 0.14),
+          0 24px 60px rgba(3, 2, 1, 0.86);
       }
 
       .rpg-modal-header {
-        background: linear-gradient(180deg, #2b2118 0%, #1d1610 100%);
-        border-bottom: 2px solid rgba(223, 181, 99, 0.34);
-        box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.1), 0 2px 0 rgba(8, 6, 4, 0.7);
+        border-radius: 24px 24px 0 0;
+        background: linear-gradient(180deg, var(--bg-elevated) 0%, var(--bg-surface) 100%);
+        border-bottom: 1.5px solid rgba(var(--theme-accent-rgb), 0.28);
+        box-shadow: inset 0 1px 0 rgba(var(--theme-border-rgb), 0.12);
       }
 
       .rpg-plaque {
-        background-color: #1c1611;
-        border: 1px solid rgba(223, 181, 99, 0.24);
-        box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.45), inset 0 -1px 0 rgba(255, 240, 200, 0.05);
+        border-radius: 18px;
+        background-color: var(--bg-surface);
+        border: 1px solid rgba(var(--theme-accent-rgb), 0.24);
+        box-shadow: inset 0 1px 0 rgba(var(--theme-border-rgb), 0.08), 0 6px 18px rgba(0, 0, 0, 0.25);
       }
 
       .rpg-slot {
-        background-color: #100c09;
-        border: 2px solid rgba(223, 181, 99, 0.24);
-        box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.7);
+        border-radius: 16px;
+        background-color: var(--bg-canvas);
+        border: 1.5px solid rgba(var(--theme-accent-rgb), 0.26);
+        box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.55);
       }
 
       .rpg-btn-gold {
-        background: linear-gradient(180deg, #f0cf84 0%, #dfb563 58%, #bc8d3b 100%);
-        border: 2px solid #f6dc9b;
-        color: #120f0c;
-        box-shadow: inset 0 -2px 0 #7f5a1e, 0 3px 0 #090705;
-        text-shadow: 0 1px 0 rgba(255, 248, 224, 0.35);
+        border-radius: 9999px;
+        background: linear-gradient(180deg, var(--accent-hover) 0%, var(--accent-gold) 58%, var(--accent-deep) 100%);
+        border: 1.5px solid var(--accent-hover);
+        color: var(--accent-on);
+        box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.26), 0 4px 12px rgba(4, 3, 2, 0.45);
+        text-shadow: 0 1px 0 rgba(255, 255, 255, 0.25);
       }
 
       .rpg-btn-gold:hover:not(:disabled) {
-        background: linear-gradient(180deg, #f6db9b 0%, #e9c273 58%, #c99944 100%);
+        filter: brightness(1.06);
       }
 
       .rpg-btn-iron {
-        background: linear-gradient(180deg, #2b221a 0%, #1c1611 100%);
-        border: 2px solid rgba(223, 181, 99, 0.34);
-        color: #f4ead5;
-        box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.08), 0 3px 0 #090705;
+        border-radius: 9999px;
+        background: linear-gradient(180deg, var(--bg-elevated) 0%, var(--bg-surface) 100%);
+        border: 1.5px solid rgba(var(--theme-accent-rgb), 0.34);
+        color: var(--text-primary);
+        box-shadow: inset 0 1px 0 rgba(var(--theme-border-rgb), 0.1), 0 4px 10px rgba(4, 3, 2, 0.35);
       }
 
       .rpg-btn-iron:hover:not(:disabled) {
-        background: linear-gradient(180deg, #372c21 0%, #241c15 100%);
-        border-color: rgba(223, 181, 99, 0.62);
+        background: linear-gradient(180deg, var(--bg-hover) 0%, var(--bg-elevated) 100%);
+        border-color: rgba(var(--theme-accent-rgb), 0.65);
       }
 
-      /* Seamless Contiguous RPG Inventory Grid (Zero Floating Item Box Borders) */
+      /* Soft Rounded RPG Inventory Grid */
       .rpg-inv-grid {
         display: grid;
-        gap: 1px;
-        background-color: rgba(232, 206, 158, 0.08);
+        gap: 6px;
+        background-color: transparent;
       }
 
       .rpg-inv-cell {
-        border: none;
-        background-color: #15110e;
+        border-radius: 14px;
+        border: 1px solid rgba(var(--theme-border-rgb), 0.12);
+        background-color: var(--bg-surface);
         position: relative;
-        transition: background-color 140ms ease, box-shadow 140ms ease;
+        transition: background-color 140ms ease, box-shadow 140ms ease, border-color 140ms ease;
       }
 
       .rpg-inv-cell:hover {
-        background-color: #1f1914;
+        background-color: var(--bg-elevated);
+        border-color: rgba(var(--theme-accent-rgb), 0.35);
       }
 
       .rpg-inv-cell-selected {
-        background-color: #261f18;
-        box-shadow: inset 0 0 0 2px #dfb563;
+        background-color: var(--bg-hover);
+        border-color: var(--accent-gold);
+        box-shadow: 0 0 0 1px var(--accent-gold);
         z-index: 2;
       }
 
       .rpg-inv-cell-equipped {
-        background-color: #1b1611;
-        box-shadow: inset 0 -2px 0 rgba(223, 181, 99, 0.55);
+        background-color: var(--bg-elevated);
+        box-shadow: inset 0 -2px 0 rgba(var(--theme-accent-rgb), 0.6);
       }
 
       .pixel-bar-track {
-        border-radius: 0px !important;
+        border-radius: 9999px !important;
         border: none;
         box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.65);
         background-color: rgba(9, 7, 5, 0.78);
@@ -393,6 +421,7 @@
 
       .pixel-bar-fill {
         position: relative;
+        border-radius: 9999px;
         box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3);
         background-image: repeating-linear-gradient(
           90deg,
@@ -415,6 +444,155 @@
           transparent 1px,
           transparent 3px
         );
+      }
+
+      /* Palette-Aware Atmospheric Canvas Backdrop */
+      .theme-ambient-canvas {
+        background-color: var(--bg-canvas);
+        background-image: var(--theme-stage-backdrop);
+      }
+
+      .theme-gradient-accent {
+        background-image: var(--theme-gradient);
+      }
+
+      /* Scoped Dark-Mode-Native Palette Bridge (preserves dark-surface + high-contrast ink polarity across all views) */
+      html[data-color-theme]:not([data-color-theme="classic"]) .bg-\[\#120f0c\],
+      html[data-color-theme]:not([data-color-theme="classic"]) .bg-\[\#100d0b\],
+      html[data-color-theme]:not([data-color-theme="classic"]) .bg-\[\#0f0d0b\],
+      html[data-color-theme]:not([data-color-theme="classic"]) .bg-\[\#0e0b09\],
+      html[data-color-theme]:not([data-color-theme="classic"]) .bg-\[\#14110e\],
+      html[data-color-theme]:not([data-color-theme="classic"]) .bg-\[\#13100d\] {
+        background-color: var(--bg-canvas);
+      }
+
+      html[data-color-theme]:not([data-color-theme="classic"]) .bg-\[\#16120e\],
+      html[data-color-theme]:not([data-color-theme="classic"]) .bg-\[\#16110d\],
+      html[data-color-theme]:not([data-color-theme="classic"]) .bg-\[\#181411\],
+      html[data-color-theme]:not([data-color-theme="classic"]) .bg-\[\#181410\],
+      html[data-color-theme]:not([data-color-theme="classic"]) .bg-\[\#191512\],
+      html[data-color-theme]:not([data-color-theme="classic"]) .bg-\[\#1a1612\],
+      html[data-color-theme]:not([data-color-theme="classic"]) .bg-\[\#1b1612\],
+      html[data-color-theme]:not([data-color-theme="classic"]) .bg-\[\#1c1611\] {
+        background-color: var(--bg-surface);
+      }
+
+      html[data-color-theme]:not([data-color-theme="classic"]) .bg-\[\#1f1913\],
+      html[data-color-theme]:not([data-color-theme="classic"]) .bg-\[\#211b16\],
+      html[data-color-theme]:not([data-color-theme="classic"]) .bg-\[\#221c17\],
+      html[data-color-theme]:not([data-color-theme="classic"]) .bg-\[\#241d17\],
+      html[data-color-theme]:not([data-color-theme="classic"]) .bg-\[\#261e17\],
+      html[data-color-theme]:not([data-color-theme="classic"]) .bg-\[\#261f18\],
+      html[data-color-theme]:not([data-color-theme="classic"]) .bg-\[\#2a221b\],
+      html[data-color-theme]:not([data-color-theme="classic"]) .bg-\[\#2b241d\],
+      html[data-color-theme]:not([data-color-theme="classic"]) .bg-\[\#2e251d\] {
+        background-color: var(--bg-elevated);
+      }
+
+      html[data-color-theme]:not([data-color-theme="classic"]) .bg-\[\#1b1612\]\/90,
+      html[data-color-theme]:not([data-color-theme="classic"]) .bg-\[\#1b1612\]\/95,
+      html[data-color-theme]:not([data-color-theme="classic"]) .bg-\[\#1b1612\]\/96,
+      html[data-color-theme]:not([data-color-theme="classic"]) .bg-\[\#16120e\]\/90,
+      html[data-color-theme]:not([data-color-theme="classic"]) .bg-\[\#16120e\]\/95,
+      html[data-color-theme]:not([data-color-theme="classic"]) .bg-\[\#16120e\]\/98,
+      html[data-color-theme]:not([data-color-theme="classic"]) .bg-\[\#16120e\]\/85 {
+        background-color: color-mix(in srgb, var(--bg-surface) 94%, transparent);
+      }
+
+      html[data-color-theme]:not([data-color-theme="classic"]) .bg-\[\#120f0c\]\/95,
+      html[data-color-theme]:not([data-color-theme="classic"]) .bg-\[\#120f0c\]\/90,
+      html[data-color-theme]:not([data-color-theme="classic"]) .bg-\[\#120f0c\]\/80 {
+        background-color: color-mix(in srgb, var(--bg-canvas) 90%, transparent);
+      }
+
+      html[data-color-theme]:not([data-color-theme="classic"]) .hover\:bg-\[\#241d17\]:hover,
+      html[data-color-theme]:not([data-color-theme="classic"]) .hover\:bg-\[\#221c17\]:hover,
+      html[data-color-theme]:not([data-color-theme="classic"]) .hover\:bg-\[\#2e251d\]:hover,
+      html[data-color-theme]:not([data-color-theme="classic"]) .hover\:bg-\[\#2b241d\]:hover,
+      html[data-color-theme]:not([data-color-theme="classic"]) .hover\:bg-\[\#2d241c\]:hover,
+      html[data-color-theme]:not([data-color-theme="classic"]) .hover\:bg-\[\#2d251d\]:hover,
+      html[data-color-theme]:not([data-color-theme="classic"]) .hover\:bg-\[\#33291f\]:hover {
+        background-color: var(--bg-hover);
+      }
+
+      html[data-color-theme]:not([data-color-theme="classic"]) .bg-\[\#dfb563\] {
+        background-color: var(--accent-gold);
+      }
+
+      html[data-color-theme]:not([data-color-theme="classic"]) .hover\:bg-\[\#ecc981\]:hover,
+      html[data-color-theme]:not([data-color-theme="classic"]) .hover\:bg-\[\#e5c67a\]:hover {
+        background-color: var(--accent-hover);
+      }
+
+      html[data-color-theme]:not([data-color-theme="classic"]) .text-\[\#dfb563\],
+      html[data-color-theme]:not([data-color-theme="classic"]) .text-\[\#ecc981\],
+      html[data-color-theme]:not([data-color-theme="classic"]) .text-\[\#e5c67a\],
+      html[data-color-theme]:not([data-color-theme="classic"]) .text-\[\#f3d285\] {
+        color: var(--accent-gold);
+      }
+
+      html[data-color-theme]:not([data-color-theme="classic"]) .text-\[\#dfb563\]\/90,
+      html[data-color-theme]:not([data-color-theme="classic"]) .text-\[\#dfb563\]\/80 {
+        color: var(--accent-secondary);
+      }
+
+      html[data-color-theme]:not([data-color-theme="classic"]) .text-\[\#f4ead5\],
+      html[data-color-theme]:not([data-color-theme="classic"]) .text-\[\#f3ead8\],
+      html[data-color-theme]:not([data-color-theme="classic"]) .text-\[\#ddd0b8\] {
+        color: var(--text-primary);
+      }
+
+      html[data-color-theme]:not([data-color-theme="classic"]) .text-\[\#b6a68d\],
+      html[data-color-theme]:not([data-color-theme="classic"]) .text-\[\#a6967f\],
+      html[data-color-theme]:not([data-color-theme="classic"]) .text-\[\#d6c7ae\],
+      html[data-color-theme]:not([data-color-theme="classic"]) .text-\[\#9d8e77\] {
+        color: var(--text-secondary);
+      }
+
+      html[data-color-theme]:not([data-color-theme="classic"]) .text-\[\#120f0c\],
+      html[data-color-theme]:not([data-color-theme="classic"]) .text-\[\#100d0b\] {
+        color: var(--accent-on);
+      }
+
+      html[data-color-theme]:not([data-color-theme="classic"]) .border-\[\#dfb563\],
+      html[data-color-theme]:not([data-color-theme="classic"]) .focus\:border-\[\#dfb563\]:focus {
+        border-color: var(--accent-gold);
+      }
+
+      html[data-color-theme]:not([data-color-theme="classic"]) .border-\[\#dfb563\]\/45,
+      html[data-color-theme]:not([data-color-theme="classic"]) .border-\[\#dfb563\]\/40,
+      html[data-color-theme]:not([data-color-theme="classic"]) .border-\[\#dfb563\]\/35,
+      html[data-color-theme]:not([data-color-theme="classic"]) .border-\[\#dfb563\]\/55,
+      html[data-color-theme]:not([data-color-theme="classic"]) .border-\[\#dfb563\]\/60 {
+        border-color: rgba(var(--theme-accent-rgb), 0.48);
+      }
+
+      html[data-color-theme]:not([data-color-theme="classic"]) .border-\[\#e8ce9e\]\/10,
+      html[data-color-theme]:not([data-color-theme="classic"]) .border-\[\#e8ce9e\]\/12,
+      html[data-color-theme]:not([data-color-theme="classic"]) .border-\[\#e8ce9e\]\/14,
+      html[data-color-theme]:not([data-color-theme="classic"]) .border-\[\#e8ce9e\]\/15,
+      html[data-color-theme]:not([data-color-theme="classic"]) .border-\[\#e8ce9e\]\/16,
+      html[data-color-theme]:not([data-color-theme="classic"]) .border-\[\#e8ce9e\]\/18,
+      html[data-color-theme]:not([data-color-theme="classic"]) .border-\[\#e8ce9e\]\/20,
+      html[data-color-theme]:not([data-color-theme="classic"]) .border-\[\#e8ce9e\]\/25 {
+        border-color: rgba(var(--theme-border-rgb), 0.16);
+      }
+
+      html[data-color-theme]:not([data-color-theme="classic"]) .hover\:text-\[\#dfb563\]:hover,
+      html[data-color-theme]:not([data-color-theme="classic"]) .group:hover .group-hover\:text-\[\#dfb563\] {
+        color: var(--accent-gold);
+      }
+
+      html[data-color-theme]:not([data-color-theme="classic"]) .hover\:border-\[\#dfb563\]\/40:hover,
+      html[data-color-theme]:not([data-color-theme="classic"]) .hover\:border-\[\#dfb563\]\/45:hover,
+      html[data-color-theme]:not([data-color-theme="classic"]) .hover\:border-\[\#dfb563\]\/50:hover,
+      html[data-color-theme]:not([data-color-theme="classic"]) .hover\:border-\[\#dfb563\]\/55:hover,
+      html[data-color-theme]:not([data-color-theme="classic"]) .hover\:border-\[\#dfb563\]\/60:hover {
+        border-color: rgba(var(--theme-accent-rgb), 0.6);
+      }
+
+      html[data-color-theme]:not([data-color-theme="classic"]) .accent-\[\#dfb563\] {
+        accent-color: var(--accent-gold);
       }
 
       @keyframes outcomeMarqueePingPong {
@@ -470,17 +648,17 @@
 
       /* Dark Atelier Studio Workspace — Refined creator typography & tactile geometry */
       .studio-atelier {
-        --studio-canvas: #100d0b;
-        --studio-stage: #14110e;
-        --studio-surface: #191512;
-        --studio-elevated: #221c17;
-        --studio-hover: #2b241d;
-        --studio-border: rgba(232, 206, 158, 0.11);
-        --studio-border-strong: rgba(223, 181, 99, 0.34);
-        --studio-ivory: #f3ead8;
-        --studio-muted: #a6967f;
-        --studio-brass: #dfb563;
-        --studio-brass-bright: #ecc981;
+        --studio-canvas: var(--bg-canvas);
+        --studio-stage: var(--bg-canvas);
+        --studio-surface: var(--bg-surface);
+        --studio-elevated: var(--bg-elevated);
+        --studio-hover: var(--bg-hover);
+        --studio-border: rgba(var(--theme-border-rgb), 0.14);
+        --studio-border-strong: rgba(var(--theme-accent-rgb), 0.38);
+        --studio-ivory: var(--text-primary);
+        --studio-muted: var(--text-secondary);
+        --studio-brass: var(--accent-gold);
+        --studio-brass-bright: var(--accent-hover);
         font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
         -webkit-font-smoothing: antialiased;
         -moz-osx-font-smoothing: grayscale;
@@ -527,8 +705,8 @@
       }
 
       .studio-dot-grid {
-        background-color: #13100d;
-        background-image: radial-gradient(rgba(232, 206, 158, 0.14) 1px, transparent 1px);
+        background-color: var(--bg-canvas);
+        background-image: radial-gradient(rgba(var(--theme-border-rgb), 0.16) 1px, transparent 1px);
         background-size: 20px 20px;
       }
 

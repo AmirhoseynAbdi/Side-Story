@@ -10,19 +10,19 @@ export const MOB_TEMPLATES: Record<string, Agent> = {
     level: 1,
     icon: 'goblin.png',
     locationId: 'crossroads',
-    gold: 14,
-    power: 10,
+    gold: 9,
+    power: 6,
     stats: {
       name: 'Goblin Raider',
       class: 'Scavenger',
       level: 1,
-      hp: 14, maxHp: 14,
+      hp: 8, maxHp: 8,
       mana: 0, maxMana: 0,
-      stamina: 8, maxStamina: 8,
+      stamina: 5, maxStamina: 5,
       concentration: 1, maxConcentration: 1,
-      ac: 11,
-      xp: 45, maxXp: 100,
-      str: 9, dex: 12, con: 10, int: 8, wis: 8, cha: 6
+      ac: 8,
+      xp: 35, maxXp: 100,
+      str: 6, dex: 8, con: 7, int: 7, wis: 7, cha: 6
     },
     inventory: [
       { itemId: 'goblin_ear', quantity: 1 }
@@ -35,7 +35,7 @@ export const MOB_TEMPLATES: Record<string, Agent> = {
     behaviorProfile: {
       aggression: 'AMBUSH',
       combatTactic: 'EXECUTIONER',
-      fleeThresholdPct: 25,
+      fleeThresholdPct: 30,
       preferWeakestTarget: true,
       preferSpellcasting: false,
       loreNotes: 'Cowardly scavengers that ambush lone travelers along the crossroads and target wounded prey.'
@@ -43,7 +43,7 @@ export const MOB_TEMPLATES: Record<string, Agent> = {
     equipment: { mainHand: 'dagger' },
     activeBuffs: [],
     knownSpells: [],
-    knownAbilities: ['quick_slash'],
+    knownAbilities: [],
     resistances: [],
     weaknesses: ['fire'],
     factions: ['HORDE'],
@@ -58,19 +58,19 @@ export const MOB_TEMPLATES: Record<string, Agent> = {
     level: 1,
     icon: 'wolf.png',
     locationId: 'whispering_woods',
-    gold: 8,
-    power: 12,
+    gold: 6,
+    power: 7,
     stats: {
       name: 'Dire Timber Wolf',
       class: 'Beast',
       level: 1,
-      hp: 16, maxHp: 16,
+      hp: 10, maxHp: 10,
       mana: 0, maxMana: 0,
-      stamina: 10, maxStamina: 10,
+      stamina: 6, maxStamina: 6,
       concentration: 1, maxConcentration: 1,
-      ac: 12,
-      xp: 50, maxXp: 100,
-      str: 11, dex: 13, con: 11, int: 4, wis: 10, cha: 6
+      ac: 9,
+      xp: 42, maxXp: 100,
+      str: 7, dex: 9, con: 8, int: 4, wis: 9, cha: 6
     },
     inventory: [
       { itemId: 'wolf_pelt', quantity: 1 }
@@ -82,7 +82,7 @@ export const MOB_TEMPLATES: Record<string, Agent> = {
     behaviorProfile: {
       aggression: 'TERRITORIAL',
       combatTactic: 'MELEE_RUSH',
-      fleeThresholdPct: 15,
+      fleeThresholdPct: 20,
       preferWeakestTarget: true,
       preferSpellcasting: false,
       loreNotes: 'Fiercely territorial pack hunters of the Whispering Woods that lunge relentlessly at intruders.'
@@ -90,7 +90,7 @@ export const MOB_TEMPLATES: Record<string, Agent> = {
     equipment: {},
     activeBuffs: [],
     knownSpells: [],
-    knownAbilities: ['lunge'],
+    knownAbilities: [],
     resistances: ['cold'],
     weaknesses: ['fire'],
     factions: ['WILD'],
@@ -105,7 +105,7 @@ export const MOB_TEMPLATES: Record<string, Agent> = {
     level: 2,
     icon: 'bandit.png',
     locationId: 'crossroads',
-    gold: 25,
+    gold: 20,
     power: 16,
     stats: {
       name: 'Highway Cutthroat',
@@ -117,7 +117,7 @@ export const MOB_TEMPLATES: Record<string, Agent> = {
       concentration: 1, maxConcentration: 1,
       ac: 12,
       xp: 65, maxXp: 100,
-      str: 11, dex: 13, con: 12, int: 10, wis: 10, cha: 10
+      str: 11, dex: 12, con: 11, int: 10, wis: 10, cha: 10
     },
     inventory: [
       { itemId: 'bandit_insignia', quantity: 1 }

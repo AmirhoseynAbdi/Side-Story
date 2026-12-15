@@ -174,14 +174,20 @@ test('WIS boosts healing output and per-turn Mana & Stamina regeneration without
 
   const lowWis = cloneAgent(INITIAL_AGENTS.player);
   lowWis.stats.wis = 10;
+  lowWis.stats.maxHp = 50;
   lowWis.stats.hp = 10;
-  lowWis.stats.mana = 20;
+  lowWis.stats.maxMana = 50;
+  lowWis.stats.mana = 10;
+  lowWis.stats.maxStamina = 20;
   lowWis.stats.stamina = 2;
 
   const highWis = cloneAgent(INITIAL_AGENTS.player);
   highWis.stats.wis = 18;
+  highWis.stats.maxHp = 50;
   highWis.stats.hp = 10;
-  highWis.stats.mana = 20;
+  highWis.stats.maxMana = 50;
+  highWis.stats.mana = 10;
+  highWis.stats.maxStamina = 20;
   highWis.stats.stamina = 2;
 
   const healLow = spellService.castSpell(lowWis, SPELLS.MINOR_HEAL, [lowWis]);
@@ -248,7 +254,7 @@ test('CHA grants debuff resistance and merchant trade favor', () => {
   assert.equal(summary.fortitude, 0);
   assert.equal(summary.healingBonus, 0);
   assert.equal(summary.debuffResistPct, 0);
-  assert.equal(summary.tradeFavorPct, -2);
+  assert.equal(summary.tradeFavorPct, -4);
 });
 
 test('processXpAndLevelUps and statService.grantXp resolve single/multi-level overflow and refill vitals', () => {

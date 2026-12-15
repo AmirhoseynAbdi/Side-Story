@@ -522,9 +522,9 @@ export const SceneTransitionOverlay: React.FC<SceneTransitionOverlayProps> = ({
                 className="space-y-3.5 pb-1"
               >
                 {/* Thin GPU-composited progress meter */}
-                <div className="w-full h-[3px] bg-[#f4ead5]/12 overflow-hidden">
+                <div className="w-full h-[4px] rounded-full bg-[#f4ead5]/12 overflow-hidden">
                   <div
-                    className={`h-full w-full origin-left ${tone.barFill}`}
+                    className={`h-full w-full origin-left rounded-full ${tone.barFill}`}
                     style={{
                       transform: `scaleX(${Math.max(0.02, progress)})`,
                     }}
@@ -538,7 +538,7 @@ export const SceneTransitionOverlay: React.FC<SceneTransitionOverlayProps> = ({
                         type="button"
                         data-testid="scene-transition-pause"
                         onClick={() => setIsPaused((prev) => !prev)}
-                        className="min-h-[44px] px-4 py-2 bg-[#1c1611]/90 hover:bg-[#282018] border border-[#f4ead5]/15 text-[#e6d9c2] text-xs font-medium inline-flex items-center justify-center gap-2 transition-colors cursor-pointer shrink-0"
+                        className="min-h-[44px] px-5 py-2 rounded-full bg-[#1c1611]/90 hover:bg-[#282018] border border-[#f4ead5]/20 text-[#e6d9c2] text-xs font-medium inline-flex items-center justify-center gap-2 transition-colors cursor-pointer shrink-0"
                       >
                         {isPaused ? <Play size={14} /> : <Pause size={14} />}
                         <span>{isPaused ? 'Resume' : 'Hold to Plan'}</span>
@@ -560,7 +560,7 @@ export const SceneTransitionOverlay: React.FC<SceneTransitionOverlayProps> = ({
                     type="button"
                     data-testid="scene-transition-continue"
                     onClick={onContinue}
-                    className={`min-h-[44px] w-full sm:w-auto px-5 py-2.5 font-semibold text-sm inline-flex items-center justify-center gap-2 transition-colors active:scale-[0.98] cursor-pointer ${tone.primaryBg} ${tone.primaryHover} ${tone.primaryText}`}
+                    className={`min-h-[44px] w-full sm:w-auto px-6 py-2.5 rounded-full font-semibold text-sm inline-flex items-center justify-center gap-2 transition-colors active:scale-[0.98] cursor-pointer ${tone.primaryBg} ${tone.primaryHover} ${tone.primaryText}`}
                   >
                     <span>{transition.continueLabel}</span>
                     <ArrowRight size={15} />

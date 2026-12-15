@@ -107,7 +107,7 @@ export const CharacterHeader: React.FC<CharacterHeaderProps> = ({
           onClick={onOpenHero}
           title="Open Character Hub (Stats, Inventory & Grimoire)"
           aria-label="Open Character Hub"
-          className="text-left cursor-pointer group flex items-center gap-2 sm:gap-2.5 p-1.5 sm:p-2.5 bg-[#16120e]/88 hover:bg-[#221c16]/95 shadow-lg transition-colors"
+          className="text-left cursor-pointer group flex items-center gap-2 sm:gap-2.5 p-2 sm:p-2.5 rounded-2xl border border-[#e8ce9e]/18 bg-[#16120e]/88 hover:bg-[#221c16]/95 shadow-lg transition-colors backdrop-blur-md"
         >
           <div className="relative w-9 h-9 sm:w-12 sm:h-12 rpg-portrait-frame bg-[#120f0c] overflow-hidden shrink-0">
             <img
@@ -181,7 +181,7 @@ export const CharacterHeader: React.FC<CharacterHeaderProps> = ({
             type="button"
             data-testid="header-levelup-btn"
             onClick={() => (onOpenLevelUp ? onOpenLevelUp() : onOpenHero?.())}
-            className="mt-1.5 w-full px-2.5 py-1.5 rounded-lg bg-[#dfb563] hover:bg-[#ecc981] text-[#120f0c] font-semibold text-[11px] flex items-center justify-between gap-2 shadow-lg cursor-pointer transition-colors"
+            className="mt-1.5 w-full px-3 py-1.5 rounded-full bg-[#dfb563] hover:bg-[#ecc981] text-[#120f0c] font-semibold text-[11px] flex items-center justify-between gap-2 shadow-lg cursor-pointer transition-colors"
           >
             <span className="flex items-center gap-1.5">
               <ArrowUpCircle size={13} />
@@ -200,13 +200,13 @@ export const CharacterHeader: React.FC<CharacterHeaderProps> = ({
       >
         <nav
           aria-label="Primary Game Hubs"
-          className="flex items-center gap-0.5 sm:gap-1 p-1 bg-[#16120e]/88 shadow-lg"
+          className="flex items-center gap-0.5 sm:gap-1 p-1 sm:px-1.5 rounded-full border border-[#e8ce9e]/18 bg-[#16120e]/88 shadow-lg backdrop-blur-md"
         >
           <button
             type="button"
             data-testid="hud-character-btn"
             onClick={() => runAction(onOpenHero)}
-            className="min-h-[36px] sm:min-h-[40px] px-2 sm:px-3 py-1.5 rounded-lg hover:bg-[#241d17] text-[#f4ead5] hover:text-[#dfb563] text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+            className="min-h-[36px] sm:min-h-[40px] px-2.5 sm:px-3.5 py-1.5 rounded-full hover:bg-[#241d17] text-[#f4ead5] hover:text-[#dfb563] text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
           >
             <User size={14} className="text-[#dfb563] shrink-0" />
             <span className="hidden sm:inline">Character</span>
@@ -216,7 +216,7 @@ export const CharacterHeader: React.FC<CharacterHeaderProps> = ({
             type="button"
             data-testid="menu-story-quests-btn"
             onClick={() => runAction(onOpenQuests)}
-            className="min-h-[36px] sm:min-h-[40px] px-2 sm:px-3 py-1.5 rounded-lg hover:bg-[#241d17] text-[#f4ead5] hover:text-[#dfb563] text-xs font-medium inline-flex items-center gap-1 sm:gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+            className="min-h-[36px] sm:min-h-[40px] px-2.5 sm:px-3.5 py-1.5 rounded-full hover:bg-[#241d17] text-[#f4ead5] hover:text-[#dfb563] text-xs font-medium inline-flex items-center gap-1 sm:gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
           >
             <BookOpen size={14} className="text-[#dfb563] shrink-0" />
             <span className="hidden sm:inline">Journal</span>
@@ -232,7 +232,7 @@ export const CharacterHeader: React.FC<CharacterHeaderProps> = ({
             data-testid="hud-map-btn"
             onClick={() => runAction(onOpenMap)}
             title={location ? `Current Location: ${location.name}` : 'Open World Map'}
-            className="min-h-[36px] sm:min-h-[40px] px-2 sm:px-3 py-1.5 rounded-lg hover:bg-[#241d17] text-[#f4ead5] hover:text-[#dfb563] text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+            className="min-h-[36px] sm:min-h-[40px] px-2.5 sm:px-3.5 py-1.5 rounded-full hover:bg-[#241d17] text-[#f4ead5] hover:text-[#dfb563] text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
           >
             <MapIcon size={14} className="text-[#dfb563] shrink-0" />
             <span className="hidden sm:inline">Map</span>
@@ -251,7 +251,7 @@ export const CharacterHeader: React.FC<CharacterHeaderProps> = ({
               data-testid="hud-skip-card-btn"
               onClick={() => runAction(onSkipCard)}
               title="Skip current encounter card"
-              className="hidden md:inline-flex min-h-[40px] px-2.5 py-1.5 rounded-lg hover:bg-[#241d17] text-[#b6a68d] hover:text-[#f4ead5] text-xs font-medium items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
+              className="hidden md:inline-flex min-h-[40px] px-3 py-1.5 rounded-full hover:bg-[#241d17] text-[#b6a68d] hover:text-[#f4ead5] text-xs font-medium items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
             >
               <FastForward size={13} />
               <span>Skip</span>
@@ -264,7 +264,7 @@ export const CharacterHeader: React.FC<CharacterHeaderProps> = ({
             aria-label="More Actions"
             aria-expanded={moreOpen}
             onClick={() => setMoreOpen((v) => !v)}
-            className={`min-h-[36px] min-w-[36px] sm:min-h-[40px] sm:min-w-[40px] px-1.5 sm:px-2 rounded-lg inline-flex items-center justify-center transition-colors cursor-pointer ${
+            className={`min-h-[36px] min-w-[36px] sm:min-h-[40px] sm:min-w-[40px] px-1.5 sm:px-2 rounded-full inline-flex items-center justify-center transition-colors cursor-pointer ${
               moreOpen
                 ? 'bg-[#241d17] text-[#dfb563]'
                 : 'text-[#b6a68d] hover:bg-[#241d17] hover:text-[#f4ead5]'
@@ -278,7 +278,7 @@ export const CharacterHeader: React.FC<CharacterHeaderProps> = ({
         {moreOpen && (
           <div
             data-testid="hud-more-menu"
-            className="w-52 bg-[#16120e]/96 shadow-2xl overflow-hidden divide-y divide-[#e8ce9e]/8 text-xs text-[#f4ead5]"
+            className="w-52 rounded-2xl border border-[#e8ce9e]/18 bg-[#16120e]/96 shadow-2xl overflow-hidden divide-y divide-[#e8ce9e]/8 text-xs text-[#f4ead5] backdrop-blur-md"
           >
             <div className="p-1.5 space-y-0.5">
               {onShuffleTurn && (

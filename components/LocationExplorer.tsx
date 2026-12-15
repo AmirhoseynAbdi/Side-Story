@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { motion } from 'framer-motion';
 import {
   Agent,
+  ColorThemeId,
   EventOption,
   GameEvent,
   PlayerQuestState,
@@ -79,6 +80,7 @@ interface LocationExplorerProps {
   worldVariables?: Record<string, VariableValue>;
   screenBackdrop?: ScreenBackdropId;
   customScreenBackdropUrl?: string;
+  colorTheme?: ColorThemeId;
 }
 
 const EMPTY_QUEST_STATE: PlayerQuestState = {
@@ -130,10 +132,11 @@ export const LocationExplorer: React.FC<LocationExplorerProps> = ({
   worldVariables = {},
   screenBackdrop,
   customScreenBackdropUrl,
+  colorTheme,
 }) => {
   const resolvedScreenBackdrop = useMemo(
-    () => resolveScreenBackdrop(screenBackdrop, customScreenBackdropUrl),
-    [screenBackdrop, customScreenBackdropUrl]
+    () => resolveScreenBackdrop(screenBackdrop, customScreenBackdropUrl, colorTheme),
+    [screenBackdrop, customScreenBackdropUrl, colorTheme]
   );
   const deadAgentSet = useMemo(() => new Set(deadAgentIds), [deadAgentIds]);
 
@@ -631,6 +634,7 @@ export const LocationExplorer: React.FC<LocationExplorerProps> = ({
             remainingCards={Math.max(0, remainingCount - 1)}
             screenBackdrop={screenBackdrop}
             customScreenBackdropUrl={customScreenBackdropUrl}
+            colorTheme={colorTheme}
           />
         ) : (
             <div
@@ -650,8 +654,8 @@ export const LocationExplorer: React.FC<LocationExplorerProps> = ({
                 className="absolute inset-0 pointer-events-none"
                 style={{ background: resolvedScreenBackdrop.backgroundCss }}
               />
-              <div className="relative z-30 w-full max-w-sm mx-4 bg-[#18130f]/94 p-6 text-center shadow-2xl flex flex-col items-center gap-4">
-                <div className="w-11 h-11 bg-[#241d17] flex items-center justify-center text-[#dfb563]">
+              <div className="relative z-30 w-full max-w-sm mx-4 rounded-3xl border border-[#e8ce9e]/18 bg-[#18130f]/94 p-6 text-center shadow-2xl flex flex-col items-center gap-4 backdrop-blur-md">
+                <div className="w-12 h-12 rounded-full bg-[#241d17] border border-[#dfb563]/30 flex items-center justify-center text-[#dfb563]">
                   <Layers size={20} />
                 </div>
                 <div>
@@ -671,7 +675,7 @@ export const LocationExplorer: React.FC<LocationExplorerProps> = ({
                       type="button"
                       data-testid="camp-rest-btn"
                       onClick={handleCampRestDeck}
-                      className="flex-1 min-w-[130px] flex items-center justify-center gap-1.5 py-2.5 px-4 bg-[#dfb563] hover:bg-[#ecc981] text-[#120f0c] font-semibold text-xs transition-colors active:scale-95 cursor-pointer whitespace-nowrap"
+                      className="flex-1 min-w-[130px] flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-full bg-[#dfb563] hover:bg-[#ecc981] text-[#120f0c] font-semibold text-xs transition-colors active:scale-95 cursor-pointer whitespace-nowrap"
                     >
                       <Flame size={14} />
                       Rest / Make Camp
@@ -680,7 +684,7 @@ export const LocationExplorer: React.FC<LocationExplorerProps> = ({
                   <button
                     type="button"
                     onClick={handleShuffleNextTurn}
-                    className={`flex-1 min-w-[120px] flex items-center justify-center gap-1.5 py-2.5 px-4 font-semibold text-xs transition-colors active:scale-95 cursor-pointer whitespace-nowrap ${
+                    className={`flex-1 min-w-[120px] flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-full font-semibold text-xs transition-colors active:scale-95 cursor-pointer whitespace-nowrap ${
                       onCampRest
                         ? 'bg-[#241d17] hover:bg-[#2f261e] text-[#f4ead5]'
                         : 'bg-[#dfb563] hover:bg-[#ecc981] text-[#120f0c]'
@@ -693,7 +697,7 @@ export const LocationExplorer: React.FC<LocationExplorerProps> = ({
                     <button
                       type="button"
                       onClick={onOpenMap}
-                      className="flex-1 min-w-[120px] flex items-center justify-center gap-1.5 py-2.5 px-4 bg-[#241d17] hover:bg-[#2f261e] text-[#f4ead5] font-semibold text-xs transition-colors active:scale-95 cursor-pointer whitespace-nowrap"
+                      className="flex-1 min-w-[120px] flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-full bg-[#241d17] hover:bg-[#2f261e] text-[#f4ead5] font-semibold text-xs transition-colors active:scale-95 cursor-pointer whitespace-nowrap"
                     >
                       <Compass size={14} />
                       Open Map

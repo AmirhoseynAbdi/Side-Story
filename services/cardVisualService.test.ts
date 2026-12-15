@@ -20,9 +20,20 @@ test('resolveScreenBackdrop returns obsidian default, named presets, and custom 
   assert.equal(custom.id, 'custom');
   assert.equal(custom.customImageUrl, 'https://example.com/tabletop.jpg');
 
-  // Empty custom URL gracefully falls back to default preset
+  // Empty custom URL gracefully falls back to obsidian default when Classic theme is active
   const emptyCustom = resolveScreenBackdrop('custom', '   ');
-  assert.equal(emptyCustom.id, SCREEN_BACKDROP_PRESETS[0].id);
+  assert.equal(emptyCustom.id, 'obsidian_sanctuary');
+
+  // Theme-matched backdrop dynamically reflects the selected Color Theme palette
+  const auroraBackdrop = resolveScreenBackdrop('theme_match', undefined, 'aurora');
+  assert.equal(auroraBackdrop.id, 'theme_match');
+  assert.equal(auroraBackdrop.name, 'Aurora Aura');
+  assert.ok(auroraBackdrop.backgroundCss.includes('radial-gradient'));
+
+  const defaultWithEmber = resolveScreenBackdrop(undefined, undefined, 'ember');
+  assert.equal(defaultWithEmber.id, 'theme_match');
+  assert.equal(defaultWithEmber.name, 'Ember Aura');
+  assert.ok(SCREEN_BACKDROP_PRESETS.some((p) => p.id === 'theme_match'));
 });
 
 test('computeTypewriterReveal progresses letter by letter with punctuation pacing', () => {

@@ -148,12 +148,12 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onComplete, onCancel }) 
         {/* Main Auth Card */}
         <div className="rpg-modal-frame p-5 sm:p-6 space-y-5">
           {/* Segmented Mode Switch */}
-          <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#120f0c] border border-[#e8ce9e]/12">
+          <div className="grid grid-cols-2 gap-1 p-1 rounded-full bg-[#120f0c] border border-[#e8ce9e]/12">
             <button
               type="button"
               data-testid="auth-tab-signin"
               onClick={() => switchMode('signin')}
-              className={`min-h-[38px] py-2 px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+              className={`min-h-[38px] py-2 px-3 rounded-full text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                 mode === 'signin'
                   ? 'bg-[#241d17] text-[#f4ead5]'
                   : 'text-[#b6a68d] hover:text-[#f4ead5]'
@@ -165,7 +165,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onComplete, onCancel }) 
               type="button"
               data-testid="auth-tab-register"
               onClick={() => switchMode('register')}
-              className={`min-h-[38px] py-2 px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+              className={`min-h-[38px] py-2 px-3 rounded-full text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                 mode === 'register'
                   ? 'bg-[#241d17] text-[#f4ead5]'
                   : 'text-[#b6a68d] hover:text-[#f4ead5]'
@@ -179,7 +179,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onComplete, onCancel }) 
             <div
               data-testid="auth-error-banner"
               role="alert"
-              className="rounded-xl bg-rose-950/50 border border-rose-500/35 px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-rose-200 leading-relaxed"
+              className="rounded-2xl bg-rose-950/50 border border-rose-500/35 px-4 py-2.5 flex items-start gap-2.5 text-xs text-rose-200 leading-relaxed"
             >
               <AlertCircle size={15} className="text-rose-400 shrink-0 mt-0.5" />
               <span>{displayError}</span>
@@ -213,7 +213,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onComplete, onCancel }) 
                   placeholder="e.g. shadowblade or you@example.com"
                   maxLength={64}
                   disabled={isBusy}
-                  className="w-full min-h-[42px] pl-10 pr-3.5 py-2.5 rounded-xl bg-[#120f0c] border border-[#e8ce9e]/16 focus:border-[#dfb563]/75 focus:outline-none text-sm text-[#f4ead5] placeholder:text-[#70624f] transition-colors"
+                  className="w-full min-h-[42px] pl-10 pr-4 py-2.5 rounded-full bg-[#120f0c] border border-[#e8ce9e]/16 focus:border-[#dfb563]/75 focus:outline-none text-sm text-[#f4ead5] placeholder:text-[#70624f] transition-colors"
                 />
               </div>
             </div>
@@ -242,13 +242,13 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onComplete, onCancel }) 
                   }}
                   placeholder={mode === 'register' ? 'At least 6 characters' : 'Enter password'}
                   disabled={isBusy}
-                  className="w-full min-h-[42px] pl-10 pr-10 py-2.5 rounded-xl bg-[#120f0c] border border-[#e8ce9e]/16 focus:border-[#dfb563]/75 focus:outline-none text-sm text-[#f4ead5] placeholder:text-[#70624f] transition-colors"
+                  className="w-full min-h-[42px] pl-10 pr-10 py-2.5 rounded-full bg-[#120f0c] border border-[#e8ce9e]/16 focus:border-[#dfb563]/75 focus:outline-none text-sm text-[#f4ead5] placeholder:text-[#70624f] transition-colors"
                 />
                 <button
                   type="button"
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                   onClick={() => setShowPassword((v) => !v)}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-[#8e7f69] hover:text-[#f4ead5] cursor-pointer"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-full text-[#8e7f69] hover:text-[#f4ead5] cursor-pointer"
                 >
                   {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
                 </button>
@@ -280,7 +280,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onComplete, onCancel }) 
                     }}
                     placeholder="Re-enter password"
                     disabled={isBusy}
-                    className="w-full min-h-[42px] pl-10 pr-3.5 py-2.5 rounded-xl bg-[#120f0c] border border-[#e8ce9e]/16 focus:border-[#dfb563]/75 focus:outline-none text-sm text-[#f4ead5] placeholder:text-[#70624f] transition-colors"
+                    className="w-full min-h-[42px] pl-10 pr-4 py-2.5 rounded-full bg-[#120f0c] border border-[#e8ce9e]/16 focus:border-[#dfb563]/75 focus:outline-none text-sm text-[#f4ead5] placeholder:text-[#70624f] transition-colors"
                   />
                 </div>
               </div>
@@ -346,7 +346,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onComplete, onCancel }) 
               data-testid="auth-guest-btn"
               disabled={isBusy}
               onClick={handleGuest}
-              className="w-full min-h-[40px] py-2 px-3 rounded-xl border border-transparent hover:border-[#e8ce9e]/14 text-xs font-medium text-[#b6a68d] hover:text-[#dfb563] transition-colors cursor-pointer"
+              className="w-full min-h-[40px] py-2 px-4 rounded-full border border-transparent hover:border-[#e8ce9e]/18 hover:bg-[#241d17]/50 text-xs font-medium text-[#b6a68d] hover:text-[#dfb563] transition-colors cursor-pointer"
             >
               Continue as Guest (Local Saves Only)
             </button>

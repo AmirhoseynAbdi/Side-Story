@@ -347,6 +347,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     isVibrationEnabled: true,
     fontSize: 'normal',
     fontFamily: 'pixel',
+    colorTheme: 'classic',
     ...(storageService.loadGlobalSettings() || {}),
   }));
   const [uiState, setUiState] = useState(() => {

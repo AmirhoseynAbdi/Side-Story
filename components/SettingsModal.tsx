@@ -15,6 +15,8 @@ import {
   X,
   Image as ImageIcon,
   Upload,
+  Palette,
+  Check,
 } from 'lucide-react';
 import { audioService } from '../services/audioService';
 import {
@@ -34,8 +36,10 @@ import {
 import { hapticService } from '../services/hapticService';
 import { FONT_PRESETS, resolveFontPreset } from '../services/fontService';
 import { SCREEN_BACKDROP_PRESETS, resolveScreenBackdrop } from '../services/cardVisualService';
+import { COLOR_THEMES, resolveColorTheme } from '../services/themeService';
 import {
   AmbientCadence,
+  ColorThemeId,
   EnvironmentThemeId,
   FontPresetId,
   GameSettings,
@@ -295,6 +299,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     audioService.playUiSound('click');
   };
 
+  const handleColorThemeChange = (colorTheme: ColorThemeId) => {
+    onUpdateSettings({
+      colorTheme,
+      screenBackdrop: settings.screenBackdrop === 'custom' ? 'custom' : 'theme_match',
+    });
+    audioService.playUiSound('click');
+  };
+
   const handleScreenBackdropChange = (screenBackdrop: ScreenBackdropId) => {
     onUpdateSettings({ screenBackdrop });
     audioService.playUiSound('click');
@@ -316,10 +328,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     reader.readAsDataURL(file);
   };
 
+  const activeColorTheme = resolveColorTheme(settings.colorTheme);
   const activeFontPreset = resolveFontPreset(settings.fontFamily);
   const activeScreenBackdrop = resolveScreenBackdrop(
     settings.screenBackdrop,
-    settings.customScreenBackdropUrl
+    settings.customScreenBackdropUrl,
+    settings.colorTheme
   );
 
   const handleExitToMenu = () => {
@@ -349,7 +363,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               Sound &amp; Game Settings
             </h2>
             <p className="text-[11px] text-[#b6a68d]">
-              Configure soundtrack, foley SFX, realm ambience, and controls
+              Configure color palette, soundtrack, foley SFX, and controls
             </p>
           </div>
           <button
@@ -367,8 +381,80 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
         {/* Scrollable Content */}
         <div className="p-4 sm:p-5 space-y-5 overflow-y-auto no-scrollbar bg-[#120f0c]">
+          {/* COLOR THEME GALLERY */}
+          <div className="space-y-3 rounded-2xl bg-[#1b1612] border border-[#e8ce9e]/14 p-4">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-[11px] font-semibold text-[#dfb563] uppercase tracking-widest flex items-center gap-1.5">
+                <Palette size={13} />
+                <span>Color Theme</span>
+              </h3>
+              <span
+                data-testid="active-color-theme-label"
+                className="font-mono text-[10px] text-[#b6a68d]"
+              >
+                {activeColorTheme.name}
+              </span>
+            </div>
+            <p className="text-[11px] text-[#b6a68d] leading-snug">
+              Switch the interface palette, chrome highlights, and stage backdrop across 10 gradient studies or Classic Obsidian Gold.
+            </p>
+            <div className="grid grid-cols-2 gap-2" data-testid="settings-color-theme-grid">
+              {COLOR_THEMES.map((theme) => {
+                const isSelected = activeColorTheme.id === theme.id;
+                return (
+                  <button
+                    key={theme.id}
+                    type="button"
+                    data-testid={`color-theme-${theme.id}`}
+                    aria-pressed={isSelected}
+                    onClick={() => handleColorThemeChange(theme.id)}
+                    className={`group overflow-hidden rounded-2xl border text-left transition-colors cursor-pointer flex flex-col ${
+                      isSelected
+                        ? 'bg-[#241d17] border-[#dfb563] text-[#f4ead5]'
+                        : 'bg-[#120f0c] border-[#e8ce9e]/12 text-[#d6c7ae] hover:border-[#e8ce9e]/30 hover:text-[#f4ead5]'
+                    }`}
+                  >
+                    <div
+                      className="h-3.5 w-full shrink-0 border-b border-black/35"
+                      style={{ background: theme.previewGradientCss }}
+                    />
+                    <div className="p-2.5 flex flex-col gap-1.5">
+                      <div className="flex items-center justify-between gap-1.5">
+                        <span className="text-xs font-semibold leading-tight truncate">
+                          {theme.name}
+                        </span>
+                        {isSelected ? (
+                          <Check size={12} className="text-[#dfb563] shrink-0" />
+                        ) : (
+                          <span className="font-mono text-[10px] text-[#877762] shrink-0">
+                            {theme.studyIndex || '00'}
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center justify-between gap-1">
+                        <div className="flex items-center gap-1">
+                          {theme.stops.map((stop, idx) => (
+                            <span
+                              key={`${theme.id}-stop-${idx}`}
+                              className="w-2.5 h-2.5 rounded-full border border-white/25 shrink-0"
+                              style={{ backgroundColor: stop.hex }}
+                              title={stop.hex}
+                            />
+                          ))}
+                        </div>
+                        <span className="font-mono text-[9px] uppercase tracking-wider text-[#877762]">
+                          {theme.id === 'classic' ? 'Default' : theme.gradientStyle}
+                        </span>
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           {/* SOUND MIXER SECTION */}
-          <div className="space-y-3 bg-[#1b1612] border border-[#e8ce9e]/12 p-3.5">
+          <div className="space-y-3 rounded-2xl bg-[#1b1612] border border-[#e8ce9e]/14 p-4">
             <div className="flex items-center justify-between">
               <h3 className="text-[11px] font-semibold text-[#dfb563] uppercase tracking-widest flex items-center gap-1.5">
                 <Volume2 size={13} />
@@ -378,7 +464,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 type="button"
                 data-testid="toggle-master-mute-btn"
                 onClick={handleToggleMasterMute}
-                className={`px-2.5 py-1 border text-[11px] font-medium flex items-center gap-1.5 transition-colors cursor-pointer ${
+                className={`px-3 py-1 rounded-full border text-[11px] font-medium flex items-center gap-1.5 transition-colors cursor-pointer ${
                   settings.isMuted
                     ? 'bg-rose-950/40 border-rose-500/45 text-rose-300'
                     : 'bg-[#241d17] border-[#dfb563]/45 text-[#f4ead5]'
@@ -418,7 +504,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     type="button"
                     data-testid="toggle-music-mute-btn"
                     onClick={handleToggleMusicMute}
-                    className={`px-2 py-0.5 border text-[10px] font-mono uppercase transition-colors cursor-pointer ${
+                    className={`px-2.5 py-0.5 rounded-full border text-[10px] font-mono uppercase transition-colors cursor-pointer ${
                       isMusicMuted || settings.isMuted
                         ? 'bg-rose-950/35 border-rose-500/35 text-rose-300'
                         : 'bg-[#241d17] border-[#e8ce9e]/15 text-emerald-300'
@@ -439,7 +525,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     type="button"
                     data-testid="test-music-btn"
                     onClick={handlePreviewMusic}
-                    className="px-2 py-0.5 bg-[#241d17] hover:bg-[#2e251d] border border-[#e8ce9e]/15 text-[10px] font-medium text-[#dfb563] flex items-center gap-1 transition-colors cursor-pointer"
+                    className="px-2.5 py-0.5 rounded-full bg-[#241d17] hover:bg-[#2e251d] border border-[#e8ce9e]/15 text-[10px] font-medium text-[#dfb563] flex items-center gap-1 transition-colors cursor-pointer"
                   >
                     <Play size={9} />
                     Preview
@@ -455,7 +541,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 step={5}
                 value={isMusicMuted || settings.isMuted ? 0 : musicVolume}
                 onChange={(e) => handleMusicVolumeChange(Number(e.target.value))}
-                className="w-full h-1.5 appearance-none bg-[#2a221b] accent-[#dfb563] cursor-pointer"
+                className="w-full h-1.5 rounded-full appearance-none bg-[#2a221b] accent-[#dfb563] cursor-pointer"
               />
               <div
                 data-testid="active-music-track-label"
@@ -473,7 +559,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     type="button"
                     data-testid="toggle-sfx-mute-btn"
                     onClick={handleToggleSfxMute}
-                    className={`px-2 py-0.5 border text-[10px] font-mono uppercase transition-colors cursor-pointer ${
+                    className={`px-2.5 py-0.5 rounded-full border text-[10px] font-mono uppercase transition-colors cursor-pointer ${
                       isSfxMuted || settings.isMuted
                         ? 'bg-rose-950/35 border-rose-500/35 text-rose-300'
                         : 'bg-[#241d17] border-[#e8ce9e]/15 text-emerald-300'
@@ -494,7 +580,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     type="button"
                     data-testid="test-sfx-btn"
                     onClick={handleTestSfx}
-                    className="px-2 py-0.5 bg-[#241d17] hover:bg-[#2e251d] border border-[#e8ce9e]/15 text-[10px] font-medium text-[#dfb563] flex items-center gap-1 transition-colors cursor-pointer"
+                    className="px-2.5 py-0.5 rounded-full bg-[#241d17] hover:bg-[#2e251d] border border-[#e8ce9e]/15 text-[10px] font-medium text-[#dfb563] flex items-center gap-1 transition-colors cursor-pointer"
                   >
                     <Play size={9} />
                     Test
@@ -510,7 +596,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 step={5}
                 value={isSfxMuted || settings.isMuted ? 0 : sfxVolume}
                 onChange={(e) => handleSfxVolumeChange(Number(e.target.value))}
-                className="w-full h-1.5 appearance-none bg-[#2a221b] accent-[#dfb563] cursor-pointer"
+                className="w-full h-1.5 rounded-full appearance-none bg-[#2a221b] accent-[#dfb563] cursor-pointer"
               />
             </div>
 
@@ -523,7 +609,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 aria-label="Toggle Audio Environments"
                 data-testid="toggle-ambient-environments-btn"
                 onClick={handleToggleAmbientEnvironments}
-                className={`w-full px-3 py-2.5 border text-left transition-colors cursor-pointer flex items-center justify-between gap-3 ${
+                className={`w-full px-3.5 py-2.5 rounded-2xl border text-left transition-colors cursor-pointer flex items-center justify-between gap-3 ${
                   ambientEnvironmentsEnabled
                     ? 'bg-[#241d17] border-[#dfb563]/45 text-[#f4ead5]'
                     : 'bg-[#120f0c] border-[#e8ce9e]/12 text-[#b6a68d]'
@@ -549,7 +635,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </div>
                 </div>
                 <span
-                  className={`px-2.5 py-1 border text-[10px] font-mono uppercase shrink-0 ${
+                  className={`px-3 py-1 rounded-full border text-[10px] font-mono uppercase shrink-0 ${
                     ambientEnvironmentsEnabled
                       ? 'bg-[#dfb563]/15 border-[#dfb563]/50 text-[#dfb563] font-semibold'
                       : 'bg-rose-950/35 border-rose-500/35 text-rose-300'
@@ -568,7 +654,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     type="button"
                     data-testid="toggle-ambient-mute-btn"
                     onClick={handleToggleAmbientMute}
-                    className={`px-2 py-0.5 border text-[10px] font-mono uppercase transition-colors cursor-pointer ${
+                    className={`px-2.5 py-0.5 rounded-full border text-[10px] font-mono uppercase transition-colors cursor-pointer ${
                       !ambientEnvironmentsEnabled || isAmbientMuted || settings.isMuted
                         ? 'bg-rose-950/35 border-rose-500/35 text-rose-300'
                         : 'bg-[#241d17] border-[#e8ce9e]/15 text-emerald-300'
@@ -589,7 +675,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     type="button"
                     data-testid="test-ambient-btn"
                     onClick={handleTestAmbient}
-                    className="px-2 py-0.5 bg-[#241d17] hover:bg-[#2e251d] border border-[#e8ce9e]/15 text-[10px] font-medium text-[#dfb563] flex items-center gap-1 transition-colors cursor-pointer"
+                    className="px-2.5 py-0.5 rounded-full bg-[#241d17] hover:bg-[#2e251d] border border-[#e8ce9e]/15 text-[10px] font-medium text-[#dfb563] flex items-center gap-1 transition-colors cursor-pointer"
                   >
                     <Play size={9} />
                     Test
@@ -605,7 +691,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 step={5}
                 value={!ambientEnvironmentsEnabled || isAmbientMuted || settings.isMuted ? 0 : ambientVolume}
                 onChange={(e) => handleAmbientVolumeChange(Number(e.target.value))}
-                className="w-full h-1.5 appearance-none bg-[#2a221b] accent-[#dfb563] cursor-pointer"
+                className="w-full h-1.5 rounded-full appearance-none bg-[#2a221b] accent-[#dfb563] cursor-pointer"
               />
               {activeAmbientLabel && (
                 <div className="text-[10px] font-mono text-[#b6a68d]">
@@ -628,7 +714,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     key={cadence}
                     type="button"
                     onClick={() => handleAmbientCadenceChange(cadence)}
-                    className={`py-1.5 border text-[11px] font-medium capitalize transition-colors cursor-pointer ${
+                    className={`py-1.5 rounded-full border text-[11px] font-medium capitalize transition-colors cursor-pointer ${
                       ambientCadence === cadence
                         ? 'bg-[#dfb563] text-[#120f0c] border-[#dfb563] font-semibold'
                         : 'bg-[#241d17] text-[#b6a68d] border-[#e8ce9e]/12 hover:text-[#f4ead5]'
@@ -645,7 +731,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <button
                 type="button"
                 onClick={handleToggleCombatDucking}
-                className={`px-3 py-2 border text-left transition-colors cursor-pointer flex items-center justify-between ${
+                className={`px-3 py-2 rounded-full border text-left transition-colors cursor-pointer flex items-center justify-between ${
                   combatDucking
                     ? 'bg-[#241d17] border-[#e8ce9e]/18 text-[#f4ead5]'
                     : 'bg-[#120f0c] border-[#e8ce9e]/10 text-[#b6a68d]'
@@ -663,7 +749,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <button
                 type="button"
                 onClick={handleToggleVibration}
-                className={`px-3 py-2 border text-left transition-colors cursor-pointer flex items-center justify-between ${
+                className={`px-3 py-2 rounded-full border text-left transition-colors cursor-pointer flex items-center justify-between ${
                   settings.isVibrationEnabled
                     ? 'bg-[#241d17] border-[#e8ce9e]/18 text-[#f4ead5]'
                     : 'bg-[#120f0c] border-[#e8ce9e]/10 text-[#b6a68d]'
@@ -689,11 +775,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <h3 className="text-[10px] font-semibold text-[#b6a68d] uppercase tracking-widest">
                 Gameplay Pacing
               </h3>
-              <div className="flex gap-1 bg-[#1b1612] p-1 border border-[#e8ce9e]/12">
+              <div className="flex gap-1 rounded-full bg-[#1b1612] p-1 border border-[#e8ce9e]/12">
                 <button
                   type="button"
                   onClick={() => handleEventModeChange('manual')}
-                  className={`flex-1 py-2 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                  className={`flex-1 py-2 rounded-full text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
                     settings.eventMode === 'manual'
                       ? 'bg-[#241d17] text-[#f4ead5] border border-[#e8ce9e]/18'
                       : 'text-[#877762] hover:text-[#d6c7ae]'
@@ -704,7 +790,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <button
                   type="button"
                   onClick={() => handleEventModeChange('auto')}
-                  className={`flex-1 py-2 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                  className={`flex-1 py-2 rounded-full text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
                     settings.eventMode === 'auto'
                       ? 'bg-[#241d17] text-[#dfb563] border border-[#dfb563]/45'
                       : 'text-[#877762] hover:text-[#d6c7ae]'
@@ -725,12 +811,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   {diceSpeed === 'quick' ? '0.45s' : '1.05s'}
                 </span>
               </div>
-              <div className="flex gap-1 bg-[#1b1612] p-1 border border-[#e8ce9e]/12">
+              <div className="flex gap-1 rounded-full bg-[#1b1612] p-1 border border-[#e8ce9e]/12">
                 <button
                   type="button"
                   data-testid="dice-speed-normal"
                   onClick={() => handleDiceSpeedChange('normal')}
-                  className={`flex-1 py-2 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                  className={`flex-1 py-2 rounded-full text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
                     diceSpeed === 'normal'
                       ? 'bg-[#241d17] text-[#f4ead5] border border-[#e8ce9e]/18'
                       : 'text-[#877762] hover:text-[#d6c7ae]'
@@ -742,7 +828,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   type="button"
                   data-testid="dice-speed-quick"
                   onClick={() => handleDiceSpeedChange('quick')}
-                  className={`flex-1 py-2 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                  className={`flex-1 py-2 rounded-full text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
                     diceSpeed === 'quick'
                       ? 'bg-[#241d17] text-[#dfb563] border border-[#dfb563]/45'
                       : 'text-[#877762] hover:text-[#d6c7ae]'
@@ -755,7 +841,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </div>
 
           {/* Font Family & Size Settings */}
-          <div className="space-y-3 bg-[#1b1612] border border-[#e8ce9e]/12 p-3.5">
+          <div className="space-y-3 rounded-2xl bg-[#1b1612] border border-[#e8ce9e]/14 p-4">
             <div className="flex items-center justify-between">
               <h3 className="text-[11px] font-semibold text-[#dfb563] uppercase tracking-widest flex items-center gap-1.5">
                 <Type size={13} />
@@ -779,7 +865,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       type="button"
                       data-testid={`font-preset-${preset.id}`}
                       onClick={() => handleFontFamilyChange(preset.id)}
-                      className={`w-full px-3 py-2 border text-left transition-colors cursor-pointer flex items-center justify-between gap-2 ${
+                      className={`w-full px-3.5 py-2.5 rounded-xl border text-left transition-colors cursor-pointer flex items-center justify-between gap-2 ${
                         isSelected
                           ? 'bg-[#241d17] border-[#dfb563] text-[#f4ead5]'
                           : 'bg-[#120f0c] border-[#e8ce9e]/12 text-[#d6c7ae] hover:border-[#e8ce9e]/25 hover:text-[#f4ead5]'
@@ -823,7 +909,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     type="button"
                     data-testid={`font-size-${size}`}
                     onClick={() => handleFontSizeChange(size)}
-                    className={`flex-1 py-2 border text-xs font-medium capitalize transition-colors cursor-pointer ${
+                    className={`flex-1 py-2 rounded-full border text-xs font-medium capitalize transition-colors cursor-pointer ${
                       settings.fontSize === size
                         ? 'bg-[#dfb563] text-[#120f0c] border-[#dfb563] font-semibold'
                         : 'bg-[#120f0c] text-[#b6a68d] border-[#e8ce9e]/12 hover:text-[#f4ead5]'
@@ -837,7 +923,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </div>
 
           {/* Independent Whole-Screen Backdrop Settings */}
-          <div className="space-y-3 bg-[#1b1612] border border-[#e8ce9e]/12 p-3.5">
+          <div className="space-y-3 rounded-2xl bg-[#1b1612] border border-[#e8ce9e]/14 p-4">
             <div className="flex items-center justify-between">
               <h3 className="text-[11px] font-semibold text-[#dfb563] uppercase tracking-widest flex items-center gap-1.5">
                 <ImageIcon size={13} />
@@ -860,15 +946,20 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     type="button"
                     data-testid={`screen-backdrop-${preset.id}`}
                     onClick={() => handleScreenBackdropChange(preset.id)}
-                    className={`px-2.5 py-2 border text-left transition-colors cursor-pointer flex items-center gap-2 ${
+                    className={`px-3 py-2 rounded-xl border text-left transition-colors cursor-pointer flex items-center gap-2 ${
                       isSelected
                         ? 'bg-[#241d17] border-[#dfb563] text-[#f4ead5]'
                         : 'bg-[#120f0c] border-[#e8ce9e]/12 text-[#d6c7ae] hover:border-[#e8ce9e]/25'
                     }`}
                   >
                     <span
-                      className="w-5 h-5 border border-[#e8ce9e]/25 shrink-0"
-                      style={{ background: preset.swatchCss }}
+                      className="w-5 h-5 rounded-full border border-[#e8ce9e]/25 shrink-0"
+                      style={{
+                        background:
+                          preset.id === 'theme_match'
+                            ? activeColorTheme.previewGradientCss
+                            : preset.swatchCss,
+                      }}
                     />
                     <span className="text-[11px] font-medium truncate">{preset.name}</span>
                   </button>
@@ -893,9 +984,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     });
                   }}
                   placeholder="Paste image URL or upload..."
-                  className="flex-1 min-w-0 bg-[#120f0c] border border-[#e8ce9e]/15 px-2.5 py-1.5 text-xs text-[#f4ead5] placeholder:text-[#7a6b57] focus:border-[#dfb563] outline-none"
+                  className="flex-1 min-w-0 rounded-full bg-[#120f0c] border border-[#e8ce9e]/15 px-3.5 py-1.5 text-xs text-[#f4ead5] placeholder:text-[#7a6b57] focus:border-[#dfb563] outline-none"
                 />
-                <label className="px-2.5 py-1.5 bg-[#241d17] hover:bg-[#2e251d] border border-[#e8ce9e]/15 text-xs text-[#dfb563] font-medium flex items-center gap-1 cursor-pointer shrink-0">
+                <label className="px-3.5 py-1.5 rounded-full bg-[#241d17] hover:bg-[#2e251d] border border-[#e8ce9e]/15 text-xs text-[#dfb563] font-medium flex items-center gap-1 cursor-pointer shrink-0">
                   <Upload size={12} />
                   <span>Upload</span>
                   <input
@@ -918,7 +1009,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <button
                 type="button"
                 onClick={() => handleControlChange('swipe')}
-                className={`p-2.5 border text-xs font-medium flex flex-col items-center gap-1 transition-colors cursor-pointer ${
+                className={`p-2.5 rounded-full border text-xs font-medium flex flex-col items-center gap-1 transition-colors cursor-pointer ${
                   settings.controlMode === 'swipe'
                     ? 'bg-[#dfb563] text-[#120f0c] border-[#dfb563] font-semibold'
                     : 'bg-[#1b1612] text-[#b6a68d] border-[#e8ce9e]/12 hover:text-[#f4ead5]'
@@ -929,7 +1020,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <button
                 type="button"
                 onClick={() => handleControlChange('button')}
-                className={`p-2.5 border text-xs font-medium flex flex-col items-center gap-1 transition-colors cursor-pointer ${
+                className={`p-2.5 rounded-full border text-xs font-medium flex flex-col items-center gap-1 transition-colors cursor-pointer ${
                   settings.controlMode === 'button'
                     ? 'bg-[#dfb563] text-[#120f0c] border-[#dfb563] font-semibold'
                     : 'bg-[#1b1612] text-[#b6a68d] border-[#e8ce9e]/12 hover:text-[#f4ead5]'
@@ -940,7 +1031,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <button
                 type="button"
                 onClick={() => handleControlChange('hunter')}
-                className={`p-2.5 border text-xs font-medium flex flex-col items-center gap-1 transition-colors cursor-pointer ${
+                className={`p-2.5 rounded-full border text-xs font-medium flex flex-col items-center gap-1 transition-colors cursor-pointer ${
                   settings.controlMode === 'hunter'
                     ? 'bg-[#dfb563] text-[#120f0c] border-[#dfb563] font-semibold'
                     : 'bg-[#1b1612] text-[#b6a68d] border-[#e8ce9e]/12 hover:text-[#f4ead5]'
@@ -968,7 +1059,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               type="button"
               data-testid="exit-to-menu-btn"
               onClick={handleExitToMenu}
-              className="w-full bg-[#241d17] hover:bg-[#2e251d] text-[#f4ead5] border border-[#e8ce9e]/18 hover:border-[#dfb563]/55 py-2.5 font-semibold uppercase tracking-wider text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              className="w-full rounded-full bg-[#241d17] hover:bg-[#2e251d] text-[#f4ead5] border border-[#e8ce9e]/18 hover:border-[#dfb563]/55 py-2.5 font-semibold uppercase tracking-wider text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
             >
               <LogOut size={14} className="text-[#dfb563]" />
               <span>Exit to Menu</span>

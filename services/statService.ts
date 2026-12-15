@@ -43,8 +43,8 @@ export const statService = {
     const dexMod = getAttributeMod(stats.dex);
     updatedAgent.stats.ac = 10 + dexMod + armorAc + skillBonuses.ac;
 
-    // 2. Max HP (CON): 12 + (Level * 4) + (CON * 2) + Gear + Skill Tree
-    let calculatedMaxHp = 12 + (stats.level * 4) + (stats.con * 2) + skillBonuses.maxHp;
+    // 2. Max HP (CON): (Level * 2) + (CON * 2) - 2 + Gear + Skill Tree (lean early survival)
+    let calculatedMaxHp = Math.max(8, (stats.level * 2) + (stats.con * 2) - 2) + skillBonuses.maxHp;
 
     if (equipment) {
         Object.values(equipment).forEach(id => {
@@ -65,8 +65,8 @@ export const statService = {
 
     updatedAgent.stats.hp = Math.min(updatedAgent.stats.hp, updatedAgent.stats.maxHp);
 
-    // 3. Max Mana (INT): 10 + (Level * 2) + (INT * 2) + Gear + Skill Tree
-    let calculatedMaxMana = 10 + (stats.level * 2) + (stats.int * 2) + skillBonuses.maxMana;
+    // 3. Max Mana (INT): (Level * 2) + (INT * 2) - 6 + Gear + Skill Tree
+    let calculatedMaxMana = Math.max(4, (stats.level * 2) + (stats.int * 2) - 6) + skillBonuses.maxMana;
 
     if (equipment) {
         Object.values(equipment).forEach(id => {
@@ -85,8 +85,8 @@ export const statService = {
 
     updatedAgent.stats.mana = Math.min(updatedAgent.stats.mana, updatedAgent.stats.maxMana);
 
-    // 4. Max Stamina (STR): 4 + floor(STR / 2) + Level + Gear + Skill Tree
-    let calculatedMaxStamina = 4 + Math.floor(stats.str / 2) + (stats.level || 1) + skillBonuses.maxStamina;
+    // 4. Max Stamina (STR): floor(STR / 2) + Level + Gear + Skill Tree
+    let calculatedMaxStamina = Math.max(3, Math.floor(stats.str / 2) + (stats.level || 1)) + skillBonuses.maxStamina;
 
     if (equipment) {
         Object.values(equipment).forEach(id => {
