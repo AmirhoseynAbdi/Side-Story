@@ -1,6 +1,6 @@
-# Dungeon Agent — Architecture & Engine Documentation
+# Side Story — Architecture & Engine Documentation
 
-**Dungeon Agent** is a mobile-first, turn-based tactical RPG and multi-agent world simulator built with React 19, TypeScript, Tailwind CSS, and Framer Motion. Every entity in the game—including the player, NPCs, merchants, monsters, and even cities—is modeled under a unified `Agent` architecture that interacts across a node-based graph world.
+**Side Story** is a mobile-first, turn-based tactical RPG and multi-agent world simulator built with React 19, TypeScript, Tailwind CSS, and Framer Motion. Every entity in the game—including the player, NPCs, merchants, monsters, and even cities—is modeled under a unified `Agent` architecture that interacts across a node-based graph world.
 
 ---
 
@@ -96,7 +96,7 @@ Whenever the player passes a turn (`handlePassTurn`) or travels between adjacent
 
 ## 5. Reinforcement Learning & Simulation (`qLearningCombatService.ts` & `simulationService.ts`)
 
-Dungeon Agent includes an experimental Q-Learning + Monte Carlo combat AI (toggled via `useRLCombat` in Settings and trained in the **Simulation Dashboard**):
+Side Story includes an experimental Q-Learning + Monte Carlo combat AI (toggled via `useRLCombat` in Settings and trained in the **Simulation Dashboard**):
 
 - **Compact State Encoding (`encodeState`)**:
    Encodes the active agent, sorted living allies, and sorted living enemies into a deterministic key:

@@ -1,4 +1,4 @@
-# Dungeon Agent — Firestore Security Specification (Phase 0 TDD)
+# Side Story — Firestore Security Specification (Phase 0 TDD)
 
 ## 1. Data Invariants
 1. **Strict Ownership & PII Isolation**: A user account document `/users/{userId}` can ONLY be read, created, updated, or deleted by the authenticated owner (`request.auth.uid == userId`). No user may list `/users`.

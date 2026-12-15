@@ -178,7 +178,7 @@ const App: React.FC = () => {
     if (typeof document === 'undefined') return;
     if (view === 'LIBRARY') {
       document.body.dataset.state = 'library';
-      document.title = 'Side Story — Your RPG Making Framework';
+      document.title = 'Side Story';
     } else if (view === 'MENU') {
       document.body.dataset.state = 'title';
       document.title = `${activeStoryPack?.name || 'Chronicles of Tymeria'} — Side Story`;

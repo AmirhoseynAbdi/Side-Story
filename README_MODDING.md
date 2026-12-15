@@ -1,6 +1,6 @@
-# 🏰 Dungeon Agent: Master Modding Guide
+# 🏰 Side Story: Master Modding Guide
 
-Welcome to the **Dungeon Agent** engine. This isn't just a game; it's a dynamic world simulation where every agent has autonomy. This guide covers how to extend the realm using the built-in **Realm Editor** and raw data manipulation.
+Welcome to the **Side Story** engine. This isn't just a game; it's a dynamic world simulation where every agent has autonomy. This guide covers how to extend the realm using the built-in **Side Story Studio** and raw data manipulation.
 
 ---
 

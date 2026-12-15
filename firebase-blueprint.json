@@ -39,7 +39,7 @@
     },
     "CloudSaveSlot": {
       "title": "CloudSaveSlot",
-      "description": "Cloud-synced Dungeon Agent save slot storing hero summary metadata and native world state map.",
+      "description": "Cloud-synced Side Story save slot storing hero summary metadata and native world state map.",
       "type": "object",
       "properties": {
         "ownerId": {
