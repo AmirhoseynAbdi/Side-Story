@@ -6,7 +6,7 @@
   "author": "Side Story",
   "repository": {
     "type": "git",
-    "url": "https://github.com/AmirhoseynAbdi/Dungeon-of-Tymeria-2.git"
+    "url": "https://github.com/AmirhoseynAbdi/Side-Story.git"
   },
   "type": "module",
   "main": "electron/main.cjs",
@@ -46,7 +46,8 @@
     "publish": {
       "provider": "github",
       "owner": "AmirhoseynAbdi",
-      "repo": "Dungeon-of-Tymeria-2"
+      "repo": "Side-Story",
+      "releaseType": "release"
     }
   },
   "dependencies": {
