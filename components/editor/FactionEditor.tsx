@@ -20,7 +20,7 @@ interface FactionEditorProps {
 }
 
 const ACCENT_PRESETS = [
-  '#d9b664',
+  '#dfb563',
   '#46b978',
   '#5b95f9',
   '#a78bfa',
@@ -35,7 +35,7 @@ const createBlankFaction = (): FactionDefinition => ({
   name: 'New Realm Faction',
   motto: 'Unity in purpose, strength in resolve.',
   description: 'Define this faction’s political agenda, territory goals, and diplomatic stance.',
-  accentColor: '#d9b664',
+  accentColor: '#dfb563',
   leaderAgentId: 'npc_elder_thorn',
   homeLocationId: 'crossroads',
   startingStanding: 0,
@@ -175,21 +175,21 @@ export const FactionEditor: React.FC<FactionEditorProps> = ({
   return (
     <div
       data-testid="faction-editor"
-      className="flex flex-col h-full bg-[#0b0d0e] text-stone-200 overflow-hidden"
+      className="flex flex-col h-full bg-[#120f0c] text-stone-200 overflow-hidden"
     >
       {/* Top Bar */}
-      <div className="px-4 py-3 border-b border-white/10 bg-[#111316] flex flex-wrap items-center justify-between gap-3 shrink-0">
+      <div className="px-4 py-3 border-b border-white/10 bg-[#1b1612] flex flex-wrap items-center justify-between gap-3 shrink-0">
         <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={onBack}
-            className="flex items-center gap-1.5 text-stone-300 hover:text-white bg-[#16191e] hover:bg-[#1e2229] px-3 py-1.5 rounded-lg border border-white/10 text-xs font-medium cursor-pointer transition-colors whitespace-nowrap"
+            className="flex items-center gap-1.5 text-stone-300 hover:text-white bg-[#241d17] hover:bg-[#1e2229] px-3 py-1.5 rounded-lg border border-white/10 text-xs font-medium cursor-pointer transition-colors whitespace-nowrap"
           >
             <ArrowLeft size={14} /> Dashboard
           </button>
           <div>
-            <h1 className="text-base md:text-lg font-serif font-semibold text-[#f3efe7] flex items-center gap-2">
-              <Shield size={17} className="text-[#d9b664]" />
+            <h1 className="text-base md:text-lg font-serif font-semibold text-[#f4ead5] flex items-center gap-2">
+              <Shield size={17} className="text-[#dfb563]" />
               <span>Faction &amp; Diplomacy Editor</span>
             </h1>
             <p className="text-[11px] text-stone-400">
@@ -210,7 +210,7 @@ export const FactionEditor: React.FC<FactionEditorProps> = ({
             type="button"
             data-testid="faction-editor-create-btn"
             onClick={handleCreateNew}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#16191e] hover:bg-[#1e2229] text-[#d9b664] border border-[#d9b664]/40 text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#241d17] hover:bg-[#1e2229] text-[#dfb563] border border-[#dfb563]/40 text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap"
           >
             <Plus size={14} /> New Faction
           </button>
@@ -237,7 +237,7 @@ export const FactionEditor: React.FC<FactionEditorProps> = ({
                 <button
                   type="button"
                   onClick={() => setConfirmDelete(false)}
-                  className="px-2 py-0.5 rounded bg-[#16191e] text-stone-300 cursor-pointer"
+                  className="px-2 py-0.5 rounded bg-[#241d17] text-stone-300 cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -248,7 +248,7 @@ export const FactionEditor: React.FC<FactionEditorProps> = ({
             type="button"
             data-testid="faction-editor-save-btn"
             onClick={handleSave}
-            className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-[#d9b664] hover:bg-[#e5c77e] text-[#0b0d0e] font-semibold text-xs cursor-pointer transition-colors whitespace-nowrap"
+            className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-[#dfb563] hover:bg-[#e5c77e] text-[#120f0c] font-semibold text-xs cursor-pointer transition-colors whitespace-nowrap"
           >
             <Save size={14} /> Save Faction
           </button>
@@ -258,7 +258,7 @@ export const FactionEditor: React.FC<FactionEditorProps> = ({
       {/* Body */}
       <div className="flex-1 flex flex-col md:flex-row min-h-0 overflow-hidden">
         {/* Left List */}
-        <div className="w-full md:w-72 border-b md:border-b-0 md:border-r border-white/10 bg-[#111316]/70 flex flex-col shrink-0 max-h-60 md:max-h-none">
+        <div className="w-full md:w-72 border-b md:border-b-0 md:border-r border-white/10 bg-[#1b1612]/70 flex flex-col shrink-0 max-h-60 md:max-h-none">
           <div className="p-3 border-b border-white/8">
             <div className="relative">
               <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-stone-500" />
@@ -267,7 +267,7 @@ export const FactionEditor: React.FC<FactionEditorProps> = ({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search factions..."
-                className="w-full bg-[#0b0d0e] border border-white/10 focus:border-[#d9b664] rounded-lg pl-7 pr-2.5 py-1.5 text-xs text-stone-100 outline-none"
+                className="w-full bg-[#120f0c] border border-white/10 focus:border-[#dfb563] rounded-lg pl-7 pr-2.5 py-1.5 text-xs text-stone-100 outline-none"
               />
             </div>
           </div>
@@ -283,8 +283,8 @@ export const FactionEditor: React.FC<FactionEditorProps> = ({
                   onClick={() => handleSelect(f)}
                   className={`w-full text-left p-2.5 rounded-xl border transition-colors cursor-pointer flex items-center gap-2.5 ${
                     isSelected
-                      ? 'bg-[#1a1d24] border-[#d9b664]/70 text-white'
-                      : 'bg-[#111316]/60 border-white/5 text-stone-300 hover:bg-[#16191e]'
+                      ? 'bg-[#1a1d24] border-[#dfb563]/70 text-white'
+                      : 'bg-[#1b1612]/60 border-white/5 text-stone-300 hover:bg-[#241d17]'
                   }`}
                 >
                   <span
@@ -306,8 +306,8 @@ export const FactionEditor: React.FC<FactionEditorProps> = ({
         {/* Right Form */}
         <div className="flex-1 overflow-y-auto p-4 md:p-6">
           <div className="max-w-3xl space-y-5">
-            <div className="bg-[#111316] border border-white/10 rounded-xl p-4 space-y-4">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-[#d9b664]">
+            <div className="bg-[#1b1612] border border-white/10 rounded-xl p-4 space-y-4">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-[#dfb563]">
                 Faction Identity
               </h2>
 
@@ -323,7 +323,7 @@ export const FactionEditor: React.FC<FactionEditorProps> = ({
                     onChange={(e) =>
                       setFormData((prev) => ({ ...prev, id: e.target.value.toUpperCase() }))
                     }
-                    className="w-full bg-[#0b0d0e] border border-white/10 focus:border-[#d9b664] rounded-lg px-3 py-1.5 text-xs font-mono text-[#d9b664] outline-none"
+                    className="w-full bg-[#120f0c] border border-white/10 focus:border-[#dfb563] rounded-lg px-3 py-1.5 text-xs font-mono text-[#dfb563] outline-none"
                   />
                 </div>
                 <div className="sm:col-span-2">
@@ -335,7 +335,7 @@ export const FactionEditor: React.FC<FactionEditorProps> = ({
                     data-testid="faction-name-input"
                     value={formData.name}
                     onChange={(e) => setFormData((prev) => ({ ...prev, name: e.target.value }))}
-                    className="w-full bg-[#0b0d0e] border border-white/10 focus:border-[#d9b664] rounded-lg px-3 py-1.5 text-sm font-serif font-semibold text-white outline-none"
+                    className="w-full bg-[#120f0c] border border-white/10 focus:border-[#dfb563] rounded-lg px-3 py-1.5 text-sm font-serif font-semibold text-white outline-none"
                   />
                 </div>
               </div>
@@ -348,7 +348,7 @@ export const FactionEditor: React.FC<FactionEditorProps> = ({
                   type="text"
                   value={formData.motto}
                   onChange={(e) => setFormData((prev) => ({ ...prev, motto: e.target.value }))}
-                  className="w-full bg-[#0b0d0e] border border-white/10 rounded-lg px-3 py-1.5 text-xs italic text-stone-200"
+                  className="w-full bg-[#120f0c] border border-white/10 rounded-lg px-3 py-1.5 text-xs italic text-stone-200"
                 />
               </div>
 
@@ -362,7 +362,7 @@ export const FactionEditor: React.FC<FactionEditorProps> = ({
                   onChange={(e) =>
                     setFormData((prev) => ({ ...prev, description: e.target.value }))
                   }
-                  className="w-full bg-[#0b0d0e] border border-white/10 rounded-lg p-2.5 text-xs text-stone-200"
+                  className="w-full bg-[#120f0c] border border-white/10 rounded-lg p-2.5 text-xs text-stone-200"
                 />
               </div>
 
@@ -392,15 +392,15 @@ export const FactionEditor: React.FC<FactionEditorProps> = ({
                     onChange={(e) =>
                       setFormData((prev) => ({ ...prev, accentColor: e.target.value }))
                     }
-                    className="w-24 bg-[#0b0d0e] border border-white/10 rounded-lg px-2 py-1 text-xs font-mono text-stone-300"
+                    className="w-24 bg-[#120f0c] border border-white/10 rounded-lg px-2 py-1 text-xs font-mono text-stone-300"
                   />
                 </div>
               </div>
             </div>
 
             {/* Diplomacy & Strongholds */}
-            <div className="bg-[#111316] border border-white/10 rounded-xl p-4 space-y-4">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-[#d9b664]">
+            <div className="bg-[#1b1612] border border-white/10 rounded-xl p-4 space-y-4">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-[#dfb563]">
                 Standing, Leadership &amp; Rivalries
               </h2>
 
@@ -417,7 +417,7 @@ export const FactionEditor: React.FC<FactionEditorProps> = ({
                         leaderAgentId: e.target.value || undefined,
                       }))
                     }
-                    className="w-full bg-[#0b0d0e] border border-white/10 rounded-lg px-3 py-2 text-xs text-white"
+                    className="w-full bg-[#120f0c] border border-white/10 rounded-lg px-3 py-2 text-xs text-white"
                   >
                     <option value="">None Assigned</option>
                     {npcList.map((ag) => (
@@ -440,7 +440,7 @@ export const FactionEditor: React.FC<FactionEditorProps> = ({
                         homeLocationId: e.target.value || undefined,
                       }))
                     }
-                    className="w-full bg-[#0b0d0e] border border-white/10 rounded-lg px-3 py-2 text-xs text-white"
+                    className="w-full bg-[#120f0c] border border-white/10 rounded-lg px-3 py-2 text-xs text-white"
                   >
                     <option value="">None Assigned</option>
                     {(Object.values(worldNodes) as WorldNode[]).map((loc) => (
@@ -453,10 +453,10 @@ export const FactionEditor: React.FC<FactionEditorProps> = ({
               </div>
 
               {/* Starting Standing Slider */}
-              <div className="p-3 rounded-xl bg-[#0b0d0e] border border-white/8 space-y-2">
+              <div className="p-3 rounded-xl bg-[#120f0c] border border-white/8 space-y-2">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-medium text-stone-300">Starting Player Standing</span>
-                  <span className="font-mono font-bold text-[#d9b664] tabular-nums">
+                  <span className="font-mono font-bold text-[#dfb563] tabular-nums">
                     {formData.startingStanding > 0
                       ? `+${formData.startingStanding}`
                       : formData.startingStanding}{' '}
@@ -475,7 +475,7 @@ export const FactionEditor: React.FC<FactionEditorProps> = ({
                       startingStanding: Number(e.target.value) || 0,
                     }))
                   }
-                  className="w-full accent-[#d9b664]"
+                  className="w-full accent-[#dfb563]"
                 />
                 <div className="flex justify-between text-[10px] font-mono text-stone-500">
                   <span>-100 Hostile</span>
@@ -502,7 +502,7 @@ export const FactionEditor: React.FC<FactionEditorProps> = ({
                           className={`p-2 rounded-lg border text-left text-xs transition-colors cursor-pointer flex items-center gap-2 ${
                             isRival
                               ? 'bg-rose-950/35 border-rose-500/60 text-rose-200'
-                              : 'bg-[#0b0d0e] border-white/8 text-stone-400 hover:border-white/20'
+                              : 'bg-[#120f0c] border-white/8 text-stone-400 hover:border-white/20'
                           }`}
                         >
                           <span
@@ -519,7 +519,7 @@ export const FactionEditor: React.FC<FactionEditorProps> = ({
               {/* Controlled Territories Live Readout */}
               <div className="pt-2 border-t border-white/8">
                 <div className="text-[10px] font-semibold uppercase tracking-wider text-stone-500 mb-1.5 flex items-center gap-1.5">
-                  <MapPin size={12} className="text-[#d9b664]" />
+                  <MapPin size={12} className="text-[#dfb563]" />
                   <span>Controlled World Territories ({controlledLocations.length})</span>
                 </div>
                 {controlledLocations.length === 0 ? (

@@ -5,18 +5,25 @@ import { EVENT_DEFINITIONS } from '../static/eventData';
 import {
   applyQuestPathShift,
   buildQuestStarterCardAgentAndEvent,
+  buildQuestStepCardAgentAndEvent,
+  getActiveQuestStepsForLocation,
   getActiveQuestWorldLeads,
   getEligibleQuestStarters,
   getQuestCardOptionsForAgent,
   getQuestIdFromStarterCardId,
+  getQuestLocationMarkers,
   getVisibleStepOptions,
   isQuestStarterCardId,
+  isQuestStepCardId,
+  parseQuestStepCardId,
   resolveCurrentQuestStep,
   resolveNextQuestStep,
   resolveNextQuestStepIndex,
+  resolveQuestStepLocationId,
 } from './questService';
 import { eventService } from './eventService';
 import { INITIAL_AGENTS } from '../static/agentData';
+import { INITIAL_WORLD_NODES } from '../static/worldData';
 import { Agent, PlayerQuestState, WorldNode } from '../types';
 
 const mockPlayer: Agent = {
@@ -144,7 +151,7 @@ test('world card options dynamically inject quest-shifting choices and applyQues
   const inactiveState: PlayerQuestState = {
     activeQuests: {},
     completedQuestIds: [],
-    activeTheaterQuestId: null,
+    focusedQuestId: null,
     refusedQuestIdsThisTurn: [],
   };
 
@@ -171,7 +178,7 @@ test('world card options dynamically inject quest-shifting choices and applyQues
       },
     },
     completedQuestIds: [],
-    activeTheaterQuestId: null,
+    focusedQuestId: null,
     refusedQuestIdsThisTurn: [],
   };
 
@@ -277,7 +284,7 @@ test('evaluateQuestConditions and getEligibleQuestStarters respect prerequisites
   const emptyState: PlayerQuestState = {
     activeQuests: {},
     completedQuestIds: [],
-    activeTheaterQuestId: null,
+    focusedQuestId: null,
     refusedQuestIdsThisTurn: [],
   };
 
@@ -320,6 +327,63 @@ test('evaluateQuestConditions and getEligibleQuestStarters respect prerequisites
   assert.ok(
     eligibleAfter.some((q) => q.id === 'quest_lords_retribution'),
     'Follow-up quest becomes eligible after prerequisite completion'
+  );
+});
+
+test('getEligibleQuestStarters scopes regional quests to starterCard.locationId and prevents leaking into prologue', () => {
+  const emptyState: PlayerQuestState = {
+    activeQuests: {},
+    completedQuestIds: [],
+    focusedQuestId: null,
+    refusedQuestIdsThisTurn: [],
+  };
+  const prologueNode = INITIAL_WORLD_NODES.prologue_camp;
+  const crossroadsNode = INITIAL_WORLD_NODES.crossroads;
+  const oakhavenNode = INITIAL_WORLD_NODES.oakhaven_town;
+
+  const eligiblePrologue = getEligibleQuestStarters(
+    INITIAL_QUESTS,
+    mockPlayer,
+    prologueNode,
+    INITIAL_AGENTS,
+    emptyState
+  );
+  assert.ok(
+    eligiblePrologue.every((q) => q.starterCard.locationId === 'prologue_camp' || q.starterCard.locationId === 'ANY'),
+    `Prologue deck must not receive regional quest starters, got: ${eligiblePrologue.map((q) => q.id).join(', ')}`
+  );
+  assert.equal(
+    eligiblePrologue.some((q) => q.id === 'quest_farmers_missing_wife'),
+    false,
+    'Crossroads quests must not appear in prologue_camp'
+  );
+
+  const eligibleCrossroads = getEligibleQuestStarters(
+    INITIAL_QUESTS,
+    mockPlayer,
+    crossroadsNode,
+    INITIAL_AGENTS,
+    emptyState
+  );
+  assert.ok(eligibleCrossroads.some((q) => q.id === 'quest_farmers_missing_wife'));
+  assert.equal(
+    eligibleCrossroads.some((q) => q.id === 'quest_oakhaven_granary_torch'),
+    false,
+    'Oakhaven quests must not appear at crossroads'
+  );
+
+  const eligibleOakhaven = getEligibleQuestStarters(
+    INITIAL_QUESTS,
+    mockPlayer,
+    oakhavenNode,
+    INITIAL_AGENTS,
+    emptyState
+  );
+  assert.ok(eligibleOakhaven.some((q) => q.id === 'quest_oakhaven_granary_torch'));
+  assert.equal(
+    eligibleOakhaven.some((q) => q.id === 'quest_farmers_missing_wife'),
+    false,
+    'Crossroads quests must not appear in Oakhaven'
   );
 });
 
@@ -858,6 +922,80 @@ test('quest starter cards and quest step options execute universal world/NPC/loc
   );
   assert.equal(defeatRes.updatedPlayer?.stats.hp, 8);
   assert.equal(defeatRes.cinematicDirectives?.[0]?.inline?.title, 'Captured');
+});
+
+test('card-deck quest storytelling surfaces active chapters in location decks and marks map pins', () => {
+  const farmerQuest = INITIAL_QUESTS.find((q) => q.id === 'quest_farmers_missing_wife')!;
+  assert.ok(farmerQuest);
+
+  const step0 = farmerQuest.steps[0];
+  const resolvedLoc = resolveQuestStepLocationId(farmerQuest, step0, INITIAL_WORLD_NODES);
+  assert.equal(resolvedLoc, 'crossroads');
+
+  const activeState: PlayerQuestState = {
+    activeQuests: {
+      [farmerQuest.id]: {
+        questId: farmerQuest.id,
+        currentStepIndex: 0,
+        currentStepId: step0.id,
+        visitedStepIds: [step0.id],
+        completedObjectives: [],
+        questFlags: [],
+        branchHistory: [],
+        startedAt: 1,
+        isCompleted: false,
+      },
+    },
+    completedQuestIds: [],
+    focusedQuestId: farmerQuest.id,
+    refusedQuestIdsThisTurn: [],
+  };
+
+  const stepsHere = getActiveQuestStepsForLocation(
+    INITIAL_QUESTS,
+    activeState,
+    INITIAL_WORLD_NODES.crossroads,
+    INITIAL_WORLD_NODES
+  );
+  assert.equal(stepsHere.length, 1);
+  assert.equal(stepsHere[0].quest.id, farmerQuest.id);
+  assert.equal(stepsHere[0].step.id, step0.id);
+
+  const stepsElsewhere = getActiveQuestStepsForLocation(
+    INITIAL_QUESTS,
+    activeState,
+    INITIAL_WORLD_NODES.oakhaven_town,
+    INITIAL_WORLD_NODES
+  );
+  assert.equal(stepsElsewhere.length, 0);
+
+  const { cardId, agent, event } = buildQuestStepCardAgentAndEvent(
+    stepsHere[0].quest,
+    stepsHere[0].step,
+    stepsHere[0].stepIndex,
+    stepsHere[0].progress,
+    'crossroads'
+  );
+  assert.equal(isQuestStepCardId(cardId), true);
+  assert.deepEqual(parseQuestStepCardId(cardId), { questId: farmerQuest.id, stepId: step0.id });
+  assert.equal(agent.locationId, 'crossroads');
+  assert.equal(event.questTitle, farmerQuest.title);
+  assert.equal(event.questObjective, step0.objective);
+  assert.ok(event.options.length >= 1 && event.options.length <= 4);
+  assert.equal(event.options[0].action.type, 'QUEST_STEP_CHOICE');
+  assert.equal(event.options[0].action.params?.questId, farmerQuest.id);
+  assert.equal(event.options[0].action.params?.stepId, step0.id);
+
+  const markers = getQuestLocationMarkers(
+    INITIAL_QUESTS,
+    activeState,
+    mockPlayer,
+    INITIAL_WORLD_NODES,
+    INITIAL_AGENTS
+  );
+  assert.ok(markers['crossroads'], 'Expected quest marker on crossroads');
+  assert.equal(markers['crossroads'].activeSteps.length, 1);
+  assert.equal(markers['crossroads'].activeSteps[0].quest.id, farmerQuest.id);
 });
 
 

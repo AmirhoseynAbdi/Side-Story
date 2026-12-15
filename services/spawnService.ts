@@ -107,10 +107,10 @@ class SpawnService {
     const updatedAgents: Record<string, Agent> = {};
     const itemsCatalog = customItems || ITEM_DEFINITIONS;
 
-    // Filter out dead monsters from the location's presentAgentIds
+    // Filter out dead monsters and permanently slain NPCs from the location's presentAgentIds
     const livingPresentIds = node.presentAgentIds.filter(id => {
       const a = currentAgents[id];
-      return a && a.stats.hp > 0;
+      return a && !a.isDead && a.stats.hp > 0;
     });
 
     const livingMonsters = livingPresentIds.filter(id => {
@@ -118,8 +118,13 @@ class SpawnService {
       return a && a.type === 'MONSTER';
     });
 
-    const maxMobsForNode = node.type === 'CITY' ? 1 : 3;
-    const explicitPool = MOB_SPAWN_TABLE[node.id];
+    const maxMobsForNode = node.isDestroyed ? 2 : node.type === 'CITY' ? 1 : 3;
+    const ruinCandidates = ['mob_ash_looter', 'mob_cinder_wraith', 'bandit', 'skeleton'].filter(
+      (id) => Boolean(MOB_TEMPLATES[id])
+    );
+    const explicitPool = node.isDestroyed && ruinCandidates.length > 0
+      ? ruinCandidates
+      : MOB_SPAWN_TABLE[node.id];
     const spawnPool =
       explicitPool && explicitPool.length > 0
         ? explicitPool

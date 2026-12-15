@@ -1,6 +1,6 @@
 import { EventOption, QuestStepOption } from '../types';
 
-export type CharacterHubTab = 'stats' | 'inventory' | 'magic';
+export type CharacterHubTab = 'stats' | 'skills' | 'inventory' | 'magic';
 export type JournalHubTab = 'objectives' | 'story' | 'chronicle' | 'narratives';
 export type CardActionDirection = 'LEFT' | 'RIGHT' | 'UP' | 'DOWN';
 export type CardActionTone = 'quest' | 'story' | 'combat' | 'leave' | 'default';
@@ -21,6 +21,7 @@ export interface QuestActionBarItem {
 
 export interface LegacyModalUiFlags {
   isHeroOpen?: boolean;
+  isSkillTreeOpen?: boolean;
   isInventoryOpen?: boolean;
   isSpellBookOpen?: boolean;
   isQuestJournalOpen?: boolean;
@@ -28,16 +29,17 @@ export interface LegacyModalUiFlags {
 }
 
 export function isCharacterHubOpen(ui: LegacyModalUiFlags): boolean {
-  return Boolean(ui.isHeroOpen || ui.isInventoryOpen || ui.isSpellBookOpen);
+  return Boolean(ui.isHeroOpen || ui.isSkillTreeOpen || ui.isInventoryOpen || ui.isSpellBookOpen);
 }
 
 export function resolveCharacterHubTab(
   ui: LegacyModalUiFlags,
   fallback: CharacterHubTab = 'stats'
 ): CharacterHubTab {
+  if (ui.isSkillTreeOpen) return 'skills';
   if (ui.isInventoryOpen) return 'inventory';
   if (ui.isSpellBookOpen) return 'magic';
-  if (ui.isHeroOpen) return 'stats';
+  if (ui.isHeroOpen) return fallback === 'skills' ? 'skills' : 'stats';
   return fallback;
 }
 
@@ -59,19 +61,26 @@ export function classifyCardOptionTone(option: EventOption): CardActionTone {
   const trigger = option.action?.success?.trigger;
   const label = (option.label || '').toLowerCase();
 
+  if (actionType === 'QUEST_STEP_CHOICE') {
+    if (
+      option.action?.params?.combatEnemyId ||
+      label.includes('attack') ||
+      label.includes('ambush') ||
+      label.includes('fight')
+    ) {
+      return 'combat';
+    }
+    if (option.action?.params?.branchTag || option.action?.isCheck) {
+      return 'quest';
+    }
+    return 'story';
+  }
   if (
     option.action?.success?.questShift ||
     actionType === 'ACCEPT_QUEST' ||
     label.startsWith('quest:')
   ) {
     return 'quest';
-  }
-  if (
-    actionType === 'STORY_ACTION' ||
-    Boolean(option.action?.params?.storyNodeId) ||
-    label.startsWith('story:')
-  ) {
-    return 'story';
   }
   if (trigger === 'COMBAT' || label.includes('attack') || label.includes('ambush')) {
     return 'combat';
@@ -171,13 +180,32 @@ export function buildVisibleCardActionItems(options: EventOption[]): CardActionB
 }
 
 export function buildVisibleQuestActionItems(options: QuestStepOption[]): QuestActionBarItem[] {
-  return (options || []).slice(0, 4).map((option, idx) => {
-    const slot = DIRECTION_MAP[idx] || DIRECTION_MAP[0];
-    return {
+  const assigned: Record<CardActionDirection, QuestStepOption | undefined> = {
+    LEFT: undefined,
+    RIGHT: undefined,
+    UP: undefined,
+    DOWN: undefined,
+  };
+  const overflow: QuestStepOption[] = [];
+
+  for (const option of (options || []).slice(0, 8)) {
+    if (option.slot && !assigned[option.slot]) {
+      assigned[option.slot] = option;
+    } else {
+      overflow.push(option);
+    }
+  }
+
+  const items: QuestActionBarItem[] = [];
+  for (const dir of ['LEFT', 'RIGHT', 'UP', 'DOWN'] as CardActionDirection[]) {
+    const option = assigned[dir] || overflow.shift();
+    if (!option) continue;
+    items.push({
       option,
-      direction: slot.direction,
-      arrow: slot.arrow,
+      direction: dir,
+      arrow: ARROW_BY_DIRECTION[dir],
       tone: classifyQuestStepOptionTone(option),
-    };
-  });
+    });
+  }
+  return items;
 }

@@ -220,19 +220,19 @@ export const EncounterOutcomeCard: React.FC<EncounterOutcomeCardProps> = ({
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: -16, scale: 0.97 }}
         transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-        className={`relative z-30 w-full max-w-md max-h-full overflow-y-auto rounded-2xl border bg-[#1b1612]/96 p-5 sm:p-6 shadow-2xl flex flex-col gap-4 ${
+        className={`relative z-30 w-full max-w-md max-h-full overflow-y-auto rpg-modal-frame p-5 sm:p-6 flex flex-col gap-4 ${
           report.outcomeTier === 'CRITICAL_SUCCESS'
-            ? 'border-[#dfb563]/60'
+            ? '!border-[#f6d98c]'
             : report.outcomeTier === 'CRITICAL_FAILURE'
-              ? 'border-[#cf564e]/65'
+              ? '!border-[#cf564e]'
               : !report.success
-                ? 'border-[#cf564e]/45'
-                : 'border-[#e8ce9e]/20'
+                ? '!border-[#b54c45]'
+                : ''
         }`}
       >
         {/* Top Row: Subject Portrait + Action Taken */}
-        <div className="flex items-center gap-3.5 pb-3.5 border-b border-[#e8ce9e]/14">
-          <div className="w-14 h-14 rounded-xl overflow-hidden border border-[#e8ce9e]/20 bg-[#241d17] shrink-0">
+        <div className="flex items-center gap-3.5 pb-3.5 border-b border-[#dfb563]/22">
+          <div className="w-14 h-14 overflow-hidden rpg-portrait-frame bg-[#241d17] shrink-0">
             <img
               src={avatarUrl}
               alt={report.agentName}
@@ -399,7 +399,7 @@ export const EncounterOutcomeCard: React.FC<EncounterOutcomeCardProps> = ({
             type="button"
             data-testid="next-encounter-btn"
             onClick={onContinue}
-            className="w-full sm:w-auto sm:ml-auto flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#dfb563] hover:bg-[#ecc981] text-[#120f0c] font-semibold text-xs sm:text-sm transition-colors cursor-pointer active:scale-95 whitespace-nowrap"
+            className="w-full sm:w-auto sm:ml-auto flex items-center justify-center gap-2 px-5 py-2.5 rpg-btn-gold font-serif font-bold uppercase tracking-wider text-xs sm:text-sm transition-colors cursor-pointer active:scale-95 whitespace-nowrap"
           >
             <span>{hasMoreEncounters ? 'Next Encounter' : 'Finish Location'}</span>
             <ArrowRight size={15} />

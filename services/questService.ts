@@ -14,14 +14,34 @@ import {
 } from '../types';
 
 export const QUEST_STARTER_ID_PREFIX = 'quest_starter__';
+export const QUEST_STEP_ID_PREFIX = 'quest_step__';
 
 export function isQuestStarterCardId(cardId: string): boolean {
   return cardId.startsWith(QUEST_STARTER_ID_PREFIX);
 }
 
+export function isQuestStepCardId(cardId: string): boolean {
+  return cardId.startsWith(QUEST_STEP_ID_PREFIX);
+}
+
+export function isQuestCardId(cardId: string): boolean {
+  return isQuestStarterCardId(cardId) || isQuestStepCardId(cardId);
+}
+
 export function getQuestIdFromStarterCardId(cardId: string): string | null {
   if (!isQuestStarterCardId(cardId)) return null;
   return cardId.slice(QUEST_STARTER_ID_PREFIX.length);
+}
+
+export function parseQuestStepCardId(cardId: string): { questId: string; stepId: string } | null {
+  if (!isQuestStepCardId(cardId)) return null;
+  const rest = cardId.slice(QUEST_STEP_ID_PREFIX.length);
+  const sep = rest.indexOf('::');
+  if (sep < 0) return null;
+  return {
+    questId: rest.slice(0, sep),
+    stepId: rest.slice(sep + 2),
+  };
 }
 
 export function evaluateSingleCondition(
@@ -77,9 +97,14 @@ export function evaluateSingleCondition(
       if (!location) return false;
       const targetAgentId = String(condition.value).trim();
       if (!targetAgentId) return true;
-      if ((location.presentAgentIds || []).includes(targetAgentId)) return true;
+      const directAgent = agentsMap[targetAgentId];
+      if (directAgent?.isDead) return false;
+      if ((location.presentAgentIds || []).includes(targetAgentId)) {
+        return !directAgent || (directAgent.stats.hp > 0 && !directAgent.isDead);
+      }
       return (Object.values(agentsMap) as Agent[]).some(
         (agent) =>
+          !agent.isDead &&
           agent.stats.hp > 0 &&
           agent.locationId === location.id &&
           (agent.id === targetAgentId || agent.id.startsWith(`${targetAgentId}_`))
@@ -90,15 +115,52 @@ export function evaluateSingleCondition(
   }
 }
 
+export function isQuestStarterBlockedByDevastation(
+  quest: QuestDefinition,
+  location: WorldNode | null | undefined,
+  agentsMap: Record<string, Agent>,
+  deadAgentIds: string[] = []
+): boolean {
+  const starterAgentId = quest.starterCard?.targetAgentId?.trim();
+  if (starterAgentId) {
+    if (deadAgentIds.includes(starterAgentId)) return true;
+    const targetAgent = agentsMap[starterAgentId];
+    if (targetAgent?.isDead) return true;
+  }
+  if (location?.isDestroyed) {
+    // Only allow a starter inside scorched ruins if its starter NPC is actively present in those ruins (e.g. a survivor)
+    if (starterAgentId && (location.presentAgentIds || []).includes(starterAgentId)) {
+      return false;
+    }
+    return true;
+  }
+  return false;
+}
+
 export function evaluateQuestConditions(
   quest: QuestDefinition,
   player: Agent | null | undefined,
   location: WorldNode | null | undefined,
   agentsMap: Record<string, Agent>,
-  questState: PlayerQuestState
+  questState: PlayerQuestState,
+  deadAgentIds: string[] = []
 ): boolean {
+  if (isQuestStarterBlockedByDevastation(quest, location, agentsMap, deadAgentIds)) {
+    return false;
+  }
   const conditions = quest.conditions || [];
+  const hasExplicitLocationCondition = conditions.some((c) => c.type === 'LOCATION_ID');
+  const starterLocId = quest.starterCard?.locationId?.trim();
+  if (!hasExplicitLocationCondition && starterLocId && starterLocId !== 'ANY') {
+    if (!location || location.id !== starterLocId) {
+      return false;
+    }
+  }
   for (const cond of conditions) {
+    if (cond.type === 'PRESENT_AGENT_ID') {
+      const targetId = String(cond.value).trim();
+      if (targetId && deadAgentIds.includes(targetId)) return false;
+    }
     if (!evaluateSingleCondition(cond, player, location, agentsMap, questState)) {
       return false;
     }
@@ -111,14 +173,15 @@ export function getEligibleQuestStarters(
   player: Agent | null | undefined,
   location: WorldNode | null | undefined,
   agentsMap: Record<string, Agent>,
-  questState: PlayerQuestState
+  questState: PlayerQuestState,
+  deadAgentIds: string[] = []
 ): QuestDefinition[] {
   if (!player || !location) return [];
   return quests.filter((quest) => {
     if (questState.completedQuestIds.includes(quest.id)) return false;
     if (questState.activeQuests[quest.id]) return false;
     if ((questState.refusedQuestIdsThisTurn || []).includes(quest.id)) return false;
-    return evaluateQuestConditions(quest, player, location, agentsMap, questState);
+    return evaluateQuestConditions(quest, player, location, agentsMap, questState, deadAgentIds);
   });
 }
 
@@ -183,6 +246,10 @@ export function buildQuestStarterCardAgentAndEvent(
     targetAgentId: cardId,
     locationId,
     description: starter.description,
+    questId: quest.id,
+    questTitle: quest.title,
+    questChapterLabel: 'New Quest',
+    questObjective: quest.summary,
     options: [
       {
         id: `accept_${quest.id}`,
@@ -227,6 +294,272 @@ export function buildQuestStarterCardAgentAndEvent(
   };
 
   return { cardId, agent, event };
+}
+
+/**
+ * Resolves which world location hosts a quest's current step card.
+ * Never strands a quest: if a step's locationId isn't present in the current world map
+ * (e.g. focused 6-node packs), falls back cleanly to the quest starter location or 'ANY'.
+ */
+export function resolveQuestStepLocationId(
+  quest: QuestDefinition,
+  step: QuestStepCard | null | undefined,
+  worldNodes?: Record<string, WorldNode>
+): string {
+  const rawStepLoc = step?.locationId?.trim();
+  if (rawStepLoc === 'ANY') return 'ANY';
+  if (rawStepLoc) {
+    if (!worldNodes || worldNodes[rawStepLoc]) return rawStepLoc;
+  }
+  const starterLoc = quest.starterCard?.locationId?.trim();
+  if (starterLoc === 'ANY') return 'ANY';
+  if (starterLoc && (!worldNodes || worldNodes[starterLoc])) {
+    return starterLoc;
+  }
+  return 'ANY';
+}
+
+export interface ActiveQuestStepEntry {
+  quest: QuestDefinition;
+  step: QuestStepCard;
+  stepIndex: number;
+  progress: ActiveQuestProgress;
+  resolvedLocationId: string;
+}
+
+/**
+ * Returns all active (in-progress) quest steps that belong in `location`'s card deck right now.
+ * If the player focused a quest from the Journal, that quest's card is placed first.
+ */
+export function getActiveQuestStepsForLocation(
+  quests: QuestDefinition[],
+  questState: PlayerQuestState,
+  location: WorldNode | null | undefined,
+  worldNodes?: Record<string, WorldNode>
+): ActiveQuestStepEntry[] {
+  if (!location || !quests || quests.length === 0) return [];
+  const entries: ActiveQuestStepEntry[] = [];
+
+  for (const quest of quests) {
+    const progress = questState.activeQuests?.[quest.id];
+    if (!progress || progress.isCompleted) continue;
+    if (questState.completedQuestIds.includes(quest.id)) continue;
+
+    const { step, stepIndex } = resolveCurrentQuestStep(quest, progress);
+    if (!step) continue;
+
+    const resolvedLocationId = resolveQuestStepLocationId(quest, step, worldNodes);
+    if (resolvedLocationId === 'ANY' || resolvedLocationId === location.id) {
+      entries.push({ quest, step, stepIndex, progress, resolvedLocationId });
+    }
+  }
+
+  // Sort focused quest first, then most recently started
+  const focusedId = questState.focusedQuestId;
+  entries.sort((a, b) => {
+    if (focusedId && a.quest.id === focusedId && b.quest.id !== focusedId) return -1;
+    if (focusedId && b.quest.id === focusedId && a.quest.id !== focusedId) return 1;
+    return (b.progress.startedAt || 0) - (a.progress.startedAt || 0);
+  });
+
+  return entries;
+}
+
+/**
+ * Builds a native swipeable deck card (Agent + GameEvent) for an active quest step,
+ * so the player roleplays every quest beat directly inside the location's card deck.
+ */
+export function buildQuestStepCardAgentAndEvent(
+  quest: QuestDefinition,
+  step: QuestStepCard,
+  stepIndex: number,
+  progress: ActiveQuestProgress,
+  locationId: string
+): {
+  cardId: string;
+  agent: Agent;
+  event: GameEvent;
+} {
+  const cardId = `${QUEST_STEP_ID_PREFIX}${quest.id}::${step.id}`;
+  const visibleOptions = getVisibleStepOptions(step, progress).slice(0, 4);
+  const questStepOptions: Record<string, QuestStepOption> = {};
+  const chapterLabel = progress.activePathLabel
+    ? `Ch. ${stepIndex + 1} · ${progress.activePathLabel}`
+    : `Chapter ${stepIndex + 1} of ${Math.max(1, quest.steps.length)}`;
+
+  const mappedOptions: EventOption[] = visibleOptions.map((opt) => {
+    questStepOptions[opt.id] = opt;
+    const resolvedTrigger = opt.trigger || (opt.combatEnemyId ? 'COMBAT' : undefined);
+    return {
+      id: opt.id,
+      label: opt.label,
+      slot: opt.slot,
+      action: {
+        id: `act_quest_step_${quest.id}_${step.id}_${opt.id}`,
+        type: 'QUEST_STEP_CHOICE',
+        reqGold: opt.reqGold,
+        reqItemId: opt.reqItemId,
+        params: {
+          questId: quest.id,
+          stepId: step.id,
+          optionId: opt.id,
+          combatEnemyId: opt.combatEnemyId,
+          trigger: resolvedTrigger,
+          cutsceneId: opt.cutsceneId,
+          loreItemId: opt.loreItemId,
+          tradePartnerId: opt.tradePartnerId,
+          branchTag: opt.branchTag,
+        },
+        isCheck: Boolean(opt.isCheck),
+        checkAttribute: opt.checkAttribute,
+        difficultyClass: opt.difficultyClass,
+        success: {
+          log: opt.resultLog || `You chose: ${opt.label}.`,
+          trigger: resolvedTrigger,
+          cutsceneId: opt.cutsceneId,
+          loreItemId: opt.loreItemId,
+          loreTitle: opt.loreTitle,
+          loreText: opt.loreText,
+          tradePartnerId: opt.tradePartnerId,
+          outcomeDisplayMode: opt.outcomeDisplayMode,
+          customOutcomeText: opt.customOutcomeText,
+        },
+      },
+    };
+  });
+
+  const agent: Agent = {
+    id: cardId,
+    name: step.targetName || step.title,
+    type: 'NPC',
+    role: 'LEADER',
+    level: Math.max(1, stepIndex + 1),
+    icon: step.icon || quest.starterCard.icon || 'elder.png',
+    locationId,
+    gold: quest.rewards?.gold || 0,
+    power: 15,
+    stats: {
+      str: 10,
+      dex: 10,
+      con: 10,
+      int: 12,
+      wis: 12,
+      cha: 12,
+      hp: 30,
+      maxHp: 30,
+      mana: 10,
+      maxMana: 10,
+      stamina: 20,
+      maxStamina: 20,
+      concentration: 10,
+      maxConcentration: 10,
+      ac: 11,
+      xp: 0,
+      maxXp: 250,
+      level: 1,
+      name: step.targetName || step.title,
+      class: chapterLabel,
+    },
+    inventory: [],
+    equipment: {},
+    activeBuffs: [],
+    knownSpells: [],
+    knownAbilities: [],
+    resistances: [],
+    weaknesses: [],
+    factions: [],
+    relationships: [],
+    questIds: [quest.id],
+    dialogues: [step.description],
+  };
+
+  const event: GameEvent = {
+    id: `event_${cardId}`,
+    definitionId: `quest_step_def_${quest.id}_${step.id}`,
+    targetAgentId: cardId,
+    locationId,
+    description: step.description,
+    options: mappedOptions,
+    questId: quest.id,
+    questStepId: step.id,
+    questTitle: quest.title,
+    questObjective: step.objective,
+    questChapterLabel: chapterLabel,
+    questStepOptions,
+  };
+
+  return { cardId, agent, event };
+}
+
+export interface LocationQuestMarker {
+  locationId: string;
+  activeSteps: ActiveQuestStepEntry[];
+  availableQuests: QuestDefinition[];
+}
+
+/**
+ * Computes World Map pins showing which locations have Active Quest chapters
+ * or Available Quest offers waiting inside their card deck.
+ */
+export function getQuestLocationMarkers(
+  quests: QuestDefinition[],
+  questState: PlayerQuestState,
+  player: Agent | null | undefined,
+  worldNodes: Record<string, WorldNode>,
+  agentsMap: Record<string, Agent>,
+  deadAgentIds: string[] = []
+): Record<string, LocationQuestMarker> {
+  const markers: Record<string, LocationQuestMarker> = {};
+  const ensure = (locId: string): LocationQuestMarker => {
+    if (!markers[locId]) {
+      markers[locId] = { locationId: locId, activeSteps: [], availableQuests: [] };
+    }
+    return markers[locId];
+  };
+
+  for (const quest of quests) {
+    const progress = questState.activeQuests?.[quest.id];
+    const isCompleted = questState.completedQuestIds.includes(quest.id);
+
+    if (progress && !progress.isCompleted && !isCompleted) {
+      const { step, stepIndex } = resolveCurrentQuestStep(quest, progress);
+      if (!step) continue;
+      const resolvedLoc = resolveQuestStepLocationId(quest, step, worldNodes);
+      const pinLocId =
+        resolvedLoc === 'ANY'
+          ? player?.locationId || Object.keys(worldNodes)[0]
+          : resolvedLoc;
+      if (pinLocId && worldNodes[pinLocId]) {
+        ensure(pinLocId).activeSteps.push({
+          quest,
+          step,
+          stepIndex,
+          progress,
+          resolvedLocationId: resolvedLoc,
+        });
+      }
+      continue;
+    }
+
+    if (!isCompleted && !progress) {
+      const starterLocId = quest.starterCard?.locationId?.trim();
+      const targetNode =
+        starterLocId && starterLocId !== 'ANY'
+          ? worldNodes[starterLocId]
+          : player?.locationId
+            ? worldNodes[player.locationId]
+            : undefined;
+      if (
+        targetNode &&
+        !targetNode.isLocked &&
+        evaluateQuestConditions(quest, player, targetNode, agentsMap, questState, deadAgentIds)
+      ) {
+        ensure(targetNode.id).availableQuests.push(quest);
+      }
+    }
+  }
+
+  return markers;
 }
 
 export function resolveNextQuestStepIndex(

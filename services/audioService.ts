@@ -42,7 +42,18 @@ export type UiSoundKey =
   | 'clash'
   | 'hurt'
   | 'equip'
-  | 'miss';
+  | 'miss'
+  | 'card_swipe'
+  | 'coin'
+  | 'dice'
+  | 'page_turn'
+  | 'quest_accept'
+  | 'quest_complete'
+  | 'level_up'
+  | 'catastrophe'
+  | 'discovery'
+  | 'victory'
+  | 'defeat';
 
 type NoiseColor = 'pink' | 'brown' | 'white';
 
@@ -78,6 +89,24 @@ class AudioService {
   private decodedManifestBuffers: Map<string, AudioBuffer> = new Map();
   private decodingManifestIds: Set<string> = new Set();
   private unlockCallbacks: Set<(ctx: AudioContext) => void> = new Set();
+  private stingerDuckListeners: Set<(durationSec: number) => void> = new Set();
+
+  public onStingerDuck(listener: (durationSec: number) => void): () => void {
+    this.stingerDuckListeners.add(listener);
+    return () => {
+      this.stingerDuckListeners.delete(listener);
+    };
+  }
+
+  private notifyStingerDuck(durationSec: number): void {
+    this.stingerDuckListeners.forEach((cb) => {
+      try {
+        cb(durationSec);
+      } catch {
+        // Ignore subscriber error
+      }
+    });
+  }
 
   public getSharedAudioContext(): AudioContext | null {
     return this.getContext();
@@ -623,18 +652,262 @@ class AudioService {
       }
 
       case 'success': {
-        const notes = [523.25, 659.25, 783.99];
+        const notes = [587.33, 739.99, 880.0, 1174.66];
         notes.forEach((freq, idx) => {
-          const t = now + idx * 0.065;
+          const t = now + idx * 0.06;
           this.playTone(ctx, {
             type: 'triangle',
             startFreq: freq,
-            endFreq: freq * 1.005,
+            endFreq: freq * 1.003,
             startTime: t,
-            duration: 0.28,
-            attack: 0.01,
-            peakGain: v * 0.22,
+            duration: 0.34,
+            attack: 0.008,
+            peakGain: v * (0.21 - idx * 0.02),
             filterFreq: 2600,
+          });
+        });
+        break;
+      }
+
+      case 'card_swipe': {
+        this.playNoiseBurst(ctx, {
+          color: 'pink',
+          filterType: 'bandpass',
+          startFreq: 1350,
+          endFreq: 680,
+          q: 1.5,
+          startTime: now,
+          duration: 0.11,
+          attack: 0.012,
+          peakGain: v * 0.24,
+        });
+        this.playTone(ctx, {
+          type: 'triangle',
+          startFreq: 420,
+          endFreq: 240,
+          startTime: now + 0.005,
+          duration: 0.07,
+          attack: 0.004,
+          peakGain: v * 0.11,
+          filterFreq: 1200,
+        });
+        break;
+      }
+
+      case 'coin': {
+        [
+          { t: 0, f: 2349.32, g: 0.18 },
+          { t: 0, f: 3520.0, g: 0.09 },
+          { t: 0.065, f: 2793.83, g: 0.16 },
+          { t: 0.065, f: 4186.01, g: 0.08 },
+        ].forEach(({ t, f, g }) => {
+          this.playTone(ctx, {
+            type: 'sine',
+            startFreq: f,
+            endFreq: f * 0.996,
+            startTime: now + t,
+            duration: 0.22,
+            attack: 0.002,
+            peakGain: v * g,
+          });
+        });
+        break;
+      }
+
+      case 'dice': {
+        [0, 0.05, 0.11, 0.18, 0.26].forEach((offset, i) => {
+          const dec = 1 - i * 0.15;
+          this.playNoiseBurst(ctx, {
+            color: 'white',
+            filterType: 'bandpass',
+            startFreq: 1700 + (i % 3) * 260,
+            endFreq: 900,
+            q: 2.6,
+            startTime: now + offset,
+            duration: 0.028,
+            attack: 0.002,
+            peakGain: v * 0.26 * dec,
+          });
+          this.playTone(ctx, {
+            type: 'triangle',
+            startFreq: 490 + (i % 3) * 95,
+            endFreq: 230,
+            startTime: now + offset,
+            duration: 0.036,
+            attack: 0.002,
+            peakGain: v * 0.16 * dec,
+            filterFreq: 1500,
+          });
+        });
+        break;
+      }
+
+      case 'page_turn': {
+        this.playNoiseBurst(ctx, {
+          color: 'pink',
+          filterType: 'bandpass',
+          startFreq: 950,
+          endFreq: 2100,
+          q: 1.2,
+          startTime: now,
+          duration: 0.16,
+          attack: 0.035,
+          peakGain: v * 0.22,
+        });
+        break;
+      }
+
+      case 'quest_accept': {
+        this.playNoiseBurst(ctx, {
+          color: 'pink',
+          filterType: 'bandpass',
+          startFreq: 1100,
+          endFreq: 1650,
+          q: 1.3,
+          startTime: now,
+          duration: 0.12,
+          attack: 0.025,
+          peakGain: v * 0.16,
+        });
+        [293.66, 440.0, 587.33].forEach((freq, idx) => {
+          this.playTone(ctx, {
+            type: 'triangle',
+            startFreq: freq,
+            startTime: now + 0.04 + idx * 0.075,
+            duration: 0.55,
+            attack: 0.02,
+            peakGain: v * 0.24,
+            filterFreq: 2200,
+          });
+        });
+        break;
+      }
+
+      case 'quest_complete': {
+        [293.66, 369.99, 440.0, 587.33, 739.99].forEach((freq, idx) => {
+          const t = now + idx * 0.075;
+          this.playTone(ctx, {
+            type: 'triangle',
+            startFreq: freq,
+            startTime: t,
+            duration: 0.72,
+            attack: 0.018,
+            peakGain: v * 0.22,
+            filterFreq: 2500,
+          });
+          this.playTone(ctx, {
+            type: 'sine',
+            startFreq: freq * 2,
+            startTime: t,
+            duration: 0.42,
+            attack: 0.015,
+            peakGain: v * 0.07,
+          });
+        });
+        break;
+      }
+
+      case 'level_up': {
+        [293.66, 369.99, 440.0, 587.33, 880.0, 1174.66].forEach((freq, idx) => {
+          const t = now + idx * 0.075;
+          this.playTone(ctx, {
+            type: 'triangle',
+            startFreq: freq,
+            startTime: t,
+            duration: 0.68,
+            attack: 0.014,
+            peakGain: v * 0.23,
+            filterFreq: 2900,
+          });
+          this.playTone(ctx, {
+            type: 'sine',
+            startFreq: freq * 2,
+            startTime: t + 0.01,
+            duration: 0.45,
+            attack: 0.012,
+            peakGain: v * 0.08,
+          });
+        });
+        break;
+      }
+
+      case 'catastrophe': {
+        // Solemn war-horn + iron funeral bell + deep collapse rumble
+        this.playNoiseBurst(ctx, {
+          color: 'brown',
+          filterType: 'lowpass',
+          startFreq: 240,
+          endFreq: 75,
+          q: 0.9,
+          startTime: now,
+          duration: 1.45,
+          attack: 0.08,
+          peakGain: v * 0.42,
+        });
+        this.playTone(ctx, {
+          type: 'sawtooth',
+          startFreq: 98.0,
+          endFreq: 73.42,
+          startTime: now,
+          duration: 1.35,
+          attack: 0.06,
+          peakGain: v * 0.28,
+          filterFreq: 420,
+        });
+        [196.0, 233.08, 392.0].forEach((freq, idx) => {
+          this.playTone(ctx, {
+            type: 'sine',
+            startFreq: freq,
+            endFreq: freq * 0.992,
+            startTime: now + 0.03,
+            duration: 1.3 - idx * 0.18,
+            attack: 0.01,
+            peakGain: v * (0.22 - idx * 0.05),
+          });
+        });
+        break;
+      }
+
+      case 'discovery': {
+        [440.0, 587.33, 659.25, 880.0].forEach((freq, idx) => {
+          this.playTone(ctx, {
+            type: 'sine',
+            startFreq: freq,
+            startTime: now + idx * 0.055,
+            duration: 0.48,
+            attack: 0.012,
+            peakGain: v * 0.18,
+          });
+        });
+        break;
+      }
+
+      case 'victory': {
+        [293.66, 440.0, 587.33, 739.99, 880.0].forEach((freq, idx) => {
+          this.playTone(ctx, {
+            type: 'triangle',
+            startFreq: freq,
+            startTime: now + idx * 0.09,
+            duration: 0.85,
+            attack: 0.02,
+            peakGain: v * 0.24,
+            filterFreq: 2600,
+          });
+        });
+        break;
+      }
+
+      case 'defeat': {
+        [293.66, 261.63, 220.0, 174.61].forEach((freq, idx) => {
+          this.playTone(ctx, {
+            type: 'triangle',
+            startFreq: freq,
+            endFreq: freq * 0.985,
+            startTime: now + idx * 0.19,
+            duration: 0.68,
+            attack: 0.03,
+            peakGain: v * 0.24,
+            filterFreq: 1400,
           });
         });
         break;
@@ -1565,6 +1838,19 @@ class AudioService {
       if (type === 'clash') vol = 0.72;
       if (type === 'hurt') vol = 0.75;
       if (type === 'miss') vol = 0.5;
+      if (type === 'card_swipe' || type === 'page_turn') vol = 0.48;
+      if (type === 'coin' || type === 'dice') vol = 0.58;
+      if (
+        type === 'quest_accept' ||
+        type === 'quest_complete' ||
+        type === 'level_up' ||
+        type === 'catastrophe' ||
+        type === 'victory' ||
+        type === 'defeat'
+      ) {
+        vol = 0.72;
+        this.notifyStingerDuck(type === 'catastrophe' || type === 'level_up' ? 1.8 : 1.3);
+      }
       const finalVol = Math.min(1, vol * sfxScale);
 
       const decoded = this.ensureDecodedManifestBuffer(ctx, manifestId);

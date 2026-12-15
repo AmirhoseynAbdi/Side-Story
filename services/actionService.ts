@@ -4,13 +4,17 @@ import {
   AudioEffectDirective,
   CinematicEffectDirective,
   CombatOutcomesPayload,
+  ItemDefinition,
   WorldNode,
   ActionOutcome,
   OutcomeDisplayMode,
   QuestEffectDirective,
   QuestPathShift,
   SkillCheckOutcomeTier,
+  SkillTreeConfig,
+  Spell,
   StoryWorldChange,
+  SystemTrigger,
   VariableValue,
 } from '../types';
 import {
@@ -39,12 +43,12 @@ export const hasConfiguredOutcome = (outcome?: ActionOutcome): boolean => {
       (outcome.customOutcomeText && outcome.customOutcomeText.trim()) ||
       outcome.trigger ||
       (outcome.cutsceneId && outcome.cutsceneId.trim()) ||
+      (outcome.loreItemId && outcome.loreItemId.trim()) ||
+      (outcome.loreText && outcome.loreText.trim()) ||
       (outcome.effects && outcome.effects.length > 0) ||
       (outcome.nextDialogues && outcome.nextDialogues.length > 0) ||
       (outcome.setStoryFlags && outcome.setStoryFlags.length > 0) ||
       (outcome.worldChanges && outcome.worldChanges.length > 0) ||
-      outcome.completeStoryNodeId ||
-      outcome.activateStoryNodeId ||
       outcome.questShift ||
       hasConfiguredOutcome(outcome.combatVictoryOutcome) ||
       hasConfiguredOutcome(outcome.combatDefeatOutcome) ||
@@ -159,6 +163,9 @@ export interface ActionExecutionContext {
   storyFlags?: string[];
   turnCount?: number;
   rng?: () => number;
+  itemsCatalog?: Record<string, ItemDefinition>;
+  spellsCatalog?: Record<string, Spell>;
+  skillTree?: SkillTreeConfig;
 }
 
 export interface ActionResult {
@@ -190,10 +197,12 @@ export interface ActionResult {
   questDirectives?: QuestEffectDirective[];
   combatOutcomes?: CombatOutcomesPayload;
   effectNotes?: string[];
-  triggerUi?: string;
+  triggerUi?: SystemTrigger;
+  loreItemId?: string;
+  loreTitle?: string;
+  loreText?: string;
+  tradePartnerId?: string;
   nextActionId?: string;
-  completeStoryNodeId?: string;
-  activateStoryNodeId?: string;
   setStoryFlags?: string[];
   worldChanges?: StoryWorldChange[];
   questShift?: QuestPathShift;
@@ -219,6 +228,9 @@ class ActionService {
       worldVariables: extraCtx.worldVariables,
       storyFlags: extraCtx.storyFlags,
       turnCount: extraCtx.turnCount,
+      itemsCatalog: extraCtx.itemsCatalog,
+      spellsCatalog: extraCtx.spellsCatalog,
+      skillTree: extraCtx.skillTree,
     });
 
     let p = mutation.player;
@@ -342,6 +354,18 @@ class ActionService {
     if (activeOutcome.trigger) {
       result.triggerUi = activeOutcome.trigger;
     }
+    if (activeOutcome.loreItemId?.trim()) {
+      result.loreItemId = activeOutcome.loreItemId.trim();
+    }
+    if (activeOutcome.loreTitle?.trim()) {
+      result.loreTitle = activeOutcome.loreTitle.trim();
+    }
+    if (activeOutcome.loreText?.trim()) {
+      result.loreText = activeOutcome.loreText.trim();
+    }
+    if (activeOutcome.tradePartnerId?.trim()) {
+      result.tradePartnerId = activeOutcome.tradePartnerId.trim();
+    }
     if (
       hasConfiguredOutcome(activeOutcome.combatVictoryOutcome) ||
       hasConfiguredOutcome(activeOutcome.combatDefeatOutcome) ||
@@ -353,15 +377,6 @@ class ActionService {
         fleeOutcome: activeOutcome.combatFleeOutcome,
       };
     }
-    if (activeOutcome.completeStoryNodeId || outcomeRes.completeStoryNodeId) {
-      result.completeStoryNodeId =
-        activeOutcome.completeStoryNodeId || outcomeRes.completeStoryNodeId;
-    }
-    if (activeOutcome.activateStoryNodeId || outcomeRes.activateStoryNodeId) {
-      result.activateStoryNodeId =
-        activeOutcome.activateStoryNodeId || outcomeRes.activateStoryNodeId;
-    }
-
     const mergedStoryFlags = Array.from(
       new Set([...(activeOutcome.setStoryFlags || []), ...(outcomeRes.storyFlagsAdded || [])])
     );

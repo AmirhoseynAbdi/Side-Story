@@ -288,6 +288,199 @@ export const MOB_TEMPLATES: Record<string, Agent> = {
     factions: ['HORDE'],
     relationships: [],
     questIds: []
+  },
+  'mob_ash_looter': {
+    id: 'mob_ash_looter',
+    name: 'Carrion Ash-Looter',
+    type: 'MONSTER',
+    role: 'NONE',
+    level: 3,
+    icon: 'ash_looter.png',
+    locationId: 'oakhaven_town',
+    gold: 32,
+    power: 22,
+    stats: {
+      name: 'Carrion Ash-Looter',
+      class: 'Scavenger',
+      level: 3,
+      hp: 26, maxHp: 26,
+      mana: 0, maxMana: 0,
+      stamina: 12, maxStamina: 12,
+      concentration: 1, maxConcentration: 1,
+      ac: 13,
+      xp: 75, maxXp: 100,
+      str: 12, dex: 14, con: 12, int: 9, wis: 10, cha: 8
+    },
+    inventory: [
+      { itemId: 'bandit_insignia', quantity: 1 },
+      { itemId: 'potion_heal_minor', quantity: 1 }
+    ],
+    lootTable: [
+      { itemId: 'bandit_insignia', dropChance: 80, minQuantity: 1, maxQuantity: 1 },
+      { itemId: 'scroll_technique', dropChance: 25, minQuantity: 1, maxQuantity: 1 },
+      { itemId: 'alchemist_fire', dropChance: 35, minQuantity: 1, maxQuantity: 1 }
+    ],
+    behaviorProfile: {
+      aggression: 'AMBUSH',
+      combatTactic: 'EXECUTIONER',
+      fleeThresholdPct: 20,
+      preferWeakestTarget: true,
+      preferSpellcasting: false,
+      loreNotes: 'Vultures of the war who pick over burned towns and cut down wounded survivors for their rings.'
+    },
+    equipment: { mainHand: 'dagger', body: 'leather_armor' },
+    activeBuffs: [],
+    knownSpells: [],
+    knownAbilities: ['quick_slash', 'dirty_strike'],
+    resistances: ['fire'],
+    weaknesses: [],
+    factions: ['BANDITS'],
+    relationships: [],
+    questIds: []
+  },
+  'mob_cinder_wraith': {
+    id: 'mob_cinder_wraith',
+    name: 'Cinder-Bound Wraith',
+    type: 'MONSTER',
+    role: 'NONE',
+    level: 4,
+    icon: 'cinder_wraith.png',
+    locationId: 'silverlake',
+    gold: 40,
+    power: 30,
+    stats: {
+      name: 'Cinder-Bound Wraith',
+      class: 'Tormented Spirit',
+      level: 4,
+      hp: 30, maxHp: 30,
+      mana: 26, maxMana: 26,
+      stamina: 10, maxStamina: 10,
+      concentration: 1, maxConcentration: 1,
+      ac: 14,
+      xp: 105, maxXp: 120,
+      str: 9, dex: 14, con: 11, int: 14, wis: 12, cha: 12
+    },
+    inventory: [
+      { itemId: 'ectoplasm_residue', quantity: 1 }
+    ],
+    lootTable: [
+      { itemId: 'ectoplasm_residue', dropChance: 90, minQuantity: 1, maxQuantity: 2 },
+      { itemId: 'mana_crystal', dropChance: 40, minQuantity: 1, maxQuantity: 1 },
+      { itemId: 'lantern_ash_watcher', dropChance: 15, minQuantity: 1, maxQuantity: 1 }
+    ],
+    behaviorProfile: {
+      aggression: 'AGGRESSIVE',
+      combatTactic: 'SPELLCASTER',
+      fleeThresholdPct: 0,
+      preferWeakestTarget: false,
+      preferSpellcasting: true,
+      loreNotes: 'Restless ember-spirits left behind whenever a Tymerian settlement is put to the torch.'
+    },
+    equipment: {},
+    activeBuffs: [],
+    knownSpells: [SPELLS.FIRE_BOLT, SPELLS.RAY_OF_FROST],
+    knownAbilities: [],
+    resistances: ['fire', 'necrotic'],
+    weaknesses: ['radiant', 'cold'],
+    factions: ['UNDEAD'],
+    relationships: [],
+    questIds: []
+  },
+  'mob_inquisition_zealot': {
+    id: 'mob_inquisition_zealot',
+    name: 'Sun-Purge Zealot',
+    type: 'MONSTER',
+    role: 'GUARD',
+    level: 4,
+    icon: 'inquisitor_cassian.png',
+    locationId: 'highhaven_city',
+    gold: 45,
+    power: 32,
+    stats: {
+      name: 'Sun-Purge Zealot',
+      class: 'Inquisitor Blade',
+      level: 4,
+      hp: 38, maxHp: 38,
+      mana: 14, maxMana: 14,
+      stamina: 14, maxStamina: 14,
+      concentration: 1, maxConcentration: 1,
+      ac: 15,
+      xp: 110, maxXp: 140,
+      str: 14, dex: 12, con: 13, int: 11, wis: 13, cha: 12
+    },
+    inventory: [
+      { itemId: 'holy_water', quantity: 1 },
+      { itemId: 'potion_heal', quantity: 1 }
+    ],
+    lootTable: [
+      { itemId: 'holy_water', dropChance: 70, minQuantity: 1, maxQuantity: 2 },
+      { itemId: 'potion_heal', dropChance: 45, minQuantity: 1, maxQuantity: 1 }
+    ],
+    behaviorProfile: {
+      aggression: 'AGGRESSIVE',
+      combatTactic: 'BALANCED',
+      fleeThresholdPct: 0,
+      preferWeakestTarget: false,
+      preferSpellcasting: false,
+      loreNotes: 'Fanatical enforcers of Inquisitor Cassian who answer treason—real or imagined—with fire and iron.'
+    },
+    equipment: { mainHand: 'iron_greatsword', body: 'frontier_brigandine' },
+    activeBuffs: [],
+    knownSpells: [SPELLS.SHIELD_OF_FAITH],
+    knownAbilities: ['heavy_blow', 'power_strike'],
+    resistances: ['radiant'],
+    weaknesses: ['necrotic'],
+    factions: ['CROWN'],
+    relationships: [],
+    questIds: []
+  },
+  'mob_syndicate_enforcer': {
+    id: 'mob_syndicate_enforcer',
+    name: 'Black-Flag Enforcer',
+    type: 'MONSTER',
+    role: 'NONE',
+    level: 3,
+    icon: 'bandit.png',
+    locationId: 'millbrook_town',
+    gold: 38,
+    power: 26,
+    stats: {
+      name: 'Black-Flag Enforcer',
+      class: 'Smuggler',
+      level: 3,
+      hp: 30, maxHp: 30,
+      mana: 0, maxMana: 0,
+      stamina: 14, maxStamina: 14,
+      concentration: 1, maxConcentration: 1,
+      ac: 14,
+      xp: 90, maxXp: 120,
+      str: 12, dex: 15, con: 12, int: 11, wis: 10, cha: 11
+    },
+    inventory: [
+      { itemId: 'bandit_insignia', quantity: 1 },
+      { itemId: 'alchemist_fire', quantity: 1 }
+    ],
+    lootTable: [
+      { itemId: 'bandit_insignia', dropChance: 75, minQuantity: 1, maxQuantity: 1 },
+      { itemId: 'distilled_alcohol', dropChance: 45, minQuantity: 1, maxQuantity: 1 }
+    ],
+    behaviorProfile: {
+      aggression: 'AMBUSH',
+      combatTactic: 'DEBUFFER',
+      fleeThresholdPct: 20,
+      preferWeakestTarget: true,
+      preferSpellcasting: false,
+      loreNotes: 'Armed river-smugglers loyal to Black-Flag Mara who guard toll weirs and black-market barges.'
+    },
+    equipment: { mainHand: 'dagger', body: 'leather_armor' },
+    activeBuffs: [],
+    knownSpells: [],
+    knownAbilities: ['quick_slash', 'dirty_strike'],
+    resistances: [],
+    weaknesses: [],
+    factions: ['MERCHANTS', 'BANDITS'],
+    relationships: [],
+    questIds: []
   }
 };
 
@@ -295,13 +488,16 @@ export const MOBS = MOB_TEMPLATES;
 
 export const MOB_SPAWN_TABLE: Record<string, string[]> = {
   'crossroads': ['mob_goblin_scavenger', 'mob_bandit_cutthroat'],
-  'miners_path': ['mob_goblin_scavenger', 'mob_wolf'],
+  'miners_path': ['mob_goblin_scavenger', 'mob_wolf', 'mob_orc_raider'],
   'farm_fields': ['mob_goblin_scavenger', 'mob_bandit_cutthroat'],
   'whispering_woods': ['mob_wolf', 'mob_goblin_scavenger'],
-  'silverlake': ['mob_bandit_cutthroat', 'mob_specter'],
+  'silverlake': ['mob_bandit_cutthroat', 'mob_specter', 'mob_cinder_wraith'],
   'highpass': ['mob_orc_raider', 'mob_wolf'],
-  'obsidian_gate': ['mob_cavern_crawler', 'mob_specter', 'mob_orc_raider'],
+  'obsidian_gate': ['mob_cavern_crawler', 'mob_specter', 'mob_orc_raider', 'mob_cinder_wraith'],
   'ironhold': ['mob_goblin_scavenger'],
   'alerion': ['mob_bandit_cutthroat'],
-  'eldoria': ['mob_wolf']
+  'eldoria': ['mob_specter'],
+  'oakhaven_town': ['mob_bandit_cutthroat', 'mob_syndicate_enforcer'],
+  'millbrook_town': ['mob_syndicate_enforcer', 'mob_bandit_cutthroat'],
+  'highhaven_city': ['mob_bandit_cutthroat']
 };

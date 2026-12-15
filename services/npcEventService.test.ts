@@ -239,13 +239,7 @@ test('priority breaks ties when multiple OVERRIDE attached events pass simultane
     target: npc,
     player,
     location,
-    storyTreeState: {
-      activeNodeId: null,
-      completedNodeIds: [],
-      lockedNodeIds: [],
-      storyFlags: ['gate_open'],
-      nodeHistory: [],
-    },
+    storyFlags: ['gate_open'],
   });
 
   assert.equal(res.matchedEvent.id, 'evt_hostile_confrontation');
@@ -393,24 +387,12 @@ test('eventService.getEvent integrates NPC attachedEvents end-to-end with merged
   });
 
   const withoutFlag = eventService.getEvent(npc, player, location, {
-    storyTreeState: {
-      activeNodeId: null,
-      completedNodeIds: [],
-      lockedNodeIds: [],
-      storyFlags: [],
-      nodeHistory: [],
-    },
+    storyFlags: [],
   });
   assert.equal(withoutFlag.definitionId, secondaryEvt.id);
 
   const withFlag = eventService.getEvent(npc, player, location, {
-    storyTreeState: {
-      activeNodeId: null,
-      completedNodeIds: [],
-      lockedNodeIds: [],
-      storyFlags: ['vip_flag'],
-      nodeHistory: [],
-    },
+    storyFlags: ['vip_flag'],
   });
   assert.equal(withFlag.definitionId, primaryEvt.id);
 });

@@ -44,6 +44,7 @@ import {
   MARIO_PRESET_PORTRAITS,
   resolveMarioAvatarUrl,
 } from './marioAssetPack';
+import { makePixelPortraitSvg } from './pixelPortraitService';
 
 export type { BiomeType } from '../static/backgroundData';
 export type { PackAssetThemeId } from './gothamAssetPack';
@@ -79,6 +80,36 @@ export const GENERATED_ASSETS = {
   restlessSkeleton: '/assets/images/lowres_mob_skeleton.png',
   sunShrine: '/assets/images/lowres_landmark_shrine.png',
   realmBackdrop: '/assets/images/lowres_bg_realm.png',
+  // Bespoke 16-bit dark-fantasy pixel-art Tymeria key leaders & villains
+  lordVane: '/assets/images/lowres_npc_lord_vane.png',
+  archmageVoss: '/assets/images/lowres_npc_archmage_voss.png',
+  wardenVeyra: '/assets/images/lowres_npc_warden_veyra.png',
+  maraBlackflag: '/assets/images/lowres_npc_mara_blackflag.png',
+  inquisitorCassian: '/assets/images/lowres_npc_inquisitor_cassian.png',
+  matriarchDagna: '/assets/images/lowres_npc_matriarch_dagna.png',
+  // Cohesive 16-bit pixel-art Tymeria secondary cast, prologue & scorched-ruins sprites
+  scribeAldous: '/assets/images/lowres_npc_scribe_aldous.png',
+  sisterMaren: '/assets/images/lowres_npc_sister_maren.png',
+  quartermasterHale: '/assets/images/lowres_npc_quartermaster_hale.png',
+  brokerTamsin: '/assets/images/lowres_npc_broker_tamsin.png',
+  smithTorin: '/assets/images/lowres_npc_smith_torin.png',
+  magisterOrion: '/assets/images/lowres_npc_magister_orion.png',
+  scoutKestrel: '/assets/images/lowres_npc_scout_kestrel.png',
+  herbalistRowan: '/assets/images/lowres_npc_herbalist_rowan.png',
+  nomadZara: '/assets/images/lowres_npc_nomad_zara.png',
+  deserterCorvus: '/assets/images/lowres_npc_deserter_corvus.png',
+  ferrymanGarrick: '/assets/images/lowres_npc_ferryman_garrick.png',
+  envoyCeleste: '/assets/images/lowres_npc_envoy_celeste.png',
+  ruinSurvivor: '/assets/images/lowres_npc_ruin_survivor.png',
+  ashScavenger: '/assets/images/lowres_npc_ash_scavenger.png',
+  ashLooter: '/assets/images/lowres_npc_ash_looter.png',
+  cinderWraith: '/assets/images/lowres_npc_cinder_wraith.png',
+  prologueRenn: '/assets/images/lowres_npc_prologue_renn.png',
+  prologueLinnea: '/assets/images/lowres_npc_prologue_linnea.png',
+  prologueMoss: '/assets/images/lowres_npc_prologue_moss.png',
+  prologueRefugee: '/assets/images/lowres_npc_prologue_refugee.png',
+  prologueOrin: '/assets/images/lowres_npc_prologue_orin.png',
+  prologueOutrider: '/assets/images/lowres_npc_prologue_outrider.png',
 };
 
 const normalizePublicImagePath = (ref: string): string => {
@@ -98,28 +129,6 @@ export const BIOME_URLS: Record<BiomeType, string> = {
   city: BACKGROUND_TEMPLATES.city.imageUrl,
   town: BACKGROUND_TEMPLATES.town.imageUrl,
 };
-
-const makePortraitSvg = (
-  bgTop: string,
-  bgBottom: string,
-  accent: string,
-  pixelBlocks: string,
-  title: string
-): string =>
-  svgDataUri(`
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 36" width="256" height="288" shape-rendering="crispEdges">
-  <rect width="32" height="36" fill="${bgBottom}" />
-  <rect x="0" y="0" width="32" height="18" fill="${bgTop}" />
-  <rect x="1" y="1" width="30" height="34" fill="none" stroke="${accent}" stroke-width="1" opacity="0.55" />
-  <rect x="2" y="2" width="2" height="2" fill="${accent}" />
-  <rect x="28" y="2" width="2" height="2" fill="${accent}" />
-  <rect x="2" y="32" width="2" height="2" fill="${accent}" />
-  <rect x="28" y="32" width="2" height="2" fill="${accent}" />
-  ${pixelBlocks}
-  <rect x="3" y="28" width="26" height="5" fill="#090705" />
-  <rect x="4" y="29" width="24" height="3" fill="${accent}" opacity="0.18" />
-  <title>${title}</title>
-</svg>`);
 
 // Crisp 16x16 grid pixel-art item sprite builder
 const makePixelItemSvg = (bg: string, border: string, pixels: string): string =>
@@ -176,6 +185,36 @@ const AVATAR_MAP: Record<string, string> = {
   'alchemist.png': GENERATED_ASSETS.elara,
   'skeleton.png': GENERATED_ASSETS.restlessSkeleton,
   'dragon.png': GENERATED_ASSETS.orcWarlord,
+  // Bespoke 16-bit pixel-art Tymeria key leaders & villains
+  'lord_vane.png': GENERATED_ASSETS.lordVane,
+  'archmage_voss.png': GENERATED_ASSETS.archmageVoss,
+  'warden_veyra.png': GENERATED_ASSETS.wardenVeyra,
+  'mara_blackflag.png': GENERATED_ASSETS.maraBlackflag,
+  'inquisitor_cassian.png': GENERATED_ASSETS.inquisitorCassian,
+  'matriarch_dagna.png': GENERATED_ASSETS.matriarchDagna,
+  // Cohesive 16-bit pixel-art sprites for Tymeria cast, prologue & scorched ruins
+  'scribe_aldous.png': GENERATED_ASSETS.scribeAldous,
+  'sister_maren.png': GENERATED_ASSETS.sisterMaren,
+  'quartermaster_hale.png': GENERATED_ASSETS.quartermasterHale,
+  'broker_tamsin.png': GENERATED_ASSETS.brokerTamsin,
+  'smith_torin.png': GENERATED_ASSETS.smithTorin,
+  'magister_orion.png': GENERATED_ASSETS.magisterOrion,
+  'scout_kestrel.png': GENERATED_ASSETS.scoutKestrel,
+  'herbalist_rowan.png': GENERATED_ASSETS.herbalistRowan,
+  'nomad_zara.png': GENERATED_ASSETS.nomadZara,
+  'deserter_corvus.png': GENERATED_ASSETS.deserterCorvus,
+  'ferryman_garrick.png': GENERATED_ASSETS.ferrymanGarrick,
+  'envoy_celeste.png': GENERATED_ASSETS.envoyCeleste,
+  'ruin_survivor.png': GENERATED_ASSETS.ruinSurvivor,
+  'ash_scavenger.png': GENERATED_ASSETS.ashScavenger,
+  'ash_looter.png': GENERATED_ASSETS.ashLooter,
+  'cinder_wraith.png': GENERATED_ASSETS.cinderWraith,
+  'prologue_renn.png': GENERATED_ASSETS.prologueRenn,
+  'prologue_linnea.png': GENERATED_ASSETS.prologueLinnea,
+  'prologue_moss.png': GENERATED_ASSETS.prologueMoss,
+  'prologue_refugee.png': GENERATED_ASSETS.prologueRefugee,
+  'prologue_orin.png': GENERATED_ASSETS.prologueOrin,
+  'prologue_outrider.png': GENERATED_ASSETS.prologueOutrider,
 };
 
 const PIXEL_POTION = (liquid: string, highlight: string) => `
@@ -350,6 +389,51 @@ const ITEM_SVG_MAP: Record<string, string> = {
     <rect x="7" y="6" width="2" height="2" fill="#fda4af" />
     <rect x="6" y="9" width="4" height="1" fill="#f43f5e" />
   `),
+  scroll: makePixelItemSvg('#241a10', '#dfb563', `
+    <rect x="4" y="3" width="8" height="2" fill="#d6a56e" />
+    <rect x="5" y="5" width="6" height="6" fill="#f4ead5" />
+    <rect x="4" y="11" width="8" height="2" fill="#d6a56e" />
+    <rect x="6" y="7" width="4" height="1" fill="#7c4a21" />
+    <rect x="6" y="9" width="3" height="1" fill="#7c4a21" />
+  `),
+  relic: makePixelItemSvg('#1f1a14', '#f59e0b', `
+    <rect x="4" y="3" width="8" height="10" fill="#57534e" />
+    <rect x="5" y="4" width="6" height="8" fill="#78716c" />
+    <rect x="7" y="5" width="2" height="6" fill="#fbbf24" />
+    <rect x="6" y="7" width="4" height="2" fill="#fef08a" />
+  `),
+  book: makePixelItemSvg('#121c33', '#60a5fa', `
+    <rect x="4" y="3" width="8" height="10" fill="#1e3a8a" />
+    <rect x="5" y="4" width="6" height="8" fill="#3b82f6" />
+    <rect x="7" y="6" width="2" height="4" fill="#fef08a" />
+  `),
+  seal: makePixelItemSvg('#2b150c', '#fbbf24', `
+    <rect x="4" y="4" width="8" height="8" fill="#991b1b" />
+    <rect x="5" y="5" width="6" height="6" fill="#dc2626" />
+    <rect x="7" y="6" width="2" height="4" fill="#fde047" />
+    <rect x="6" y="7" width="4" height="2" fill="#fde047" />
+  `),
+  staff: makePixelItemSvg('#131930', '#93c5fd', `
+    <rect x="7" y="5" width="2" height="8" fill="#7c4a21" />
+    <rect x="6" y="3" width="4" height="3" fill="#60a5fa" />
+    <rect x="7" y="4" width="2" height="1" fill="#e0f2fe" />
+  `),
+  plate: makePixelItemSvg('#241d15', '#dfb563', `
+    <rect x="4" y="3" width="8" height="2" fill="#cbd5e1" />
+    <rect x="5" y="5" width="6" height="7" fill="#94a3b8" />
+    <rect x="7" y="5" width="2" height="7" fill="#dfb563" />
+    <rect x="5" y="7" width="6" height="2" fill="#dfb563" />
+  `),
+  cloak: makePixelItemSvg('#102418', '#4ade80', `
+    <rect x="5" y="3" width="6" height="2" fill="#dfb563" />
+    <rect x="4" y="5" width="8" height="7" fill="#166534" />
+    <rect x="3" y="9" width="10" height="4" fill="#14532d" />
+  `),
+  ring: makePixelItemSvg('#1f1524', '#c084fc', `
+    <rect x="5" y="5" width="6" height="6" fill="#dfb563" />
+    <rect x="6" y="6" width="4" height="4" fill="#1f1524" />
+    <rect x="7" y="4" width="2" height="2" fill="#a855f7" />
+  `),
 };
 
 export const LORE_DRAWING_REALM_SKETCH = svgDataUri(`
@@ -403,19 +487,24 @@ const DEFAULT_ITEM_SVG = makePixelItemSvg('#1b1612', '#dfb563', `
   <rect x="6" y="6" width="4" height="4" fill="#fef08a" />
 `);
 
-const DEFAULT_AVATAR_SVG = makePortraitSvg(
-  '#241d17',
-  '#120f0c',
-  '#dfb563',
-  `
-    <rect x="12" y="7" width="8" height="8" fill="#dfb563" />
-    <rect x="13" y="9" width="2" height="2" fill="#120f0c" />
-    <rect x="17" y="9" width="2" height="2" fill="#120f0c" />
-    <rect x="9" y="16" width="14" height="10" fill="#8b6b38" />
-    <rect x="11" y="17" width="10" height="8" fill="#dfb563" opacity="0.5" />
-  `,
-  'ADVENTURER'
-);
+const DEFAULT_AVATAR_SVG = makePixelPortraitSvg({
+  title: 'ADVENTURER',
+  skinLit: '#e8c49e',
+  skinMid: '#c79e76',
+  skinDark: '#8f6948',
+  hairLit: '#785a3a',
+  hairDark: '#3f2c1b',
+  eyeColor: '#dfb563',
+  cloakLit: '#44382c',
+  cloakMid: '#2f261e',
+  cloakDark: '#1b1510',
+  accentLit: '#dfb563',
+  accentDark: '#8c6626',
+  headgear: 'hood',
+  emblem: 'clasp',
+  prop: 'lantern',
+  expression: 'calm',
+});
 
 const DEFAULT_PRESET_PORTRAITS: Array<{ label: string; value: string }> = [
   { label: 'Spellblade (Hero)', value: 'valerius.png' },
@@ -440,6 +529,24 @@ const DEFAULT_PRESET_PORTRAITS: Array<{ label: string; value: string }> = [
   { label: 'Merchant', value: 'merchant.png' },
   { label: 'Alchemist', value: 'alchemist.png' },
   { label: 'Elder / Leader', value: 'elder.png' },
+  // Bespoke Tymeria Key Leaders & Cast
+  { label: 'Lord Malakor Vane', value: 'lord_vane.png' },
+  { label: 'Inquisitor Cassian', value: 'inquisitor_cassian.png' },
+  { label: 'Archmage Lyraen Voss', value: 'archmage_voss.png' },
+  { label: 'High Warden Veyra', value: 'warden_veyra.png' },
+  { label: 'Black-Flag Mara', value: 'mara_blackflag.png' },
+  { label: 'Forge-Matriarch Dagna', value: 'matriarch_dagna.png' },
+  { label: 'Royal Archivist Aldous', value: 'scribe_aldous.png' },
+  { label: 'Sister Maren', value: 'sister_maren.png' },
+  { label: 'Guild Factor Tamsin', value: 'broker_tamsin.png' },
+  { label: 'Runesmith Torin', value: 'smith_torin.png' },
+  { label: 'Magister Orion', value: 'magister_orion.png' },
+  { label: 'Frontier Scout Kestrel', value: 'scout_kestrel.png' },
+  { label: 'Dune-Guide Zara', value: 'nomad_zara.png' },
+  { label: 'Charred-Ash Survivor', value: 'ruin_survivor.png' },
+  { label: 'Relic Scavenger Rook', value: 'ash_scavenger.png' },
+  { label: 'Carrion Ash-Looter', value: 'ash_looter.png' },
+  { label: 'Cinder-Bound Wraith', value: 'cinder_wraith.png' },
 ];
 
 class AssetService {

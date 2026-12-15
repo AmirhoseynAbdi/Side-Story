@@ -99,7 +99,7 @@ export const CharacterHeader: React.FC<CharacterHeaderProps> = ({
       {/* TOP-LEFT: COMPACT CANDLELIGHT HERO PLAQUE */}
       <div
         data-spotlight-id="hero-hud"
-        className="fixed top-2.5 left-2.5 sm:top-4 sm:left-4 z-40 pointer-events-auto select-none"
+        className="fixed top-2 left-2 sm:top-4 sm:left-4 z-40 pointer-events-auto select-none"
       >
         <button
           type="button"
@@ -107,9 +107,9 @@ export const CharacterHeader: React.FC<CharacterHeaderProps> = ({
           onClick={onOpenHero}
           title="Open Character Hub (Stats, Inventory & Grimoire)"
           aria-label="Open Character Hub"
-          className="text-left cursor-pointer group flex items-center gap-2.5 p-2 sm:p-2.5 bg-[#16120e]/88 hover:bg-[#221c16]/95 shadow-lg transition-colors"
+          className="text-left cursor-pointer group flex items-center gap-2 sm:gap-2.5 p-1.5 sm:p-2.5 bg-[#16120e]/88 hover:bg-[#221c16]/95 shadow-lg transition-colors"
         >
-          <div className="relative w-11 h-11 sm:w-12 sm:h-12 rpg-portrait-frame bg-[#120f0c] overflow-hidden shrink-0">
+          <div className="relative w-9 h-9 sm:w-12 sm:h-12 rpg-portrait-frame bg-[#120f0c] overflow-hidden shrink-0">
             <img
               src={assetService.getAvatarUrl(agent.icon)}
               alt={agent.name}
@@ -118,9 +118,9 @@ export const CharacterHeader: React.FC<CharacterHeaderProps> = ({
             />
           </div>
 
-          <div className="flex flex-col min-w-[100px] sm:w-40 gap-1">
-            <div className="flex items-baseline justify-between gap-2">
-              <span className="font-serif font-bold text-[11px] sm:text-xs text-[#f4ead5] truncate max-w-[90px] sm:max-w-none">
+          <div className="flex flex-col w-[112px] sm:w-40 gap-0.5 sm:gap-1">
+            <div className="flex items-baseline justify-between gap-1.5 sm:gap-2">
+              <span className="font-serif font-bold text-[11px] sm:text-xs text-[#f4ead5] truncate max-w-[82px] sm:max-w-none">
                 {agent.name}
               </span>
               <span className="font-mono text-[10px] font-bold text-[#dfb563] shrink-0 tabular-nums">
@@ -196,17 +196,17 @@ export const CharacterHeader: React.FC<CharacterHeaderProps> = ({
       <div
         ref={popoverRef}
         data-spotlight-id="game-menu"
-        className="fixed top-2.5 right-2.5 sm:top-4 sm:right-4 z-40 pointer-events-auto select-none flex flex-col items-end gap-2"
+        className="fixed top-2 right-2 sm:top-4 sm:right-4 z-40 pointer-events-auto select-none flex flex-col items-end gap-2"
       >
         <nav
           aria-label="Primary Game Hubs"
-          className="flex items-center gap-1 p-1 bg-[#16120e]/88 shadow-lg"
+          className="flex items-center gap-0.5 sm:gap-1 p-1 bg-[#16120e]/88 shadow-lg"
         >
           <button
             type="button"
             data-testid="hud-character-btn"
             onClick={() => runAction(onOpenHero)}
-            className="min-h-[40px] px-2.5 sm:px-3 py-1.5 rounded-lg hover:bg-[#241d17] text-[#f4ead5] hover:text-[#dfb563] text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+            className="min-h-[36px] sm:min-h-[40px] px-2 sm:px-3 py-1.5 rounded-lg hover:bg-[#241d17] text-[#f4ead5] hover:text-[#dfb563] text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
           >
             <User size={14} className="text-[#dfb563] shrink-0" />
             <span className="hidden sm:inline">Character</span>
@@ -216,7 +216,7 @@ export const CharacterHeader: React.FC<CharacterHeaderProps> = ({
             type="button"
             data-testid="menu-story-quests-btn"
             onClick={() => runAction(onOpenQuests)}
-            className="min-h-[40px] px-2.5 sm:px-3 py-1.5 rounded-lg hover:bg-[#241d17] text-[#f4ead5] hover:text-[#dfb563] text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+            className="min-h-[36px] sm:min-h-[40px] px-2 sm:px-3 py-1.5 rounded-lg hover:bg-[#241d17] text-[#f4ead5] hover:text-[#dfb563] text-xs font-medium inline-flex items-center gap-1 sm:gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
           >
             <BookOpen size={14} className="text-[#dfb563] shrink-0" />
             <span className="hidden sm:inline">Journal</span>
@@ -232,7 +232,7 @@ export const CharacterHeader: React.FC<CharacterHeaderProps> = ({
             data-testid="hud-map-btn"
             onClick={() => runAction(onOpenMap)}
             title={location ? `Current Location: ${location.name}` : 'Open World Map'}
-            className="min-h-[40px] px-2.5 sm:px-3 py-1.5 rounded-lg hover:bg-[#241d17] text-[#f4ead5] hover:text-[#dfb563] text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+            className="min-h-[36px] sm:min-h-[40px] px-2 sm:px-3 py-1.5 rounded-lg hover:bg-[#241d17] text-[#f4ead5] hover:text-[#dfb563] text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
           >
             <MapIcon size={14} className="text-[#dfb563] shrink-0" />
             <span className="hidden sm:inline">Map</span>
@@ -251,10 +251,10 @@ export const CharacterHeader: React.FC<CharacterHeaderProps> = ({
               data-testid="hud-skip-card-btn"
               onClick={() => runAction(onSkipCard)}
               title="Skip current encounter card"
-              className="min-h-[40px] px-2.5 py-1.5 rounded-lg hover:bg-[#241d17] text-[#b6a68d] hover:text-[#f4ead5] text-xs font-medium inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
+              className="hidden md:inline-flex min-h-[40px] px-2.5 py-1.5 rounded-lg hover:bg-[#241d17] text-[#b6a68d] hover:text-[#f4ead5] text-xs font-medium items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
             >
               <FastForward size={13} />
-              <span className="hidden md:inline">Skip</span>
+              <span>Skip</span>
             </button>
           )}
 
@@ -264,7 +264,7 @@ export const CharacterHeader: React.FC<CharacterHeaderProps> = ({
             aria-label="More Actions"
             aria-expanded={moreOpen}
             onClick={() => setMoreOpen((v) => !v)}
-            className={`min-h-[40px] min-w-[40px] px-2 rounded-lg inline-flex items-center justify-center transition-colors cursor-pointer ${
+            className={`min-h-[36px] min-w-[36px] sm:min-h-[40px] sm:min-w-[40px] px-1.5 sm:px-2 rounded-lg inline-flex items-center justify-center transition-colors cursor-pointer ${
               moreOpen
                 ? 'bg-[#241d17] text-[#dfb563]'
                 : 'text-[#b6a68d] hover:bg-[#241d17] hover:text-[#f4ead5]'

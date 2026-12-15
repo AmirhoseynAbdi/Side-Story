@@ -9,12 +9,11 @@ import {
   GameEvent,
   EventOption,
   InlineCinematicPayload,
+  ItemDefinition,
   NarrativeScene,
   PlayerQuestState,
   QuestDefinition,
   QuestEffectDirective,
-  StoryTreeNode,
-  StoryTreeState,
   StoryWorldChange,
   VariableValue,
 } from '../../types';
@@ -25,11 +24,7 @@ import { modService } from '../../services/modService';
 import { audioService, UiSoundKey } from '../../services/audioService';
 import { ambientAudioManager, AmbientGameState } from '../../services/AmbientAudioManager';
 import { applyQuestPathShift } from '../../services/questService';
-import {
-  activateStoryNode,
-  applyStoryWorldChanges,
-  completeStoryNode,
-} from '../../services/storyTreeService';
+import { resolveModuleTrigger } from '../../services/moduleTriggerService';
 import {
   gatherFromResourceNpc,
   canGatherFromResourceNpc,
@@ -40,7 +35,7 @@ import {
   buildEncounterOutcomeReport,
   EncounterOutcomeReport,
 } from '../../services/encounterOutcomeService';
-import { applyFactionStandingDelta } from '../../services/realmService';
+import { applyFactionStandingDelta, applyStoryWorldChanges } from '../../services/realmService';
 import { NPC_ORC_GRUNT, BOSS_WARLORD, NPC_KING_ALARIC } from '../../static/agentData';
 
 const KNOWN_UI_SOUNDS = new Set<UiSoundKey>([
@@ -107,9 +102,8 @@ interface InteractionLogicProps {
   currentTurn: number;
   resourceNpcLastGatheredTurn: Record<string, number>;
   setResourceNpcLastGatheredTurn: React.Dispatch<React.SetStateAction<Record<string, number>>>;
-  storyNodes: StoryTreeNode[];
-  storyTreeState: StoryTreeState;
-  setStoryTreeState: React.Dispatch<React.SetStateAction<StoryTreeState>>;
+  storyFlags: string[];
+  setStoryFlags: React.Dispatch<React.SetStateAction<string[]>>;
   quests?: QuestDefinition[];
   questState?: PlayerQuestState;
   setQuestState?: React.Dispatch<React.SetStateAction<PlayerQuestState>>;
@@ -120,11 +114,13 @@ interface InteractionLogicProps {
   setTurnCount?: React.Dispatch<React.SetStateAction<number>>;
   narratives?: NarrativeScene[];
   onPlayNarrativeScene?: (scene: NarrativeScene) => void;
+  onOpenLoreItem?: (item: ItemDefinition) => void;
+  onCampRest?: () => void;
   setAgents: React.Dispatch<React.SetStateAction<Record<string, Agent>>>;
   agentsRef?: React.MutableRefObject<Record<string, Agent>>;
   worldNodesRef?: React.MutableRefObject<Record<string, WorldNode>>;
   questStateRef?: React.MutableRefObject<PlayerQuestState>;
-  storyTreeStateRef?: React.MutableRefObject<StoryTreeState>;
+  storyFlagsRef?: React.MutableRefObject<string[]>;
   factionStandingsRef?: React.MutableRefObject<Record<string, number>>;
   worldVariablesRef?: React.MutableRefObject<Record<string, VariableValue>>;
   turnCountRef?: React.MutableRefObject<number>;
@@ -142,7 +138,6 @@ interface InteractionLogicProps {
     combatOutcomeContext?: CombatOutcomeContext
   ) => void;
   onStoryWorldShift?: (payload: {
-    completedNode?: StoryTreeNode;
     worldChanges: StoryWorldChange[];
     outcomeNote?: string;
     locationId?: string;
@@ -151,7 +146,7 @@ interface InteractionLogicProps {
     agents: Record<string, Agent>,
     worldNodes?: Record<string, WorldNode>,
     lastGatheredMap?: Record<string, number>,
-    nextStoryTreeState?: StoryTreeState,
+    nextStoryFlags?: string[],
     nextFactionStandings?: Record<string, number>,
     nextWorldVariables?: Record<string, VariableValue>,
     nextTurnCount?: number,
@@ -167,9 +162,8 @@ export const useInteractionLogic = ({
   currentTurn,
   resourceNpcLastGatheredTurn,
   setResourceNpcLastGatheredTurn,
-  storyNodes,
-  storyTreeState,
-  setStoryTreeState,
+  storyFlags,
+  setStoryFlags,
   quests = [],
   questState,
   setQuestState,
@@ -180,11 +174,13 @@ export const useInteractionLogic = ({
   setTurnCount,
   narratives = [],
   onPlayNarrativeScene,
+  onOpenLoreItem,
+  onCampRest,
   setAgents,
   agentsRef,
   worldNodesRef,
   questStateRef,
-  storyTreeStateRef,
+  storyFlagsRef,
   factionStandingsRef,
   worldVariablesRef,
   turnCountRef,
@@ -367,8 +363,8 @@ export const useInteractionLogic = ({
       } else if (d.kind === 'FAIL_QUEST') {
         if (working.activeQuests[d.questId]) {
           delete working.activeQuests[d.questId];
-          if (working.activeTheaterQuestId === d.questId) {
-            working.activeTheaterQuestId = null;
+          if (working.focusedQuestId === d.questId) {
+            working.focusedQuestId = null;
           }
           changed = true;
           logs.push(`Quest Failed: "${questTitle}".`);
@@ -416,7 +412,7 @@ export const useInteractionLogic = ({
     const liveAgents = agentsRef?.current || agents;
     const liveNodes = worldNodesRef?.current || worldNodes;
     const livePlayer = liveAgents[playerAgentId] || playerAgent;
-    const liveStoryState = storyTreeStateRef?.current || storyTreeState;
+    const liveStoryFlags = storyFlagsRef?.current || storyFlags;
     const liveStandings = factionStandingsRef?.current || factionStandings;
     const liveQuestState = questStateRef?.current || questState;
     const liveTurn = turnCountRef?.current ?? currentTurn;
@@ -426,7 +422,7 @@ export const useInteractionLogic = ({
     let leveledUpFromAction = false;
     let nextAgentsSnapshot: Record<string, Agent> = { ...liveAgents };
     let nextNodesSnapshot: Record<string, WorldNode> = { ...liveNodes };
-    let nextStoryStateSnapshot: StoryTreeState | undefined;
+    let nextStoryFlagsSnapshot: string[] | undefined;
     let nextStandingsSnapshot: Record<string, number> | undefined;
     let nextWorldVarsSnapshot: Record<string, VariableValue> | undefined;
     let nextTurnSnapshot: number | undefined;
@@ -525,39 +521,32 @@ export const useInteractionLogic = ({
       nextTurnSnapshot = Math.max(1, liveTurn + result.turnDelta);
     }
 
-    // 7. Story flag removals
+    // 7. Story flags & World changes
     if (result.storyFlagsRemoved && result.storyFlagsRemoved.length > 0) {
       const removedSet = new Set(result.storyFlagsRemoved);
-      nextStoryStateSnapshot = {
-        ...(nextStoryStateSnapshot || liveStoryState),
-        storyFlags: (nextStoryStateSnapshot || liveStoryState).storyFlags.filter(
-          (f) => !removedSet.has(f)
-        ),
-      };
+      nextStoryFlagsSnapshot = (nextStoryFlagsSnapshot || liveStoryFlags).filter(
+        (f) => !removedSet.has(f)
+      );
     }
 
-    // 8. Story tree integration
-    if (result.completeStoryNodeId) {
-      const completion = completeStoryNode(
-        result.completeStoryNodeId,
-        nextStoryStateSnapshot || liveStoryState,
-        storyNodes,
+    if (result.setStoryFlags && result.setStoryFlags.length > 0) {
+      const baseFlags = nextStoryFlagsSnapshot || liveStoryFlags;
+      nextStoryFlagsSnapshot = Array.from(new Set([...baseFlags, ...result.setStoryFlags]));
+    }
+
+    if (result.worldChanges && result.worldChanges.length > 0) {
+      const mutation = applyStoryWorldChanges(
+        result.worldChanges,
         nextAgentsSnapshot,
         nextNodesSnapshot,
-        livePlayer.id,
-        liveTurn,
-        result.setStoryFlags || [],
-        result.worldChanges || [],
-        result.logs[0]
+        livePlayer.id
       );
-      nextStoryStateSnapshot = completion.storyTreeState;
-      nextAgentsSnapshot = completion.agents;
-      nextNodesSnapshot = completion.worldNodes;
-
-      if (completion.xpGranted > 0 && nextAgentsSnapshot[livePlayer.id]) {
+      nextAgentsSnapshot = mutation.agents;
+      nextNodesSnapshot = mutation.worldNodes;
+      if (mutation.xpGranted > 0 && nextAgentsSnapshot[livePlayer.id]) {
         const { updatedAgent, levelsGained, pointsGained } = statService.grantXp(
           nextAgentsSnapshot[livePlayer.id],
-          completion.xpGranted
+          mutation.xpGranted
         );
         nextAgentsSnapshot[livePlayer.id] = updatedAgent;
         if (levelsGained > 0) {
@@ -571,82 +560,17 @@ export const useInteractionLogic = ({
       if (nextAgentsSnapshot[livePlayer.id]) {
         finalAfterPlayer = nextAgentsSnapshot[livePlayer.id];
       }
-      const completedNode = storyNodes.find((n) => n.id === result.completeStoryNodeId);
-      const allChanges: StoryWorldChange[] = [
-        ...(completedNode?.worldChanges || []),
-        ...(result.worldChanges || []),
-      ];
       if (onStoryWorldShift) {
         const realmLogs = onStoryWorldShift({
-          completedNode,
-          worldChanges: allChanges,
+          worldChanges: result.worldChanges,
           outcomeNote: result.logs[0],
-          locationId: completedNode?.locationId || resolvedLocation.id,
+          locationId: resolvedLocation.id,
         });
         if (realmLogs.length > 0) {
           combinedLogs.push(...realmLogs);
         }
       }
-      combinedLogs.push(...completion.logs);
-    } else if (result.activateStoryNodeId) {
-      const activation = activateStoryNode(
-        result.activateStoryNodeId,
-        nextStoryStateSnapshot || liveStoryState,
-        storyNodes,
-        nextAgentsSnapshot[livePlayer.id]
-      );
-      if (activation.activated) {
-        nextStoryStateSnapshot = activation.storyTreeState;
-      }
-    } else if (
-      (result.setStoryFlags && result.setStoryFlags.length > 0) ||
-      (result.worldChanges && result.worldChanges.length > 0)
-    ) {
-      if (result.setStoryFlags && result.setStoryFlags.length > 0) {
-        const baseStory = nextStoryStateSnapshot || liveStoryState;
-        nextStoryStateSnapshot = {
-          ...baseStory,
-          storyFlags: Array.from(new Set([...baseStory.storyFlags, ...result.setStoryFlags])),
-        };
-      }
-      if (result.worldChanges && result.worldChanges.length > 0) {
-        const mutation = applyStoryWorldChanges(
-          result.worldChanges,
-          nextAgentsSnapshot,
-          nextNodesSnapshot,
-          livePlayer.id
-        );
-        nextAgentsSnapshot = mutation.agents;
-        nextNodesSnapshot = mutation.worldNodes;
-        if (mutation.xpGranted > 0 && nextAgentsSnapshot[livePlayer.id]) {
-          const { updatedAgent, levelsGained, pointsGained } = statService.grantXp(
-            nextAgentsSnapshot[livePlayer.id],
-            mutation.xpGranted
-          );
-          nextAgentsSnapshot[livePlayer.id] = updatedAgent;
-          if (levelsGained > 0) {
-            leveledUpFromAction = true;
-            addLog(
-              `Level Up! Reached Level ${updatedAgent.level} (+${pointsGained} Stat Points).`,
-              'loot'
-            );
-          }
-        }
-        if (nextAgentsSnapshot[livePlayer.id]) {
-          finalAfterPlayer = nextAgentsSnapshot[livePlayer.id];
-        }
-        if (onStoryWorldShift) {
-          const realmLogs = onStoryWorldShift({
-            worldChanges: result.worldChanges,
-            outcomeNote: result.logs[0],
-            locationId: resolvedLocation.id,
-          });
-          if (realmLogs.length > 0) {
-            combinedLogs.push(...realmLogs);
-          }
-        }
-        combinedLogs.push(...mutation.logs);
-      }
+      combinedLogs.push(...mutation.logs);
     }
 
     // 9. Nonlinear Quest Path Shift & Universal Quest Directives
@@ -692,7 +616,7 @@ export const useInteractionLogic = ({
         result.updatedLocation ||
         (result.updatedOtherLocations && Object.keys(result.updatedOtherLocations).length > 0) ||
         (result.createdLocations && Object.keys(result.createdLocations).length > 0) ||
-        nextStoryStateSnapshot ||
+        nextStoryFlagsSnapshot ||
         nextStandingsSnapshot ||
         nextWorldVarsSnapshot ||
         nextQuestStateSnapshot ||
@@ -709,9 +633,9 @@ export const useInteractionLogic = ({
       }
       setAgents(nextAgentsSnapshot);
       setWorldNodes(nextNodesSnapshot);
-      if (nextStoryStateSnapshot) {
-        if (storyTreeStateRef) storyTreeStateRef.current = nextStoryStateSnapshot;
-        setStoryTreeState(nextStoryStateSnapshot);
+      if (nextStoryFlagsSnapshot) {
+        if (storyFlagsRef) storyFlagsRef.current = nextStoryFlagsSnapshot;
+        setStoryFlags(nextStoryFlagsSnapshot);
       }
       if (nextStandingsSnapshot && setFactionStandings) {
         if (factionStandingsRef) factionStandingsRef.current = nextStandingsSnapshot;
@@ -733,7 +657,7 @@ export const useInteractionLogic = ({
         nextAgentsSnapshot,
         nextNodesSnapshot,
         undefined,
-        nextStoryStateSnapshot,
+        nextStoryFlagsSnapshot,
         nextStandingsSnapshot,
         nextWorldVarsSnapshot,
         nextTurnSnapshot,
@@ -792,7 +716,7 @@ export const useInteractionLogic = ({
       const selfEvent = eventService.getEvent(playerAgent, playerAgent, currentLocation, {
         currentTurn,
         resourceNpcLastGatheredTurn,
-        storyTreeState,
+        storyFlags,
         factionStandings,
         worldVariables,
         allAgents: agents,
@@ -806,7 +730,7 @@ export const useInteractionLogic = ({
     const event = eventService.getEvent(target, playerAgent, currentLocation, {
       currentTurn,
       resourceNpcLastGatheredTurn,
-      storyTreeState,
+      storyFlags,
       factionStandings,
       worldVariables,
       allAgents: agents,
@@ -827,6 +751,8 @@ export const useInteractionLogic = ({
     const beforePlayerSnapshot = JSON.parse(JSON.stringify(playerAgent)) as Agent;
     const beforeTargetSnapshot = JSON.parse(JSON.stringify(target)) as Agent;
     const itemsCatalog = modService.getMergedItems();
+    const spellsCatalog = modService.getMergedSpells();
+    const skillTree = modService.getMergedSkillTree();
     const resolvedLocation =
       (eventLocationId && worldNodes[eventLocationId]) || currentLocation;
 
@@ -841,8 +767,11 @@ export const useInteractionLogic = ({
         worldNodes,
         factionStandings,
         worldVariables,
-        storyFlags: storyTreeState.storyFlags,
+        storyFlags,
         turnCount: currentTurn,
+        itemsCatalog,
+        spellsCatalog,
+        skillTree,
       }
     );
 
@@ -940,29 +869,57 @@ export const useInteractionLogic = ({
 
       startCombat(enemies, allies, [king, warlord, goblin1, goblin2, goblin3], combatCtx);
       return;
-    } else if (result.triggerUi === 'TRADE') {
-      setActiveEvent(null);
-      setActiveTradePartnerId(target.id);
-      setUiState((prev: any) => ({ ...prev, isTradeOpen: true }));
-      return;
-    } else if (result.triggerUi === 'ALCHEMY') {
-      setActiveEvent(null);
-      setUiState((prev: any) => ({ ...prev, isAlchemyOpen: true }));
-      return;
-    } else if (result.triggerUi === 'MAP') {
-      setActiveEvent(null);
-      setUiState((prev: any) => ({ ...prev, isMapOpen: true }));
-      return;
-    } else if (result.triggerUi === 'CUTSCENE') {
-      setActiveEvent(null);
-      setActiveEncounterOutcome?.(null);
-      if (!resolvedCinematic && onPlayNarrativeScene) {
-        const allScenes = narratives.length > 0 ? narratives : modService.getMergedNarratives();
-        if (allScenes[0]) {
-          onPlayNarrativeScene(allScenes[0]);
+    } else if (result.triggerUi) {
+      const liveAgentsMap = applied.nextAgentsSnapshot || agents;
+      const allScenes = narratives.length > 0 ? narratives : modService.getMergedNarratives();
+      const dispatched = resolveModuleTrigger({
+        trigger: result.triggerUi,
+        targetAgent: finalAfterTarget || target,
+        agentsMap: liveAgentsMap,
+        itemsCatalog,
+        narratives: allScenes,
+        tradePartnerId: result.tradePartnerId,
+        cutsceneId: result.cinematicDirectives?.[0]?.sceneId,
+        loreItemId: result.loreItemId,
+        loreTitle: result.loreTitle,
+        loreText: result.loreText,
+      });
+
+      if (dispatched.kind === 'TRADE') {
+        setActiveEvent(null);
+        setActiveEncounterOutcome?.(null);
+        if (dispatched.tradePartnerId) {
+          setActiveTradePartnerId(dispatched.tradePartnerId);
+          setUiState((prev: any) => ({ ...prev, isTradeOpen: true }));
+        } else {
+          addLog('No merchant available to trade with.', 'info');
         }
+        return;
+      } else if (dispatched.kind === 'CUTSCENE') {
+        setActiveEvent(null);
+        setActiveEncounterOutcome?.(null);
+        if (!resolvedCinematic && dispatched.narrativeScene && onPlayNarrativeScene) {
+          onPlayNarrativeScene(dispatched.narrativeScene);
+        }
+        return;
+      } else if (dispatched.kind === 'LORE') {
+        setActiveEvent(null);
+        setActiveEncounterOutcome?.(null);
+        if (dispatched.loreItem && onOpenLoreItem) {
+          onOpenLoreItem(dispatched.loreItem);
+        }
+        return;
+      } else if (dispatched.kind === 'CAMP_REST') {
+        setActiveEvent(null);
+        setActiveEncounterOutcome?.(null);
+        onCampRest?.();
+        return;
+      } else if (dispatched.uiPatch) {
+        setActiveEvent(null);
+        setActiveEncounterOutcome?.(null);
+        setUiState((prev: any) => ({ ...prev, ...dispatched.uiPatch }));
+        return;
       }
-      return;
     }
 
     setActiveEvent(null);
@@ -1020,7 +977,7 @@ export const useInteractionLogic = ({
     const liveTarget = liveAgents[targetId] || livePlayer;
     const liveLocation =
       liveNodes[locationId] || liveNodes[livePlayer.locationId] || currentLocation;
-    const liveStoryState = storyTreeStateRef?.current || storyTreeState;
+    const liveStoryFlags = storyFlagsRef?.current || storyFlags;
     const liveStandings = factionStandingsRef?.current || factionStandings;
     const liveWorldVars = worldVariablesRef?.current || worldVariables;
     const liveTurn = turnCountRef?.current ?? currentTurn;
@@ -1035,8 +992,11 @@ export const useInteractionLogic = ({
         worldNodes: liveNodes,
         factionStandings: liveStandings,
         worldVariables: liveWorldVars,
-        storyFlags: liveStoryState.storyFlags,
+        storyFlags: liveStoryFlags,
         turnCount: liveTurn,
+        itemsCatalog: modService.getMergedItems(),
+        spellsCatalog: modService.getMergedSpells(),
+        skillTree: modService.getMergedSkillTree(),
       },
       kind === 'VICTORY'
     );
@@ -1071,7 +1031,7 @@ export const useInteractionLogic = ({
       (locationId && liveNodes[locationId]) ||
       liveNodes[livePlayer.locationId] ||
       currentLocation;
-    const liveStoryState = storyTreeStateRef?.current || storyTreeState;
+    const liveStoryFlags = storyFlagsRef?.current || storyFlags;
     const liveStandings = factionStandingsRef?.current || factionStandings;
     const liveWorldVars = worldVariablesRef?.current || worldVariables;
     const liveTurn = turnCountRef?.current ?? currentTurn;
@@ -1086,8 +1046,11 @@ export const useInteractionLogic = ({
         worldNodes: liveNodes,
         factionStandings: liveStandings,
         worldVariables: liveWorldVars,
-        storyFlags: liveStoryState.storyFlags,
+        storyFlags: liveStoryFlags,
         turnCount: liveTurn,
+        itemsCatalog: modService.getMergedItems(),
+        spellsCatalog: modService.getMergedSpells(),
+        skillTree: modService.getMergedSkillTree(),
       },
       isSuccess
     );

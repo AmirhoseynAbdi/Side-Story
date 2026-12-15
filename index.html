@@ -11,14 +11,14 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Crimson+Pro:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Merriweather:wght@400;700&family=Pixelify+Sans:wght@400;500;600;700&family=Silkscreen:wght@400;700&family=VT323&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Crimson+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Merriweather:wght@400;700&family=Pixelify+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Silkscreen:wght@400;700&family=VT323&display=swap"
       rel="stylesheet"
       media="print"
       onload="this.media='all'"
     />
     <noscript>
       <link
-        href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Crimson+Pro:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Merriweather:wght@400;700&family=Pixelify+Sans:wght@400;500;600;700&family=Silkscreen:wght@400;700&family=VT323&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Crimson+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Merriweather:wght@400;700&family=Pixelify+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Silkscreen:wght@400;700&family=VT323&display=swap"
         rel="stylesheet"
       />
     </noscript>
@@ -201,8 +201,8 @@
       }
 
       /* 16-Bit Pixel Art Image & Canvas Crispness */
-      .pixel-theme img,
-      .pixel-theme canvas,
+      img,
+      canvas,
       .pixel-theme [style*="background-image"] {
         image-rendering: pixelated;
         image-rendering: crisp-edges;
@@ -292,6 +292,66 @@
       .rpg-portrait-frame {
         border: 1.5px solid rgba(223, 181, 99, 0.45);
         box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.55);
+      }
+
+      /* Unified 16-Bit Dark Fantasy Tabletop RPG Modal & Button Chrome */
+      .rpg-modal-frame {
+        background-color: #16110d;
+        border: 2px solid #b58d47;
+        box-shadow:
+          inset 0 0 0 2px #0a0705,
+          inset 0 0 0 3px rgba(223, 181, 99, 0.22),
+          0 24px 56px rgba(3, 2, 1, 0.85);
+        background-image:
+          linear-gradient(90deg, #f3d285 4px, transparent 4px),
+          linear-gradient(270deg, #f3d285 4px, transparent 4px),
+          linear-gradient(90deg, #f3d285 4px, transparent 4px),
+          linear-gradient(270deg, #f3d285 4px, transparent 4px);
+        background-position: top left, top right, bottom left, bottom right;
+        background-size: 8px 4px;
+        background-repeat: no-repeat;
+      }
+
+      .rpg-modal-header {
+        background: linear-gradient(180deg, #2b2118 0%, #1d1610 100%);
+        border-bottom: 2px solid rgba(223, 181, 99, 0.34);
+        box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.1), 0 2px 0 rgba(8, 6, 4, 0.7);
+      }
+
+      .rpg-plaque {
+        background-color: #1c1611;
+        border: 1px solid rgba(223, 181, 99, 0.24);
+        box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.45), inset 0 -1px 0 rgba(255, 240, 200, 0.05);
+      }
+
+      .rpg-slot {
+        background-color: #100c09;
+        border: 2px solid rgba(223, 181, 99, 0.24);
+        box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.7);
+      }
+
+      .rpg-btn-gold {
+        background: linear-gradient(180deg, #f0cf84 0%, #dfb563 58%, #bc8d3b 100%);
+        border: 2px solid #f6dc9b;
+        color: #120f0c;
+        box-shadow: inset 0 -2px 0 #7f5a1e, 0 3px 0 #090705;
+        text-shadow: 0 1px 0 rgba(255, 248, 224, 0.35);
+      }
+
+      .rpg-btn-gold:hover:not(:disabled) {
+        background: linear-gradient(180deg, #f6db9b 0%, #e9c273 58%, #c99944 100%);
+      }
+
+      .rpg-btn-iron {
+        background: linear-gradient(180deg, #2b221a 0%, #1c1611 100%);
+        border: 2px solid rgba(223, 181, 99, 0.34);
+        color: #f4ead5;
+        box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.08), 0 3px 0 #090705;
+      }
+
+      .rpg-btn-iron:hover:not(:disabled) {
+        background: linear-gradient(180deg, #372c21 0%, #241c15 100%);
+        border-color: rgba(223, 181, 99, 0.62);
       }
 
       /* Seamless Contiguous RPG Inventory Grid (Zero Floating Item Box Borders) */
@@ -384,6 +444,92 @@
       .group:hover .outcome-marquee-track,
       .group:focus-within .outcome-marquee-track {
         animation-play-state: paused;
+      }
+
+      @keyframes pixelMoteDrift {
+        0% {
+          transform: translate3d(0, 0, 0);
+          opacity: 0;
+        }
+        20% {
+          opacity: var(--mote-opacity, 0.34);
+        }
+        80% {
+          opacity: var(--mote-opacity, 0.34);
+        }
+        100% {
+          transform: translate3d(var(--mote-dx, 12px), -130px, 0);
+          opacity: 0;
+        }
+      }
+
+      .scene-mote {
+        animation: pixelMoteDrift var(--mote-dur, 4.8s) linear var(--mote-delay, 0s) infinite;
+        will-change: transform, opacity;
+      }
+
+      /* Dark Atelier Studio Workspace — Refined creator typography & tactile geometry */
+      .studio-atelier {
+        --studio-canvas: #100d0b;
+        --studio-stage: #14110e;
+        --studio-surface: #191512;
+        --studio-elevated: #221c17;
+        --studio-hover: #2b241d;
+        --studio-border: rgba(232, 206, 158, 0.11);
+        --studio-border-strong: rgba(223, 181, 99, 0.34);
+        --studio-ivory: #f3ead8;
+        --studio-muted: #a6967f;
+        --studio-brass: #dfb563;
+        --studio-brass-bright: #ecc981;
+        font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+        color: var(--studio-ivory);
+        background-color: var(--studio-canvas);
+      }
+
+      .studio-atelier .font-serif,
+      .studio-atelier .font-display,
+      .studio-atelier .studio-display {
+        font-family: "Cinzel", Georgia, serif;
+        letter-spacing: -0.01em;
+      }
+
+      .studio-atelier .font-mono {
+        font-family: "JetBrains Mono", ui-monospace, monospace;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .studio-atelier .rounded-sm { border-radius: 3px !important; }
+      .studio-atelier .rounded { border-radius: 5px !important; }
+      .studio-atelier .rounded-md { border-radius: 7px !important; }
+      .studio-atelier .rounded-lg { border-radius: 9px !important; }
+      .studio-atelier .rounded-xl { border-radius: 12px !important; }
+      .studio-atelier .rounded-2xl { border-radius: 16px !important; }
+      .studio-atelier .rounded-full { border-radius: 9999px !important; }
+
+      .studio-atelier img {
+        image-rendering: pixelated;
+        image-rendering: crisp-edges;
+      }
+
+      /* Preserve faithful 16-bit pixel-crisp aesthetic inside Live In-Game Card Previews */
+      .studio-atelier .pixel-preview-stage {
+        font-family: var(--font-ui-sans);
+      }
+      .studio-atelier .pixel-preview-stage img {
+        image-rendering: pixelated;
+        image-rendering: crisp-edges;
+      }
+      .studio-atelier .pixel-preview-stage .rpg-card-frame,
+      .studio-atelier .pixel-preview-stage .rpg-card-frame-active {
+        border-radius: 0px !important;
+      }
+
+      .studio-dot-grid {
+        background-color: #13100d;
+        background-image: radial-gradient(rgba(232, 206, 158, 0.14) 1px, transparent 1px);
+        background-size: 20px 20px;
       }
 
       @media (prefers-reduced-motion: reduce) {

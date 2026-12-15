@@ -14,17 +14,25 @@ interface AlchemyResult {
 class AlchemyService {
 
     /**
+     * Returns all active Alchemy recipes (automatically synchronized with modService edits & Story Packs).
+     */
+    public getRecipes(): Recipe[] {
+        return RECIPES;
+    }
+
+    /**
      * Looks ahead to see what the current combination creates.
      * Used for UI Ghost Preview.
      */
-    public getPrediction(ingredients: string[]): string | null {
+    public getPrediction(ingredients: string[], recipesOverride?: Recipe[]): string | null {
         // Filter out empty slots
         const validIngredients = ingredients.filter(i => i !== null && i !== undefined && i !== "");
         if (validIngredients.length === 0) return null;
 
         const sortedIds = [...validIngredients].sort();
+        const activeRecipes = recipesOverride || this.getRecipes();
 
-        const matched = RECIPES.find(r => {
+        const matched = activeRecipes.find(r => {
             const rIds = [...r.ingredients].sort();
             if (rIds.length !== sortedIds.length) return false;
             return rIds.every((val, index) => val === sortedIds[index]);
@@ -66,12 +74,18 @@ class AlchemyService {
         return canFill ? newSlots : null;
     }
 
-    public processAlchemy(ingredients: string[], player: Agent): AlchemyResult {
+    public processAlchemy(
+        ingredients: string[],
+        player: Agent,
+        recipesOverride?: Recipe[],
+        rng: () => number = Math.random
+    ): AlchemyResult {
         // 1. Sort ingredients to match recipes (order independent)
         const sortedIds = [...ingredients].sort();
+        const activeRecipes = recipesOverride || this.getRecipes();
 
         // 2. Find matching recipe
-        const matchedRecipe = RECIPES.find(r => {
+        const matchedRecipe = activeRecipes.find(r => {
             const rIds = [...r.ingredients].sort();
             if (rIds.length !== sortedIds.length) return false;
             return rIds.every((val, index) => val === sortedIds[index]);
@@ -83,33 +97,29 @@ class AlchemyService {
         // 4. Recipe Match Logic
         if (matchedRecipe) {
             const resultDef = ITEM_DEFINITIONS[matchedRecipe.result];
+            const resultName = resultDef?.name || matchedRecipe.name || matchedRecipe.result;
             
             // Check for Physical Recipe Item in Inventory
             // Assumed naming convention: 'recipe_' + resultItemId
             const recipeItemId = `recipe_${matchedRecipe.result}`;
             const hasRecipe = player.inventory.some(i => i.itemId === recipeItemId);
 
-            // Base Logic: 
-            // If has recipe item -> 100% Success
-            // If experimenting -> Chance based on WIS (Wisdom)
-            // Success = Base + ((WIS - 10) * 5)%
-            
             let isSuccess = false;
             let msg = "";
 
             if (hasRecipe) {
                 isSuccess = true;
-                msg = `Perfectly brewed ${resultDef.name} using the recipe.`;
+                msg = `Perfectly brewed ${resultName} using the recipe.`;
             } else {
                 // Formulaic Alchemy Chance
                 const wisMod = player.stats.wis - 10;
-                const baseChance = 30; // 30% base
-                const chance = Math.min(95, Math.max(5, baseChance + (wisMod * 5))); // 5% shift per WIS point
+                const baseChance = typeof matchedRecipe.baseChance === 'number' ? matchedRecipe.baseChance : 30;
+                const chance = Math.min(95, Math.max(5, baseChance + (wisMod * 5)));
                 
-                const roll = Math.random() * 100;
+                const roll = rng() * 100;
                 
                 isSuccess = roll <= chance;
-                if (isSuccess) msg = `Success! You discovered how to make ${resultDef.name}. (Chance: ${chance}%)`;
+                if (isSuccess) msg = `Success! You discovered how to make ${resultName}. (Chance: ${chance}%)`;
                 else msg = `The mixture turns into useless sludge. (Rolled ${Math.floor(roll)} vs ${chance})`;
             }
 

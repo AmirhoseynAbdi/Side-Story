@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import { Agent, InventoryItem, ItemDefinition, ItemRarity, ItemType, WorldNode } from '../types';
 import {
   economyService,
@@ -33,7 +34,7 @@ const RARITY_BORDER: Record<ItemRarity, string> = {
   uncommon: 'border-emerald-500/35',
   rare: 'border-sky-500/40',
   epic: 'border-violet-500/45',
-  legendary: 'border-[#d9b664]/65',
+  legendary: 'border-[#dfb563]/65',
 };
 
 interface TradeModalProps {
@@ -63,6 +64,7 @@ export const TradeModal: React.FC<TradeModalProps> = ({
   const [merchantOffer, setMerchantOffer] = useState<{ itemId: string }[]>([]);
   const [selectedTypeFilter, setSelectedTypeFilter] = useState<'ALL' | ItemType>('ALL');
   const [mobilePane, setMobilePane] = useState<'PLAYER' | 'MERCHANT'>('MERCHANT');
+  const prefersReducedMotion = useReducedMotion();
 
   // Haggling State
   const [buyMultiplier, setBuyMultiplier] = useState<number>(1.0); // Affects merchant item prices
@@ -192,7 +194,7 @@ export const TradeModal: React.FC<TradeModalProps> = ({
     const result = economyService.executeTrade(player, merchant, pItems, mItems, goldDifference);
 
     if (result) {
-      audioService.playUiSound('success');
+      audioService.playUiSound('coin');
       onTradeComplete(result.updatedPlayer, result.updatedMerchant);
       onClose();
     } else {
@@ -264,7 +266,7 @@ export const TradeModal: React.FC<TradeModalProps> = ({
           >
             {/* Type Group Header */}
             <div className="flex items-center justify-between px-1.5 py-1 border-b border-white/[0.07]">
-              <span className="text-[10px] font-semibold uppercase tracking-widest text-[#d9b664]">
+              <span className="text-[10px] font-semibold uppercase tracking-widest text-[#dfb563]">
                 {group.label}
               </span>
               <span className="text-[10px] font-mono text-stone-500 tabular-nums">
@@ -294,8 +296,8 @@ export const TradeModal: React.FC<TradeModalProps> = ({
                     }}
                     className={`w-full flex items-center justify-between gap-2.5 p-2 rounded-xl border transition-colors ${
                       remaining > 0
-                        ? 'bg-[#111316] border-white/8 hover:border-[#d9b664]/45 hover:bg-[#16191e] cursor-pointer'
-                        : 'bg-[#0b0d0e] border-white/5 opacity-60 cursor-not-allowed'
+                        ? 'bg-[#1b1612] border-white/8 hover:border-[#dfb563]/45 hover:bg-[#241d17] cursor-pointer'
+                        : 'bg-[#120f0c] border-white/5 opacity-60 cursor-not-allowed'
                     }`}
                   >
                     {/* Clickable Main Area: Icon + Name + Subtitle */}
@@ -312,7 +314,7 @@ export const TradeModal: React.FC<TradeModalProps> = ({
                       }`}
                     >
                       <div
-                        className={`relative w-10 h-10 rounded-xl bg-[#0b0d0e] border ${
+                        className={`relative w-10 h-10 rounded-xl bg-[#120f0c] border ${
                           RARITY_BORDER[item.rarity] || 'border-white/10'
                         } flex items-center justify-center shrink-0`}
                       >
@@ -321,13 +323,13 @@ export const TradeModal: React.FC<TradeModalProps> = ({
                           alt={item.name}
                           className="w-7 h-7 object-contain"
                         />
-                        <span className="absolute -bottom-1 -right-1 text-[9px] font-mono tabular-nums bg-[#16191e] border border-white/15 px-1 rounded text-stone-200">
+                        <span className="absolute -bottom-1 -right-1 text-[9px] font-mono tabular-nums bg-[#241d17] border border-white/15 px-1 rounded text-stone-200">
                           x{remaining}
                         </span>
                       </div>
 
                       <div className="min-w-0 flex-1">
-                        <div className="font-medium text-xs sm:text-sm text-[#f3efe7] truncate">
+                        <div className="font-medium text-xs sm:text-sm text-[#f4ead5] truncate">
                           {item.name}
                         </div>
                         <div className="text-[10px] font-mono text-stone-400 truncate">
@@ -341,7 +343,7 @@ export const TradeModal: React.FC<TradeModalProps> = ({
                       <div className="text-right">
                         <div
                           className={`text-xs font-mono font-semibold tabular-nums whitespace-nowrap ${
-                            isFavorablePrice ? 'text-[#46b978]' : 'text-[#d9b664]'
+                            isFavorablePrice ? 'text-[#46b978]' : 'text-[#dfb563]'
                           }`}
                         >
                           {price} GP
@@ -367,7 +369,7 @@ export const TradeModal: React.FC<TradeModalProps> = ({
                             }}
                             aria-label={`Remove one ${item.name}`}
                             title={`Remove 1 ${item.name} from offer`}
-                            className="w-7 h-7 rounded-lg bg-[#16191e] hover:bg-rose-950/60 border border-white/10 hover:border-rose-500/40 text-stone-300 hover:text-rose-200 flex items-center justify-center transition-colors cursor-pointer"
+                            className="w-7 h-7 rounded-lg bg-[#241d17] hover:bg-rose-950/60 border border-white/10 hover:border-rose-500/40 text-stone-300 hover:text-rose-200 flex items-center justify-center transition-colors cursor-pointer"
                           >
                             <Minus size={12} />
                           </button>
@@ -385,8 +387,8 @@ export const TradeModal: React.FC<TradeModalProps> = ({
                             remaining > 0
                               ? stagedCount > 0
                                 ? 'bg-[#46b978]/20 border-[#46b978]/50 text-[#46b978] hover:bg-[#46b978]/30 cursor-pointer'
-                                : 'bg-[#16191e] hover:bg-[#d9b664] text-stone-200 hover:text-[#0b0d0e] border-white/12 cursor-pointer'
-                              : 'bg-[#0b0d0e] border-white/5 text-stone-600 cursor-not-allowed'
+                                : 'bg-[#241d17] hover:bg-[#dfb563] text-stone-200 hover:text-[#120f0c] border-white/12 cursor-pointer'
+                              : 'bg-[#120f0c] border-white/5 text-stone-600 cursor-not-allowed'
                           }`}
                         >
                           {stagedCount > 0 ? (
@@ -413,11 +415,19 @@ export const TradeModal: React.FC<TradeModalProps> = ({
   const canConfirmTrade = !isOfferEmpty && !playerLacksGold && !merchantLacksGold;
 
   return (
-    <div
+    <motion.div
       data-testid="trade-modal"
-      className="fixed inset-0 z-[100] flex items-center justify-center p-2 sm:p-4 bg-black/80 backdrop-blur-md"
+      initial={prefersReducedMotion ? false : { opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: prefersReducedMotion ? 0 : 0.16, ease: [0.22, 1, 0.36, 1] }}
+      className="fixed inset-0 z-[100] flex items-center justify-center p-0 sm:p-4 bg-[#090705]/90"
     >
-      <div className="w-full max-w-4xl bg-[#111316] rounded-2xl shadow-2xl border border-white/12 flex flex-col h-[92vh] sm:h-[88vh] relative overflow-hidden">
+      <motion.div
+        initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.975, y: 8 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={{ duration: prefersReducedMotion ? 0 : 0.18, ease: [0.22, 1, 0.36, 1] }}
+        className="w-full max-w-4xl rpg-modal-frame flex flex-col h-[100dvh] sm:h-[88vh] relative overflow-hidden"
+      >
         {/* ON-SCREEN DICE DROP */}
         {showDice && (
           <D20Roller
@@ -437,18 +447,18 @@ export const TradeModal: React.FC<TradeModalProps> = ({
         )}
 
         {/* Header */}
-        <div className="flex justify-between items-center px-4 sm:px-5 py-3.5 border-b border-white/10 bg-[#16191e] shrink-0">
+        <div className="flex justify-between items-center px-4 sm:px-5 py-3.5 rpg-modal-header shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <img
               src={assetService.getAvatarUrl(merchant.icon)}
               alt={merchant.name}
-              className="w-10 h-10 rounded-xl object-cover border border-white/15 bg-[#0b0d0e] shrink-0"
+              className="w-10 h-10 object-cover rpg-portrait-frame bg-[#120f0c] shrink-0"
             />
             <div className="min-w-0">
-              <h2 className="text-base sm:text-lg font-serif text-[#f3efe7] font-semibold tracking-tight truncate">
+              <h2 className="text-base sm:text-lg font-serif text-[#f4ead5] font-semibold tracking-tight truncate">
                 Trading with {merchant.name}
               </h2>
-              <div className="text-[11px] font-mono text-stone-400 tabular-nums truncate">
+              <div className="text-[11px] font-mono text-[#b6a68d] tabular-nums truncate">
                 {location.name} · Stability {location.stability}%
                 {chaFavorPct !== 0 && (
                   <span className={`ml-2 ${chaFavorPct > 0 ? 'text-[#46b978]' : 'text-rose-400'}`}>
@@ -462,14 +472,14 @@ export const TradeModal: React.FC<TradeModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close Trade"
-            className="p-1.5 rounded-lg bg-[#0b0d0e] border border-white/10 text-stone-300 hover:text-white transition-colors cursor-pointer shrink-0"
+            className="p-1.5 rpg-btn-iron text-[#b6a68d] hover:text-[#f4ead5] transition-colors cursor-pointer shrink-0"
           >
             <X size={18} />
           </button>
         </div>
 
         {/* Category Filter Bar (Group by Type) */}
-        <div className="px-4 py-2 bg-[#111316] border-b border-white/10 flex items-center justify-between gap-2 overflow-x-auto no-scrollbar shrink-0">
+        <div className="px-4 py-2 bg-[#1b1612] border-b border-white/10 flex items-center justify-between gap-2 overflow-x-auto no-scrollbar shrink-0">
           <div className="flex items-center gap-1.5">
             <button
               type="button"
@@ -480,8 +490,8 @@ export const TradeModal: React.FC<TradeModalProps> = ({
               }}
               className={`px-2.5 py-1 rounded-lg text-xs font-medium whitespace-nowrap border transition-colors cursor-pointer ${
                 selectedTypeFilter === 'ALL'
-                  ? 'bg-[#d9b664] text-[#0b0d0e] border-[#d9b664] font-semibold'
-                  : 'bg-[#16191e] text-stone-400 border-white/10 hover:text-stone-200'
+                  ? 'bg-[#dfb563] text-[#120f0c] border-[#dfb563] font-semibold'
+                  : 'bg-[#241d17] text-stone-400 border-white/10 hover:text-stone-200'
               }`}
             >
               All Types
@@ -497,8 +507,8 @@ export const TradeModal: React.FC<TradeModalProps> = ({
                 }}
                 className={`px-2.5 py-1 rounded-lg text-xs font-medium whitespace-nowrap border transition-colors cursor-pointer ${
                   selectedTypeFilter === type
-                    ? 'bg-[#d9b664] text-[#0b0d0e] border-[#d9b664] font-semibold'
-                    : 'bg-[#16191e] text-stone-400 border-white/10 hover:text-stone-200'
+                    ? 'bg-[#dfb563] text-[#120f0c] border-[#dfb563] font-semibold'
+                    : 'bg-[#241d17] text-stone-400 border-white/10 hover:text-stone-200'
                 }`}
               >
                 {TRADE_TYPE_LABELS[type]}
@@ -512,13 +522,13 @@ export const TradeModal: React.FC<TradeModalProps> = ({
         </div>
 
         {/* Mobile Column Switcher */}
-        <div className="sm:hidden grid grid-cols-2 border-b border-white/10 bg-[#111316] shrink-0">
+        <div className="sm:hidden grid grid-cols-2 border-b border-white/10 bg-[#1b1612] shrink-0">
           <button
             type="button"
             onClick={() => setMobilePane('MERCHANT')}
             className={`py-2 text-xs font-semibold border-b-2 transition-colors cursor-pointer ${
               mobilePane === 'MERCHANT'
-                ? 'border-[#d9b664] text-[#d9b664] bg-[#16191e]'
+                ? 'border-[#dfb563] text-[#dfb563] bg-[#241d17]'
                 : 'border-transparent text-stone-400'
             }`}
           >
@@ -529,7 +539,7 @@ export const TradeModal: React.FC<TradeModalProps> = ({
             onClick={() => setMobilePane('PLAYER')}
             className={`py-2 text-xs font-semibold border-b-2 transition-colors cursor-pointer ${
               mobilePane === 'PLAYER'
-                ? 'border-[#d9b664] text-[#d9b664] bg-[#16191e]'
+                ? 'border-[#dfb563] text-[#dfb563] bg-[#241d17]'
                 : 'border-transparent text-stone-400'
             }`}
           >
@@ -538,18 +548,18 @@ export const TradeModal: React.FC<TradeModalProps> = ({
         </div>
 
         {/* Two-Column Inventory Lists */}
-        <div className="flex-1 flex overflow-hidden bg-[#0b0d0e] min-h-0">
+        <div className="flex-1 flex overflow-hidden bg-[#120f0c] min-h-0">
           {/* LEFT: Player Bag */}
           <div
             className={`flex-1 sm:border-r border-white/10 flex-col min-w-0 ${
               mobilePane === 'PLAYER' ? 'flex' : 'hidden sm:flex'
             }`}
           >
-            <div className="px-4 py-2.5 bg-[#111316] border-b border-white/8 text-xs font-medium text-stone-300 flex justify-between items-center shrink-0">
+            <div className="px-4 py-2.5 bg-[#1b1612] border-b border-white/8 text-xs font-medium text-stone-300 flex justify-between items-center shrink-0">
               <span className="flex items-center gap-1.5">
                 <span>Your Bag</span>
                 <span className="text-stone-500">·</span>
-                <span className="font-mono tabular-nums text-[#d9b664] flex items-center gap-1">
+                <span className="font-mono tabular-nums text-[#dfb563] flex items-center gap-1">
                   <Coins size={12} />
                   {player.gold}g
                 </span>
@@ -573,13 +583,13 @@ export const TradeModal: React.FC<TradeModalProps> = ({
               mobilePane === 'MERCHANT' ? 'flex' : 'hidden sm:flex'
             }`}
           >
-            <div className="px-4 py-2.5 bg-[#111316] border-b border-white/8 text-xs font-medium text-stone-300 flex justify-between items-center gap-2 shrink-0">
+            <div className="px-4 py-2.5 bg-[#1b1612] border-b border-white/8 text-xs font-medium text-stone-300 flex justify-between items-center gap-2 shrink-0">
               <span className="flex items-center gap-1.5 truncate">
                 <span className="truncate">{merchant.name}&apos;s Wares</span>
                 <span className="text-stone-500">·</span>
                 <span
                   data-testid="merchant-gold"
-                  className="font-mono tabular-nums text-[#d9b664] flex items-center gap-1 shrink-0"
+                  className="font-mono tabular-nums text-[#dfb563] flex items-center gap-1 shrink-0"
                 >
                   <Coins size={12} />
                   {merchant.gold}g
@@ -600,11 +610,11 @@ export const TradeModal: React.FC<TradeModalProps> = ({
         </div>
 
         {/* Bottom Staged Offer Tray & Trade Execution */}
-        <div className="p-3.5 sm:p-4 bg-[#16191e] border-t border-white/10 shrink-0 space-y-3">
+        <div className="p-3.5 sm:p-4 bg-[#241d17] border-t border-white/10 shrink-0 space-y-3">
           {/* Grouped Staged Items (With Icons, Names, Quantities & Prices) */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
             {/* Player Offering */}
-            <div className="bg-[#111316] border border-white/8 rounded-xl p-2.5">
+            <div className="bg-[#1b1612] border border-white/8 rounded-xl p-2.5">
               <div className="flex items-center justify-between mb-1.5">
                 <span className="text-[10px] uppercase tracking-wider font-semibold text-stone-400">
                   Offering · <span className="font-mono text-[#46b978]">{playerValue} GP</span>
@@ -639,7 +649,7 @@ export const TradeModal: React.FC<TradeModalProps> = ({
                       data-testid={`staged-offer-player-${g.itemId}`}
                       onClick={() => removeItemFromStage('player', g.itemId)}
                       title={`Click to remove 1 ${g.name} (${g.unitPrice} GP each)`}
-                      className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-[#0b0d0e] border border-white/12 hover:border-rose-500/60 text-stone-200 transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-[#120f0c] border border-white/12 hover:border-rose-500/60 text-stone-200 transition-colors cursor-pointer"
                     >
                       <img
                         src={assetService.getItemUrl(g.icon)}
@@ -664,10 +674,10 @@ export const TradeModal: React.FC<TradeModalProps> = ({
             </div>
 
             {/* Merchant Requesting */}
-            <div className="bg-[#111316] border border-white/8 rounded-xl p-2.5">
+            <div className="bg-[#1b1612] border border-white/8 rounded-xl p-2.5">
               <div className="flex items-center justify-between mb-1.5">
                 <span className="text-[10px] uppercase tracking-wider font-semibold text-stone-400">
-                  Requesting · <span className="font-mono text-[#d9b664]">{merchantValue} GP</span>
+                  Requesting · <span className="font-mono text-[#dfb563]">{merchantValue} GP</span>
                 </span>
                 <span className="text-[10px] font-mono text-stone-500 tabular-nums">
                   {merchantOffer.length} {merchantOffer.length === 1 ? 'unit' : 'units'}
@@ -687,7 +697,7 @@ export const TradeModal: React.FC<TradeModalProps> = ({
                       data-testid={`staged-offer-merchant-${g.itemId}`}
                       onClick={() => removeItemFromStage('merchant', g.itemId)}
                       title={`Click to remove 1 ${g.name} (${g.unitPrice} GP each)`}
-                      className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-[#0b0d0e] border border-white/12 hover:border-rose-500/60 text-stone-200 transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-[#120f0c] border border-white/12 hover:border-rose-500/60 text-stone-200 transition-colors cursor-pointer"
                     >
                       <img
                         src={assetService.getItemUrl(g.icon)}
@@ -702,7 +712,7 @@ export const TradeModal: React.FC<TradeModalProps> = ({
                           x{g.quantity}
                         </span>
                       )}
-                      <span className="text-[10px] font-mono text-[#d9b664] tabular-nums">
+                      <span className="text-[10px] font-mono text-[#dfb563] tabular-nums">
                         {g.totalPrice}g
                       </span>
                     </button>
@@ -713,11 +723,11 @@ export const TradeModal: React.FC<TradeModalProps> = ({
           </div>
 
           {/* Net Balance, Haggle & Trade Button Row */}
-          <div className="flex items-center justify-between gap-2 bg-[#111316] border border-white/8 px-4 py-2.5 rounded-xl">
-            <div>
-              <div className="text-[10px] text-stone-500 uppercase tracking-wider">Net Balance</div>
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 rpg-plaque px-3.5 sm:px-4 py-2.5">
+            <div className="flex items-baseline sm:flex-col justify-between gap-2">
+              <div className="text-[10px] text-[#b6a68d] uppercase tracking-wider">Net Balance</div>
               <div
-                className={`text-base sm:text-lg font-bold font-mono tabular-nums ${
+                className={`text-sm sm:text-lg font-bold font-mono tabular-nums ${
                   goldDifference > 0 ? 'text-rose-400' : 'text-[#46b978]'
                 }`}
               >
@@ -729,16 +739,16 @@ export const TradeModal: React.FC<TradeModalProps> = ({
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
-              <div className="flex flex-col items-center">
+            <div className="flex items-center gap-2 w-full sm:w-auto">
+              <div className="flex flex-col items-center flex-1 sm:flex-initial">
                 <button
                   type="button"
                   onClick={handleHaggleClick}
                   disabled={hasHaggled}
-                  className={`text-xs px-3 py-2 rounded-lg border font-semibold uppercase tracking-wider transition-colors whitespace-nowrap ${
+                  className={`w-full sm:w-auto min-h-[40px] text-xs px-3 py-2 font-serif font-bold uppercase tracking-wider transition-colors whitespace-nowrap ${
                     hasHaggled
-                      ? 'opacity-45 cursor-not-allowed border-white/8 text-stone-500'
-                      : 'border-[#d9b664]/50 text-[#d9b664] hover:bg-[#d9b664] hover:text-[#0b0d0e] cursor-pointer'
+                      ? 'opacity-45 cursor-not-allowed bg-[#120f0c] border border-[#e8ce9e]/10 text-stone-500'
+                      : 'rpg-btn-iron text-[#dfb563] cursor-pointer'
                   }`}
                 >
                   {hasHaggled ? 'Deal Set' : 'Haggle (CHA)'}
@@ -759,10 +769,10 @@ export const TradeModal: React.FC<TradeModalProps> = ({
                 data-testid="trade-confirm-btn"
                 onClick={handleConfirmTrade}
                 disabled={!canConfirmTrade}
-                className={`px-5 py-2 rounded-lg font-semibold text-xs uppercase tracking-wider transition-colors whitespace-nowrap ${
+                className={`flex-1 sm:flex-initial min-h-[40px] px-4 sm:px-5 py-2 font-serif font-bold text-xs uppercase tracking-wider transition-colors whitespace-nowrap ${
                   !canConfirmTrade
-                    ? 'bg-[#16191e] text-stone-500 border border-white/8 cursor-not-allowed'
-                    : 'bg-[#d9b664] text-[#0b0d0e] hover:bg-[#e5c77e] cursor-pointer'
+                    ? 'bg-[#1a1410] text-stone-500 border border-[#e8ce9e]/10 cursor-not-allowed'
+                    : 'rpg-btn-gold cursor-pointer'
                 }`}
               >
                 {playerLacksGold
@@ -784,7 +794,7 @@ export const TradeModal: React.FC<TradeModalProps> = ({
             </div>
           )}
         </div>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 };

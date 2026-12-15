@@ -12,7 +12,9 @@ import {
   Castle,
   Compass,
   Droplets,
+  Flame,
   Home,
+  Lock,
   Mountain,
   Skull,
   Snowflake,
@@ -20,14 +22,14 @@ import {
   Trees,
 } from 'lucide-react';
 
-import { LocationStoryMarker } from '../services/storyTreeService';
+import { LocationQuestMarker } from '../services/questService';
 
 interface WorldMapProps {
   nodes: Record<string, WorldNode>;
   activeNodeId?: string; // Current player location
   selectedNodeId?: string; // Node clicked by user
   reachableNodeIds?: string[]; // Nodes that can be traveled to
-  storyLocationMarkers?: Record<string, LocationStoryMarker>;
+  questLocationMarkers?: Record<string, LocationQuestMarker>;
   onNodeClick: (nodeId: string) => void;
 }
 
@@ -70,6 +72,9 @@ const COMPACT_TYMERIA_NODE_NAMES: Record<string, string> = {
   silverlake: 'Silverlake',
   highpass: 'Frostwind Pass',
   obsidian_gate: 'Obsidian Gate',
+  prologue_camp: 'Ashwood Camp',
+  prologue_grove: 'Milestone Grove',
+  prologue_watchtower: 'Southgate Watch',
 };
 
 export function getCompactNodeLabel(node: WorldNode): string {
@@ -130,12 +135,28 @@ export function buildSwirlyRoadPath(
 
 function renderNodeIcon(node: WorldNode, isActive: boolean, isSelected: boolean) {
   const colorClass = isActive
-    ? 'text-[#0b0d0e]'
+    ? 'text-[#120f0c]'
     : isSelected
-      ? 'text-[#f3efe7]'
+      ? 'text-[#f4ead5]'
       : 'text-stone-200';
   const size = 12;
 
+  if (node.isLocked) {
+    return (
+      <Lock
+        size={11}
+        className={isSelected ? 'text-[#dfb563]' : 'text-[#8c7d68]'}
+      />
+    );
+  }
+  if (node.isDestroyed) {
+    return (
+      <Flame
+        size={size}
+        className={isActive ? 'text-[#120f0c]' : 'text-[#ef6a63]'}
+      />
+    );
+  }
   if (node.type === 'CITY') return <Castle size={size} className={colorClass} />;
   if (node.type === 'VILLAGE') return <Home size={size} className={colorClass} />;
   if (node.type === 'DUNGEON') {
@@ -165,7 +186,7 @@ export const WorldMap: React.FC<WorldMapProps> = ({
   activeNodeId,
   selectedNodeId,
   reachableNodeIds = [],
-  storyLocationMarkers = {},
+  questLocationMarkers = {},
   onNodeClick,
 }) => {
   const nodeList: WorldNode[] = Object.values(nodes);
@@ -215,7 +236,7 @@ export const WorldMap: React.FC<WorldMapProps> = ({
         className={`absolute inset-0 w-full h-full object-cover ${
           isCustomCartographicPack ? 'opacity-90' : 'opacity-65'
         }`}
-        style={{ imageRendering: isCustomCartographicPack ? 'pixelated' : 'auto' }}
+        style={{ imageRendering: 'pixelated' }}
       />
 
       {/* Subtle Pixel Scanline & Cartographic Vignette */}
@@ -242,7 +263,19 @@ export const WorldMap: React.FC<WorldMapProps> = ({
           <span className="w-2 h-2 bg-[#17211a] shadow-[0_0_0_1px_#55c67a]" />
           1 Turn
         </span>
-        <span className="inline-flex items-center gap-1 text-[#ecc981]">★ Story</span>
+        <span className="inline-flex items-center gap-1 text-[#ecc981]">★ Quest</span>
+        {nodeList.some((n) => n.isDestroyed) && (
+          <span className="inline-flex items-center gap-1 text-[#ef6a63]">
+            <Flame size={10} />
+            Ruins
+          </span>
+        )}
+        {nodeList.some((n) => n.isLocked) && (
+          <span className="inline-flex items-center gap-1 text-[#9d8e77]">
+            <Lock size={10} />
+            Sealed
+          </span>
+        )}
       </div>
 
       {/* SVG Layer for Pixel Road Connections */}
@@ -252,14 +285,16 @@ export const WorldMap: React.FC<WorldMapProps> = ({
         className="absolute inset-0 w-full h-full pointer-events-none"
       >
         {uniqueEdges.map(({ key, from, to }) => {
+          const isEdgeLocked = Boolean(from.isLocked || to.isLocked);
           const isPathActive =
-            (from.id === activeNodeId && to.id === selectedNodeId) ||
-            (to.id === activeNodeId && from.id === selectedNodeId);
-          const isFromCurrent = from.id === activeNodeId || to.id === activeNodeId;
+            !isEdgeLocked &&
+            ((from.id === activeNodeId && to.id === selectedNodeId) ||
+              (to.id === activeNodeId && from.id === selectedNodeId));
+          const isFromCurrent = !isEdgeLocked && (from.id === activeNodeId || to.id === activeNodeId);
           const d = buildSwirlyRoadPath(from, to);
 
           return (
-            <g key={key}>
+            <g key={key} opacity={isEdgeLocked ? 0.25 : 1}>
               {/* Outer dark roadbed halo */}
               <path
                 d={d}
@@ -273,13 +308,15 @@ export const WorldMap: React.FC<WorldMapProps> = ({
                 d={d}
                 fill="none"
                 stroke={
-                  isPathActive
-                    ? '#f5d078'
-                    : isFromCurrent
-                      ? '#55c67a'
-                      : packTheme === 'mario'
-                        ? 'rgba(255, 248, 220, 0.82)'
-                        : 'rgba(226, 210, 178, 0.65)'
+                  isEdgeLocked
+                    ? 'rgba(157, 142, 119, 0.5)'
+                    : isPathActive
+                      ? '#f5d078'
+                      : isFromCurrent
+                        ? '#55c67a'
+                        : packTheme === 'mario'
+                          ? 'rgba(255, 248, 220, 0.82)'
+                          : 'rgba(226, 210, 178, 0.65)'
                 }
                 strokeWidth={isPathActive ? 0.78 : 0.52}
                 strokeDasharray={isPathActive ? 'none' : '1.4 1.2'}
@@ -298,31 +335,39 @@ export const WorldMap: React.FC<WorldMapProps> = ({
         const isSelected = selectedNodeId === node.id;
         const isReachable = reachableNodeIds.includes(node.id);
         const label = getCompactNodeLabel(node);
-        const storyMarker = storyLocationMarkers[node.id];
-        const hasActiveStory = Boolean(storyMarker?.activeNode);
-        const hasAvailableStory = (storyMarker?.availableNodes?.length || 0) > 0;
+        const questMarker = questLocationMarkers[node.id];
+        const firstActiveQuest = questMarker?.activeSteps?.[0];
+        const firstAvailableQuest = questMarker?.availableQuests?.[0];
+        const hasActiveQuest = Boolean(firstActiveQuest);
+        const hasAvailableQuest = Boolean(firstAvailableQuest);
 
         return (
           <button
             key={node.id}
             type="button"
             title={
-              storyMarker?.activeNode
-                ? `${node.name} — Active Story Focus: ${storyMarker.activeNode.title}`
-                : hasAvailableStory
-                  ? `${node.name} — Story Focus Available: ${storyMarker.availableNodes[0].title}`
+              firstActiveQuest
+                ? `${node.name} — Active Quest: ${firstActiveQuest.quest.title} (${firstActiveQuest.step.title})`
+                : firstAvailableQuest
+                  ? `${node.name} — Quest Available in Deck: ${firstAvailableQuest.title}`
                   : node.name
             }
             data-testid={`map-node-${node.id}`}
             data-player-here={isActiveLocation ? 'true' : undefined}
-            data-story-focus={hasActiveStory ? 'active' : hasAvailableStory ? 'available' : undefined}
+            data-destroyed={node.isDestroyed ? 'true' : undefined}
+            data-locked={node.isLocked ? 'true' : undefined}
+            data-quest-marker={hasActiveQuest ? 'active' : hasAvailableQuest ? 'available' : undefined}
             onClick={() => onNodeClick(node.id)}
             className={`absolute -translate-x-1/2 -translate-y-1/2 group flex flex-col items-center cursor-pointer transition-transform duration-150 focus:outline-none ${
-              isActiveLocation
-                ? 'z-30 scale-110'
-                : isSelected
-                  ? 'z-20 scale-105'
-                  : 'z-10 hover:z-20 hover:scale-105'
+              node.isLocked
+                ? isSelected
+                  ? 'z-20 opacity-85 scale-105'
+                  : 'z-10 opacity-45 hover:opacity-75'
+                : isActiveLocation
+                  ? 'z-30 scale-110'
+                  : isSelected
+                    ? 'z-20 scale-105'
+                    : 'z-10 hover:z-20 hover:scale-105'
             }`}
             style={{ left: `${node.x}%`, top: `${node.y}%` }}
           >
@@ -339,32 +384,40 @@ export const WorldMap: React.FC<WorldMapProps> = ({
                 className={`w-7 h-7 sm:w-8 sm:h-8 border-2 flex items-center justify-center shadow-[3px_3px_0_#0b0907] transition-colors ${
                   isActiveLocation
                     ? 'bg-[#dfb563] border-[#fff3d1]'
-                    : isSelected
-                      ? 'bg-[#231d16] border-[#dfb563]'
-                      : isReachable
-                        ? 'bg-[#17211a] border-[#55c67a]'
-                        : 'bg-[#16120e]/95 border-[#b7a98f]/65 group-hover:border-[#f4ead5]'
+                    : node.isLocked
+                      ? isSelected
+                        ? 'bg-[#1a1510] border-[#dfb563]/70 border-dashed'
+                        : 'bg-[#120f0c]/95 border-[#6f6250]/65 border-dashed'
+                      : node.isDestroyed
+                        ? isSelected
+                          ? 'bg-[#351514] border-[#ef6a63]'
+                          : 'bg-[#261110] border-[#cf564e]/85'
+                        : isSelected
+                          ? 'bg-[#231d16] border-[#dfb563]'
+                          : isReachable
+                            ? 'bg-[#17211a] border-[#55c67a]'
+                            : 'bg-[#16120e]/95 border-[#b7a98f]/65 group-hover:border-[#f4ead5]'
                 }`}
               >
                 {renderNodeIcon(node, isActiveLocation, isSelected)}
               </div>
 
-              {/* Story Focus Marker Pin (Top-Right of Node) */}
-              {(hasActiveStory || hasAvailableStory) && (
+              {/* Quest Marker Pin (Top-Right of Node) */}
+              {!node.isLocked && (hasActiveQuest || hasAvailableQuest) && (
                 <span
-                  aria-label={hasActiveStory ? 'Active Story Focus' : 'Available Story Focus'}
+                  aria-label={hasActiveQuest ? 'Active Quest Chapter' : 'Available Quest'}
                   className={`absolute -top-2 -right-2 w-4 h-4 border-2 border-[#0b0907] flex items-center justify-center text-[9px] font-bold leading-none shadow-[2px_2px_0_#0b0907] ${
-                    hasActiveStory
+                    hasActiveQuest
                       ? 'bg-[#dfb563] text-[#0b0907]'
                       : 'bg-[#1f1913] text-[#ecc981] border-[#dfb563]'
                   }`}
                 >
-                  ★
+                  {hasActiveQuest ? '★' : '!'}
                 </span>
               )}
 
               {/* Tiny Square Faction Corner Pip */}
-              {!isActiveLocation && (
+              {!isActiveLocation && !node.isLocked && (
                 <span
                   aria-hidden="true"
                   className="absolute -bottom-1 -right-1 w-2.5 h-2.5 border border-[#0b0907]"
@@ -378,11 +431,15 @@ export const WorldMap: React.FC<WorldMapProps> = ({
               className={`mt-1.5 px-1.5 py-0.5 rounded-sm text-[10px] leading-none whitespace-nowrap tracking-tight shadow-[0_2px_6px_rgba(0,0,0,0.85)] pointer-events-none ${
                 isActiveLocation
                   ? 'bg-[#14100d]/95 text-[#f8e3a3] font-bold ring-1 ring-[#dfb563]/75'
-                  : isSelected
-                    ? 'bg-[#14100d]/95 text-[#f4ead5] font-semibold ring-1 ring-[#dfb563]/55'
-                    : isReachable
-                      ? 'bg-[#101914]/95 text-emerald-200 font-semibold ring-1 ring-[#55c67a]/55'
-                      : 'bg-[#120f0c]/92 text-[#ece0c8] font-medium'
+                  : node.isLocked
+                    ? 'bg-[#120f0c]/88 text-[#8c7d68] font-medium'
+                    : node.isDestroyed
+                      ? 'bg-[#23100f]/95 text-[#f3a6a1] font-semibold ring-1 ring-[#cf564e]/60'
+                      : isSelected
+                        ? 'bg-[#14100d]/95 text-[#f4ead5] font-semibold ring-1 ring-[#dfb563]/55'
+                        : isReachable
+                          ? 'bg-[#101914]/95 text-emerald-200 font-semibold ring-1 ring-[#55c67a]/55'
+                          : 'bg-[#120f0c]/92 text-[#ece0c8] font-medium'
               }`}
             >
               {label}

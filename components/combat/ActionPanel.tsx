@@ -79,8 +79,8 @@ const TacticalActionCard: React.FC<TacticalCardProps> = ({
         disabled={disabled}
         className={`relative w-full text-left flex flex-col justify-between p-2.5 sm:p-3 rounded-xl border transition-colors duration-150 active:scale-[0.98] min-h-[76px] sm:min-h-[82px] ${
           disabled
-            ? 'bg-[#111316] border-white/5 opacity-45 cursor-not-allowed'
-            : `bg-[#16191e] hover:bg-[#1c2026] ${accentBorder} cursor-pointer`
+            ? 'bg-[#1b1612] border-white/5 opacity-45 cursor-not-allowed'
+            : `bg-[#241d17] hover:bg-[#2a221b] ${accentBorder} cursor-pointer`
         }`}
       >
         <div className="flex items-start justify-between gap-2 w-full">
@@ -142,7 +142,7 @@ const TacticalActionCard: React.FC<TacticalCardProps> = ({
         </div>
 
         {disabled && disabledReason && (
-          <div className="absolute inset-0 bg-[#0b0d0e]/80 rounded-xl flex items-center justify-center gap-1.5 px-2 text-center z-10">
+          <div className="absolute inset-0 bg-[#120f0c]/80 rounded-xl flex items-center justify-center gap-1.5 px-2 text-center z-10">
             <Lock size={12} className="text-rose-400 shrink-0" />
             <span className="text-[10px] font-mono font-semibold text-rose-300">
               {disabledReason}
@@ -160,7 +160,7 @@ const TacticalActionCard: React.FC<TacticalCardProps> = ({
           }}
           title="Pick specific target manually"
           aria-label={`Choose target manually for ${label}`}
-          className="hidden sm:flex items-center justify-center px-2 ml-1 rounded-xl bg-[#16191e] hover:bg-[#1c2026] border border-white/10 text-stone-400 hover:text-[#d9b664] transition-colors cursor-pointer"
+          className="hidden sm:flex items-center justify-center px-2 ml-1 rounded-xl bg-[#241d17] hover:bg-[#2a221b] border border-white/10 text-stone-400 hover:text-[#dfb563] transition-colors cursor-pointer"
         >
           <Crosshair size={14} />
         </button>
@@ -244,10 +244,10 @@ export const ActionPanel: React.FC<ActionPanelProps> = ({
                 type="button"
                 disabled={!canAct}
                 onClick={() => handleItemClick(item.itemId, 'USE', false)}
-                className="flex items-center justify-between gap-2.5 p-2.5 rounded-xl bg-[#16191e] hover:bg-[#1c2026] border border-white/10 hover:border-emerald-500/40 transition-colors text-left active:scale-[0.98] disabled:opacity-45 cursor-pointer"
+                className="flex items-center justify-between gap-2.5 p-2.5 rounded-xl bg-[#241d17] hover:bg-[#2a221b] border border-white/10 hover:border-emerald-500/40 transition-colors text-left active:scale-[0.98] disabled:opacity-45 cursor-pointer"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="relative w-8 h-8 rounded-lg bg-[#0b0d0e] border border-white/10 p-1 shrink-0">
+                  <div className="relative w-8 h-8 rounded-lg bg-[#120f0c] border border-white/10 p-1 shrink-0">
                     <img
                       src={assetService.getItemUrl(def.icon)}
                       alt={def.name}
@@ -282,11 +282,11 @@ export const ActionPanel: React.FC<ActionPanelProps> = ({
                 className={`flex items-center justify-between gap-2.5 p-2.5 rounded-xl border transition-colors text-left ${
                   isEquipped
                     ? 'bg-[#131920] border-sky-500/30 cursor-default'
-                    : 'bg-[#16191e] hover:bg-[#1c2026] border-white/10 hover:border-[#d9b664]/50 active:scale-[0.98] cursor-pointer'
+                    : 'bg-[#241d17] hover:bg-[#2a221b] border-white/10 hover:border-[#dfb563]/50 active:scale-[0.98] cursor-pointer'
                 }`}
               >
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="relative w-8 h-8 rounded-lg bg-[#0b0d0e] border border-white/10 p-1 shrink-0">
+                  <div className="relative w-8 h-8 rounded-lg bg-[#120f0c] border border-white/10 p-1 shrink-0">
                     <img
                       src={assetService.getItemUrl(def.icon)}
                       alt={def.name}
@@ -305,7 +305,7 @@ export const ActionPanel: React.FC<ActionPanelProps> = ({
                 {isEquipped ? (
                   <CheckCircle2 size={14} className="text-sky-400 shrink-0" />
                 ) : (
-                  <span className="text-[10px] font-medium text-[#d9b664] shrink-0">Equip</span>
+                  <span className="text-[10px] font-medium text-[#dfb563] shrink-0">Equip</span>
                 )}
               </button>
             ))}

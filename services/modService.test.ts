@@ -4,14 +4,12 @@ import {
   mergeEntityRecord,
   mergeEventDefinitions,
   mergeFactionDefinitions,
-  mergeStoryTreeNodes,
   modService,
 } from './modService';
 import {
   EventDefinition,
   FactionDefinition,
   ItemDefinition,
-  StoryTreeNode,
 } from '../types';
 
 const createMemoryStorage = (): Storage => {
@@ -141,69 +139,7 @@ test('mergeEventDefinitions supports adding, editing, and deleting card events a
   assert.equal(result[1].options.length, 2);
 });
 
-test('mergeStoryTreeNodes and mergeFactionDefinitions merge overrides, additions, and deletions', () => {
-  const baseNodes: StoryTreeNode[] = [
-    {
-      id: 'node_a',
-      title: 'Root Focus',
-      subtitle: 'Act I',
-      branch: 'REALM',
-      tier: 0,
-      col: 1,
-      icon: 'crown',
-      summary: 'Start',
-      worldObjectiveHint: 'Meet Herald at Crossroads',
-      prerequisites: [],
-      locationId: 'crossroads',
-      targetAgentId: 'npc_merchant_eldric',
-      worldChanges: [],
-      storyFlagsGranted: [],
-      eventTitle: 'Summit',
-      eventDescription: 'Begin',
-      eventDialogue: ['Welcome to the summit.'],
-      eventOptions: [],
-    },
-    {
-      id: 'node_b',
-      title: 'Branch Focus',
-      subtitle: 'Act II',
-      branch: 'CROWN',
-      tier: 1,
-      col: 0,
-      icon: 'shield',
-      summary: 'Second',
-      worldObjectiveHint: 'March with Captain',
-      prerequisites: ['node_a'],
-      locationId: 'crossroads',
-      targetAgentId: 'npc_guard_captain',
-      worldChanges: [],
-      storyFlagsGranted: [],
-      eventTitle: 'March',
-      eventDescription: 'Advance',
-      eventDialogue: ['Forward!'],
-      eventOptions: [],
-    },
-  ];
-
-  const customNodes: StoryTreeNode[] = [
-    {
-      ...baseNodes[0],
-      title: 'Edited Root Focus',
-    },
-    {
-      ...baseNodes[1],
-      id: 'node_c',
-      title: 'Custom Focus',
-      tier: 1,
-      col: 2,
-    },
-  ];
-
-  const mergedNodes = mergeStoryTreeNodes(baseNodes, customNodes, ['node_b']);
-  assert.equal(mergedNodes.length, 2);
-  assert.equal(mergedNodes[0].title, 'Edited Root Focus');
-  assert.equal(mergedNodes[1].id, 'node_c');
-
+test('mergeFactionDefinitions merges overrides, additions, and deletions', () => {
   const baseFactions: FactionDefinition[] = [
     {
       id: 'CROWN',
@@ -234,43 +170,11 @@ test('mergeStoryTreeNodes and mergeFactionDefinitions merge overrides, additions
   assert.equal(mergedFactions[0].name, 'High Crown');
 });
 
-test('modService supports Story Tree & Faction CRUD cleanup and Mod Pack export/import round-trip', () => {
+test('modService supports Faction CRUD cleanup and Mod Pack export/import round-trip', () => {
   const originalStorage = (globalThis as any).localStorage;
   (globalThis as any).localStorage = createMemoryStorage();
 
   try {
-    // Upsert a custom Story Node and a dependent child node
-    const parentNode: StoryTreeNode = {
-      id: 'custom_root_focus',
-      title: 'Custom Council',
-      subtitle: 'Modded Act I',
-      branch: 'REALM',
-      tier: 0,
-      col: 2,
-      icon: 'crown',
-      summary: 'A custom council focus.',
-      worldObjectiveHint: 'Speak with the envoy.',
-      prerequisites: [],
-      locationId: 'crossroads',
-      targetAgentId: 'npc_merchant_eldric',
-      worldChanges: [],
-      storyFlagsGranted: [],
-      eventTitle: 'Council',
-      eventDescription: 'Decide',
-      eventDialogue: ['The council convenes.'],
-      eventOptions: [],
-    };
-    const childNode: StoryTreeNode = {
-      ...parentNode,
-      id: 'custom_child_focus',
-      title: 'Follow-up Decree',
-      tier: 1,
-      prerequisites: ['custom_root_focus'],
-    };
-
-    modService.upsertStoryNode(parentNode);
-    modService.upsertStoryNode(childNode);
-
     const customFaction: FactionDefinition = {
       id: 'SILVER_ORDER',
       name: 'The Silver Order',
@@ -282,17 +186,10 @@ test('modService supports Story Tree & Faction CRUD cleanup and Mod Pack export/
     };
     modService.upsertFaction(customFaction);
 
-    // Export mod pack before deleting parent
+    // Export mod pack before deleting
     const pack = modService.exportModPack('Creator Test Pack');
     assert.equal(pack.format, 'dungeon-agent-mod-pack');
     assert.equal(pack.schemaVersion, 2);
-
-    // Deleting parentNode cleans prerequisites in childNode
-    modService.deleteStoryNode('custom_root_focus');
-    const afterDeleteNodes = modService.getMergedStoryNodes();
-    const survivingChild = afterDeleteNodes.find((n) => n.id === 'custom_child_focus');
-    assert.ok(survivingChild);
-    assert.deepEqual(survivingChild!.prerequisites, []);
 
     // Deleting faction removes it cleanly
     modService.deleteFaction('SILVER_ORDER');
@@ -301,10 +198,9 @@ test('modService supports Story Tree & Faction CRUD cleanup and Mod Pack export/
       false
     );
 
-    // Re-importing the exported pack restores both custom_root_focus and SILVER_ORDER
+    // Re-importing the exported pack restores SILVER_ORDER
     const importRes = modService.importModPack(JSON.stringify(pack));
     assert.equal(importRes.ok, true);
-    assert.ok(modService.getMergedStoryNodes().some((n) => n.id === 'custom_root_focus'));
     assert.ok(modService.getMergedFactions().some((f) => f.id === 'SILVER_ORDER'));
 
     // Invalid JSON or wrong object shape fails gracefully

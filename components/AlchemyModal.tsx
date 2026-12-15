@@ -1,10 +1,9 @@
 
 import React, { useState, useEffect } from 'react';
-import { motion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { FlaskConical, ArrowRight, HelpCircle, X, BookOpen, Beaker } from 'lucide-react';
-import { Agent, InventoryItem, Recipe } from '../types';
+import { Agent, Recipe } from '../types';
 import { ITEM_DEFINITIONS } from '../static/itemData';
-import { RECIPES } from '../static/recipeData';
 import { assetService } from '../services/assetService';
 import { audioService } from '../services/audioService';
 import { alchemyService } from '../services/alchemyService';
@@ -28,6 +27,7 @@ export const AlchemyModal: React.FC<AlchemyModalProps> = ({
   const [isBrewing, setIsBrewing] = useState(false);
   const [brewedResult, setBrewedResult] = useState<string | null>(null);
   const [alchemyRollConfig, setAlchemyRollConfig] = useState<any | null>(null);
+  const prefersReducedMotion = useReducedMotion();
   
   // Predict Result
   const activeIngredients = slots.filter(s => s !== null) as string[];
@@ -179,66 +179,101 @@ export const AlchemyModal: React.FC<AlchemyModalProps> = ({
   const resultPreviewDef = resultPreviewId ? ITEM_DEFINITIONS[resultPreviewId] : null;
 
   return (
-    <div className="fixed inset-0 z-[160] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+    <motion.div
+      initial={prefersReducedMotion ? false : { opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: prefersReducedMotion ? 0 : 0.16, ease: [0.22, 1, 0.36, 1] }}
+      className="fixed inset-0 z-[160] flex items-center justify-center p-0 sm:p-4 bg-[#090705]/90"
+    >
       {alchemyRollConfig && <D20Roller {...alchemyRollConfig} rollSpeed={diceSpeed} />}
-      <div className="relative w-full max-w-lg bg-[#111316] rounded-2xl shadow-2xl border border-white/12 flex flex-col h-[85vh] overflow-hidden">
+      <motion.div
+        data-testid="alchemy-modal"
+        initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.975, y: 8 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={{ duration: prefersReducedMotion ? 0 : 0.18, ease: [0.22, 1, 0.36, 1] }}
+        className="relative w-full max-w-lg rpg-modal-frame flex flex-col h-[100dvh] sm:h-[85vh] overflow-hidden"
+      >
 
         {/* Header Tabs */}
-        <div className="flex border-b border-white/10 bg-[#16191e]">
+        <div className="flex rpg-modal-header">
           <button
             onClick={() => setActiveTab('LAB')}
-            className={`flex-1 py-3.5 flex items-center justify-center gap-2 text-xs font-semibold uppercase tracking-wider transition-colors ${
+            className={`flex-1 py-3.5 flex items-center justify-center gap-2 text-xs font-serif font-bold uppercase tracking-wider transition-colors cursor-pointer ${
               activeTab === 'LAB'
-                ? 'bg-[#111316] text-[#f3efe7] border-b-2 border-[#d9b664]'
-                : 'text-stone-400 hover:text-stone-200'
+                ? 'bg-[#16110d] text-[#dfb563] border-b-2 border-[#dfb563]'
+                : 'text-[#b6a68d] hover:text-[#f4ead5]'
             }`}
           >
-            <Beaker size={15} /> Laboratory
+            <Beaker size={15} /> Cauldron Lab
           </button>
           <button
             onClick={() => setActiveTab('RECIPES')}
-            className={`flex-1 py-3.5 flex items-center justify-center gap-2 text-xs font-semibold uppercase tracking-wider transition-colors ${
+            className={`flex-1 py-3.5 flex items-center justify-center gap-2 text-xs font-serif font-bold uppercase tracking-wider transition-colors cursor-pointer ${
               activeTab === 'RECIPES'
-                ? 'bg-[#111316] text-[#f3efe7] border-b-2 border-[#d9b664]'
-                : 'text-stone-400 hover:text-stone-200'
+                ? 'bg-[#16110d] text-[#dfb563] border-b-2 border-[#dfb563]'
+                : 'text-[#b6a68d] hover:text-[#f4ead5]'
             }`}
           >
-            <BookOpen size={15} /> Recipes
+            <BookOpen size={15} /> Formulas ({alchemyService.getRecipes().length})
           </button>
           <button
             onClick={handleClose}
             aria-label="Close Alchemy"
-            className="px-4 text-stone-400 hover:text-white border-l border-white/10 transition-colors"
+            className="px-4 text-[#b6a68d] hover:text-[#f4ead5] border-l border-[#dfb563]/25 transition-colors cursor-pointer"
           >
             <X size={18} />
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto bg-[#0b0d0e]">
+        <div className="flex-1 overflow-y-auto bg-[#120f0c]">
 
           {/* --- TAB: LAB --- */}
+          <AnimatePresence mode="wait" initial={false}>
           {activeTab === 'LAB' && (
-            <div className="p-4 sm:p-5 flex flex-col items-center h-full">
+            <motion.div
+              key="alchemy-lab"
+              initial={prefersReducedMotion ? false : { opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: -4 }}
+              transition={{ duration: prefersReducedMotion ? 0 : 0.14, ease: [0.22, 1, 0.36, 1] }}
+              className="p-4 sm:p-5 flex flex-col items-center h-full"
+            >
 
               {/* Top Work Area */}
-              <div className="w-full bg-[#111316] rounded-xl p-4 border border-white/8 mb-5 flex items-center justify-between gap-4">
+              <div className="w-full rpg-plaque p-4 mb-5 flex items-center justify-between gap-4">
 
                 {/* 3x3 Input Grid */}
                 <div className="grid grid-cols-3 gap-2">
                   {slots.map((itemId, idx) => {
                     const def = itemId ? ITEM_DEFINITIONS[itemId] : null;
                     return (
-                      <div
+                      <motion.div
                         key={idx}
+                        animate={
+                          !prefersReducedMotion && isBrewing && def
+                            ? { scale: [1, 0.88, 1], opacity: [1, 0.6, 1] }
+                            : { scale: 1, opacity: 1 }
+                        }
+                        transition={{ duration: 0.45, repeat: isBrewing ? Infinity : 0 }}
                         onClick={() => removeFromSlot(idx)}
-                        className={`w-13 h-13 sm:w-14 sm:h-14 rounded-xl border flex items-center justify-center cursor-pointer relative transition-colors ${
+                        className={`w-13 h-13 sm:w-14 sm:h-14 rpg-slot flex items-center justify-center cursor-pointer relative transition-colors ${
                           def
-                            ? 'bg-[#16191e] border-white/20 hover:border-rose-400/50'
-                            : 'bg-[#0b0d0e] border-white/8 border-dashed'
+                            ? 'bg-[#241d17] border-[#dfb563]/55 hover:border-rose-400/70'
+                            : 'bg-[#100c09] border-[#dfb563]/18 border-dashed'
                         }`}
                       >
-                        {def && <img src={assetService.getItemUrl(def.icon)} className="w-8 h-8 object-contain" />}
-                      </div>
+                        {def && (
+                          <motion.img
+                            key={`${idx}-${itemId}`}
+                            initial={prefersReducedMotion ? false : { scale: 0.72, opacity: 0 }}
+                            animate={{ scale: 1, opacity: 1 }}
+                            transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+                            src={assetService.getItemUrl(def.icon)}
+                            alt={def.name}
+                            className="w-8 h-8 object-contain"
+                          />
+                        )}
+                      </motion.div>
                     );
                   })}
                 </div>
@@ -248,17 +283,21 @@ export const AlchemyModal: React.FC<AlchemyModalProps> = ({
                   <button
                     onClick={handleBrewClick}
                     disabled={isBrewing || activeIngredients.length === 0}
-                    className={`w-12 h-12 rounded-full flex items-center justify-center border transition-colors ${
+                    className={`w-12 h-12 flex items-center justify-center transition-colors ${
                       isBrewing
-                        ? 'bg-amber-950/60 border-[#d9b664] text-[#d9b664]'
+                        ? 'bg-amber-950/70 border-2 border-[#dfb563] text-[#dfb563]'
                         : activeIngredients.length > 0
-                        ? 'bg-[#d9b664] border-[#d9b664] text-[#0b0d0e] hover:bg-[#e5c77e] active:scale-95'
-                        : 'bg-[#16191e] border-white/10 text-stone-600 cursor-not-allowed'
+                        ? 'rpg-btn-gold cursor-pointer active:scale-95'
+                        : 'rpg-slot text-stone-600 cursor-not-allowed'
                     }`}
                   >
-                    <ArrowRight size={20} />
+                    {isBrewing ? (
+                      <FlaskConical size={19} className="animate-bounce" />
+                    ) : (
+                      <ArrowRight size={20} />
+                    )}
                   </button>
-                  <span className="text-[10px] uppercase font-medium tracking-wider text-stone-500">
+                  <span className="text-[10px] font-serif uppercase font-bold tracking-wider text-[#dfb563]">
                     {isBrewing ? 'Brewing' : 'Brew'}
                   </span>
                 </div>
@@ -266,24 +305,32 @@ export const AlchemyModal: React.FC<AlchemyModalProps> = ({
                 {/* Result Output */}
                 <div className="flex flex-col items-center gap-1.5 min-w-[96px] max-w-[125px]">
                   <div
-                    className={`w-22 h-22 sm:w-24 sm:h-24 rounded-xl border flex items-center justify-center relative overflow-hidden transition-colors ${
-                      brewedResult
-                        ? 'bg-emerald-950/25 border-emerald-500/50'
+                    className={`w-22 h-22 sm:w-24 sm:h-24 rpg-slot flex items-center justify-center relative overflow-hidden transition-colors ${
+                      isBrewing
+                        ? 'bg-amber-950/35 border-[#dfb563]/75'
+                        : brewedResult
+                        ? 'bg-emerald-950/25 border-emerald-500/60'
                         : predictionId
-                        ? 'bg-sky-950/20 border-sky-500/35'
-                        : 'bg-[#0b0d0e] border-white/8'
+                        ? 'bg-sky-950/20 border-sky-500/45'
+                        : 'bg-[#100c09] border-[#dfb563]/20'
                     }`}
                   >
-                    {brewedResult ? (
+                    {isBrewing ? (
+                      <div className="flex flex-col items-center justify-center gap-1">
+                        <div className="w-8 h-8 border-2 border-[#dfb563] border-t-transparent animate-spin" />
+                      </div>
+                    ) : brewedResult ? (
                       <MotionImg
-                        initial={{ scale: 0.5, opacity: 0 }}
+                        initial={prefersReducedMotion ? false : { scale: 0.55, opacity: 0 }}
                         animate={{ scale: 1, opacity: 1 }}
+                        transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
                         src={assetService.getItemUrl(ITEM_DEFINITIONS[brewedResult]?.icon)}
+                        alt={ITEM_DEFINITIONS[brewedResult]?.name || 'Brewed item'}
                         className="w-14 h-14 object-contain"
                       />
                     ) : predictionId ? (
                       <div className="opacity-70 flex flex-col items-center">
-                        <img src={assetService.getItemUrl(ITEM_DEFINITIONS[predictionId]?.icon)} className="w-11 h-11 mb-1 object-contain" />
+                        <img src={assetService.getItemUrl(ITEM_DEFINITIONS[predictionId]?.icon)} alt={ITEM_DEFINITIONS[predictionId]?.name || 'Preview'} className="w-11 h-11 mb-1 object-contain" />
                         <span className="text-[9px] uppercase font-semibold text-sky-300">Preview</span>
                       </div>
                     ) : (
@@ -320,13 +367,13 @@ export const AlchemyModal: React.FC<AlchemyModalProps> = ({
                           key={idx}
                           onClick={() => addToSlot(item.itemId)}
                           disabled={isDisabled}
-                          className={`flex flex-col items-center bg-[#111316] border border-white/8 rounded-xl p-2 transition-colors ${
-                            isDisabled ? 'opacity-30 cursor-not-allowed' : 'hover:border-white/25 hover:bg-[#16191e]'
+                          className={`flex flex-col items-center bg-[#1b1612] border border-white/8 rounded-xl p-2 transition-colors ${
+                            isDisabled ? 'opacity-30 cursor-not-allowed' : 'hover:border-white/25 hover:bg-[#241d17]'
                           }`}
                         >
                           <div className="relative">
                             <img src={assetService.getItemUrl(def.icon)} className="w-10 h-10 mb-1 object-contain" />
-                            <span className="absolute -bottom-1 -right-1 text-[9px] font-mono tabular-nums bg-[#0b0d0e] px-1.5 rounded border border-white/10 text-stone-300">
+                            <span className="absolute -bottom-1 -right-1 text-[9px] font-mono tabular-nums bg-[#120f0c] px-1.5 rounded border border-white/10 text-stone-300">
                               {count}
                             </span>
                           </div>
@@ -342,14 +389,22 @@ export const AlchemyModal: React.FC<AlchemyModalProps> = ({
                   )}
                 </div>
               </div>
-            </div>
+            </motion.div>
           )}
 
           {/* --- TAB: RECIPES --- */}
           {activeTab === 'RECIPES' && (
-            <div className="p-4 space-y-2.5">
-              {RECIPES.map((recipe, idx) => {
+            <motion.div
+              key="alchemy-recipes"
+              initial={prefersReducedMotion ? false : { opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: -4 }}
+              transition={{ duration: prefersReducedMotion ? 0 : 0.14, ease: [0.22, 1, 0.36, 1] }}
+              className="p-4 space-y-2.5"
+            >
+              {alchemyService.getRecipes().map((recipe, idx) => {
                 const resultDef = ITEM_DEFINITIONS[recipe.result];
+                if (!resultDef) return null;
                 const requiredCounts: Record<string, number> = {};
                 recipe.ingredients.forEach((ing) => {
                   requiredCounts[ing] = (requiredCounts[ing] || 0) + 1;
@@ -368,18 +423,27 @@ export const AlchemyModal: React.FC<AlchemyModalProps> = ({
 
                 return (
                   <div
-                    key={idx}
+                    key={recipe.id || `${recipe.result}_${idx}`}
                     data-testid={`alchemy-recipe-${recipe.result}`}
-                    className="bg-[#111316] border border-white/8 rounded-xl p-3 flex items-center justify-between gap-3 hover:border-white/20 transition-colors"
+                    className="rpg-plaque p-3 flex items-center justify-between gap-3 hover:border-[#dfb563]/55 transition-colors"
                   >
                     <div className="flex items-start gap-3 min-w-0 flex-1">
-                      <div className="w-11 h-11 bg-[#0b0d0e] rounded-xl border border-white/8 flex items-center justify-center shrink-0 mt-0.5">
-                        <img src={assetService.getItemUrl(resultDef.icon)} className="w-8 h-8 object-contain" />
+                      <div className="w-11 h-11 rpg-slot flex items-center justify-center shrink-0 mt-0.5">
+                        <img src={assetService.getItemUrl(resultDef.icon)} alt={resultDef.name} className="w-8 h-8 object-contain" />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <div className="font-semibold text-[#f3efe7] text-sm truncate">{resultDef.name}</div>
-                        <div className="text-[11px] text-stone-400 line-clamp-1 mb-1">
-                          {resultDef.description}
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <div className="font-serif font-semibold text-[#f4ead5] text-sm truncate">
+                            {recipe.name || resultDef.name}
+                          </div>
+                          {typeof recipe.baseChance === 'number' && (
+                            <span className="text-[10px] font-mono px-1.5 py-0.5 bg-[#120f0c] border border-[#dfb563]/30 text-[#dfb563]">
+                              {recipe.baseChance}% base
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[11px] text-[#b6a68d] line-clamp-1 mb-1">
+                          {recipe.notes || resultDef.description}
                         </div>
                         <div className="flex flex-wrap gap-x-2.5 gap-y-1 text-[11px] font-mono tabular-nums">
                           {ingredientRequirements.map((req) => (
@@ -397,10 +461,10 @@ export const AlchemyModal: React.FC<AlchemyModalProps> = ({
                       type="button"
                       onClick={() => handleAutoFill(recipe)}
                       disabled={!canMake}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold uppercase tracking-wide border transition-colors shrink-0 whitespace-nowrap ${
+                      className={`px-3 py-1.5 text-xs font-serif font-bold uppercase tracking-wide transition-colors shrink-0 whitespace-nowrap ${
                         canMake
-                          ? 'bg-[#16191e] text-[#d9b664] border-[#d9b664]/45 hover:bg-[#d9b664] hover:text-[#0b0d0e] cursor-pointer'
-                          : 'bg-transparent text-stone-600 border-white/8 cursor-not-allowed'
+                          ? 'rpg-btn-gold cursor-pointer'
+                          : 'bg-[#120f0c] text-stone-600 border border-[#e8ce9e]/10 cursor-not-allowed'
                       }`}
                     >
                       {canMake ? 'Fill' : 'Missing'}
@@ -408,10 +472,11 @@ export const AlchemyModal: React.FC<AlchemyModalProps> = ({
                   </div>
                 );
               })}
-            </div>
+            </motion.div>
           )}
+          </AnimatePresence>
         </div>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 };

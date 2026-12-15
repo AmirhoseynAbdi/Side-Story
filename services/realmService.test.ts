@@ -12,7 +12,6 @@ import { INITIAL_FACTIONS } from '../static/factionData';
 import { INITIAL_WORLD_NODES } from '../static/worldData';
 import { INITIAL_AGENTS } from '../static/agentData';
 import { INITIAL_QUESTS } from '../static/questData';
-import { createInitialStoryTreeState } from './storyTreeService';
 
 test('getFactionStandingTier maps standing bands accurately', () => {
   assert.equal(getFactionStandingTier(75), 'Allied');
@@ -96,7 +95,7 @@ test('applyQuestWorldImpact mutates world nodes, faction standings, story flags,
 
   const worldNodes = JSON.parse(JSON.stringify(INITIAL_WORLD_NODES));
   const agents = JSON.parse(JSON.stringify(INITIAL_AGENTS));
-  const storyState = createInitialStoryTreeState();
+  const storyFlags: string[] = [];
   const standings = createInitialFactionStandings(INITIAL_FACTIONS);
 
   const result = applyQuestWorldImpact(
@@ -104,7 +103,7 @@ test('applyQuestWorldImpact mutates world nodes, faction standings, story flags,
     worldNodes,
     agents,
     'player',
-    storyState,
+    storyFlags,
     standings,
     INITIAL_FACTIONS,
     7
@@ -116,7 +115,7 @@ test('applyQuestWorldImpact mutates world nodes, faction standings, story flags,
   // Verify storyFlagsGranted were merged
   const grantedFlags = questWithImpact!.worldImpact?.storyFlagsGranted || [];
   grantedFlags.forEach((flag) => {
-    assert.ok(result.storyTreeState.storyFlags.includes(flag), `Expected story flag ${flag}`);
+    assert.ok(result.storyFlags.includes(flag), `Expected story flag ${flag}`);
   });
 
   // Verify faction standing deltas applied

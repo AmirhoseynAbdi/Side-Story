@@ -22,7 +22,7 @@ test('hubNavigationService resolves unified Character Hub tabs and open states c
   assert.equal(resolveCharacterHubTab({}, 'inventory'), 'inventory');
 });
 
-test('hubNavigationService resolves unified Journal Hub tabs across Objectives, Story Tree, and Chronicle', () => {
+test('hubNavigationService resolves unified Journal Hub tabs across Quests and Chronicle', () => {
   assert.equal(isJournalHubOpen({}), false);
   assert.equal(isJournalHubOpen({ isQuestJournalOpen: true }), true);
   assert.equal(isJournalHubOpen({ isChronicleOpen: true }), true);

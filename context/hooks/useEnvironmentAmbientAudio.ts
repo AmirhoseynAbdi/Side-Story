@@ -17,14 +17,22 @@ import {
   getSoundscapeForState,
   resolveAmbientGameState,
 } from '../../services/AmbientAudioManager';
+import {
+  MUSIC_THEMES,
+  MusicThemeId,
+  musicEngine,
+  resolveMusicTheme,
+} from '../../services/musicEngine';
 
 interface UseEnvironmentAmbientAudioParams {
   currentLocation?: WorldNode | null;
   environmentThemes: Record<EnvironmentThemeId, EnvironmentTheme>;
   isMuted: boolean;
   masterVolume?: number;
+  musicVolume?: number;
   sfxVolume?: number;
   ambientVolume?: number;
+  isMusicMuted?: boolean;
   isSfxMuted?: boolean;
   isAmbientMuted?: boolean;
   ambientEnvironmentsEnabled?: boolean;
@@ -39,19 +47,23 @@ export interface EnvironmentAmbientAudioResult {
   activeAmbientProfile: ResolvedAmbientPlayback;
   activeAmbientState: AmbientGameState;
   activeAmbientLoop: AmbientSoundscapeLoopConfig;
+  activeMusicTheme: MusicThemeId;
+  activeMusicLabel: string;
 }
 
 /**
  * Resolves the active location's Environment Theme + optional per-location ambientConfig
- * and synchronizes both episodic natural cues and continuous AmbientAudioManager loops.
+ * and synchronizes episodic natural cues, AmbientAudioManager loops, and AdaptiveMusicEngine themes.
  */
 export const useEnvironmentAmbientAudio = ({
   currentLocation,
   environmentThemes,
   isMuted,
   masterVolume = 85,
+  musicVolume = 72,
   sfxVolume = 80,
   ambientVolume = 70,
+  isMusicMuted = false,
   isSfxMuted = false,
   isAmbientMuted = false,
   ambientEnvironmentsEnabled = true,
@@ -81,13 +93,14 @@ export const useEnvironmentAmbientAudio = ({
     () =>
       resolveAmbientGameState({
         isCombatOpen,
-        environmentTheme: activeAmbientProfile.themeId,
+        environmentTheme: currentLocation?.isDestroyed ? 'dungeon' : activeAmbientProfile.themeId,
         backgroundImage: currentLocation?.backgroundImage,
         locationName: currentLocation?.name,
         locationType: currentLocation?.type,
       }),
     [
       isCombatOpen,
+      currentLocation?.isDestroyed,
       activeAmbientProfile.themeId,
       currentLocation?.backgroundImage,
       currentLocation?.name,
@@ -100,7 +113,29 @@ export const useEnvironmentAmbientAudio = ({
     [activeAmbientState]
   );
 
-  // Sync full sound preferences with AudioService and AmbientAudioManager
+  const activeMusicTheme = useMemo(
+    () =>
+      resolveMusicTheme({
+        isCombatOpen,
+        isLocationDestroyed: Boolean(currentLocation?.isDestroyed),
+        environmentTheme: activeAmbientProfile.themeId,
+        backgroundImage: currentLocation?.backgroundImage,
+        locationName: currentLocation?.name,
+        locationType: currentLocation?.type,
+      }),
+    [
+      isCombatOpen,
+      currentLocation?.isDestroyed,
+      activeAmbientProfile.themeId,
+      currentLocation?.backgroundImage,
+      currentLocation?.name,
+      currentLocation?.type,
+    ]
+  );
+
+  const activeMusicLabel = MUSIC_THEMES[activeMusicTheme]?.title || 'Roads of Tymeria';
+
+  // Sync full sound preferences with AudioService, AmbientAudioManager, and AdaptiveMusicEngine
   useEffect(() => {
     const effectiveAmbientMuted = isAmbientMuted || !ambientEnvironmentsEnabled;
     audioService.applySoundSettings({
@@ -122,11 +157,19 @@ export const useEnvironmentAmbientAudio = ({
       combatDucking,
       isCombatOpen,
     });
+    musicEngine.syncSettings({
+      isMuted,
+      isMusicMuted,
+      masterVolume,
+      musicVolume,
+    });
   }, [
     isMuted,
     masterVolume,
+    musicVolume,
     sfxVolume,
     ambientVolume,
+    isMusicMuted,
     isSfxMuted,
     isAmbientMuted,
     ambientEnvironmentsEnabled,
@@ -155,6 +198,11 @@ export const useEnvironmentAmbientAudio = ({
     ambientAudioManager.setGameState(activeAmbientState);
   }, [activeAmbientState]);
 
+  // Crossfade adaptive dark-fantasy soundtrack to match current realm biome, ruins, or combat
+  useEffect(() => {
+    musicEngine.setTheme(activeMusicTheme);
+  }, [activeMusicTheme]);
+
   // Gently duck ambient cue volume during combat so tactical SFX remain crisp
   useEffect(() => {
     audioService.setCombatDucking(isCombatOpen);
@@ -165,6 +213,7 @@ export const useEnvironmentAmbientAudio = ({
     return () => {
       audioService.stopAllAmbient();
       ambientAudioManager.stopAll();
+      musicEngine.stop();
     };
   }, []);
 
@@ -174,5 +223,7 @@ export const useEnvironmentAmbientAudio = ({
     activeAmbientProfile,
     activeAmbientState,
     activeAmbientLoop,
+    activeMusicTheme,
+    activeMusicLabel,
   };
 };

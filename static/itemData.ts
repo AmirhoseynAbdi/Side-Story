@@ -225,4 +225,218 @@ Should the Obsidian Gate ever tremble again, a lone agent bearing the royal seal
       id: 'frontier_brigandine', name: 'Sun-Crown Frontier Brigandine', description: '+2 AC. Riveted steel-and-leather vanguard armor worn by royal road wardens.', icon: 'armor_leather', type: 'ARMOR',
       rarity: 'rare', value: 75, stackable: false, bonuses: { ac: 2 }, equipSlot: 'body', tags: ['medium_armor', 'sun_crown', 'intro_relic'], spawnable: true
   },
+
+  // --- SKILL TREE UPGRADE RELICS & SCROLLS ---
+  'scroll_technique': {
+      id: 'scroll_technique', name: 'Technique Scroll', description: 'Inscribed martial and field drills. Consumed in the Skill Tree to unlock techniques.', icon: 'scroll', type: 'CONSUMABLE',
+      rarity: 'uncommon', value: 45, stackable: true, tags: ['skill_upgrade', 'scroll', 'training'], spawnable: true
+  },
+  'tablet_ancients': {
+      id: 'tablet_ancients', name: 'Ancient Mastery Tablet', description: 'Carved stone tablet pulsing with forgotten discipline. Consumed in the Skill Tree to awaken higher ranks.', icon: 'relic', type: 'CONSUMABLE',
+      rarity: 'rare', value: 95, stackable: true, tags: ['skill_upgrade', 'tablet', 'relic'], spawnable: true
+  },
+  'codex_arcane': {
+      id: 'codex_arcane', name: 'Arcane Mastery Codex', description: 'Gilded treatise of spellcraft. Consumed in the Skill Tree to master esoteric arts.', icon: 'book', type: 'CONSUMABLE',
+      rarity: 'rare', value: 90, stackable: true, tags: ['skill_upgrade', 'codex', 'arcane'], spawnable: true
+  },
+
+  // --- TYMERIA FACTION MASTERY RELICS (SKILL TREE CONSUMABLES) ---
+  'seal_sun_crown': {
+      id: 'seal_sun_crown', name: 'Sun-Crown War Seal', description: 'Wax-and-gold martial warrant of Highhaven. Consumed in the Skill Tree to unlock Sun-Crown apex disciplines.', icon: 'seal', type: 'CONSUMABLE',
+      rarity: 'epic', value: 180, stackable: true, tags: ['skill_upgrade', 'relic', 'sun_crown'], spawnable: false
+  },
+  'rune_ironhold_anvil': {
+      id: 'rune_ironhold_anvil', name: 'Ironhold Anvil Rune', description: 'Runic iron plate quenched in mountain magma. Consumed in the Skill Tree to awaken Forge-Clan resilience.', icon: 'relic', type: 'CONSUMABLE',
+      rarity: 'epic', value: 185, stackable: true, tags: ['skill_upgrade', 'relic', 'ironhold'], spawnable: false
+  },
+  'shard_starlight_ley': {
+      id: 'shard_starlight_ley', name: 'Starlight Ley-Shard', description: 'Crystallized sliver of Eldoria’s Spire. Consumed in the Skill Tree to unleash forbidden arcane mastery.', icon: 'relic', type: 'CONSUMABLE',
+      rarity: 'epic', value: 195, stackable: true, tags: ['skill_upgrade', 'relic', 'eldoria'], spawnable: false
+  },
+  'mark_syndicate_coin': {
+      id: 'mark_syndicate_coin', name: 'Black-Ledger Sovereign', description: 'Stamped obsidian trade-coin of the Oakhaven Syndicate. Consumed in the Skill Tree for ruthless shadow mastery.', icon: 'seal', type: 'CONSUMABLE',
+      rarity: 'epic', value: 175, stackable: true, tags: ['skill_upgrade', 'relic', 'merchants'], spawnable: false
+  },
+
+  // --- TYMERIA READABLE LORE BOOKS ---
+  'lore_vane_ledger': {
+      id: 'lore_vane_ledger',
+      name: "Lord Vane's Black-Wax Ledger",
+      description: 'A ciphered account book detailing grain seizures, Millbrook bribes, and secret war-profiteering.',
+      icon: 'book_evil',
+      type: 'LORE',
+      rarity: 'rare',
+      value: 110,
+      stackable: false,
+      spawnable: false,
+      loreFont: 'handwritten',
+      loreImage: 'realm_sketch',
+      loreText: `HOUSE VANE — PRIVATE ACCOUNT (EYES ONLY)
+
+14th of Ashfall:
+Seized forty wagons of Oakhaven harvest under "emergency Crown requisition." King Alaric believes the grain feeds the northern garrisons. In truth, Black-Flag Mara ferries half downriver at Millbrook and sells the rest back to starving townsfolk at triple coin.
+
+22nd of Ashfall:
+Inquisitor Cassian grows bolder. He wants Oakhaven burned as an example to the Syndicate. Let him roar—if the merchants break, House Vane buys every warehouse for copper.
+
+29th of Ashfall:
+Should Watch Captain Varn pry into the dock ledgers, arrange an accident along the Crossroads. No throne survives winter without Vane gold.`
+  },
+  'lore_inquisition_edict': {
+      id: 'lore_inquisition_edict',
+      name: 'Edict of the Purging Sun',
+      description: 'Inquisitor Cassian’s crimson-sealed decree authorizing total martial law across rebel settlements.',
+      icon: 'chronicle',
+      type: 'LORE',
+      rarity: 'rare',
+      value: 95,
+      stackable: false,
+      spawnable: true,
+      spawnChance: 10,
+      loreFont: 'serif',
+      loreImage: 'sun_seal',
+      loreText: `BY THE AUTHORITY OF THE SUN-CROWN INQUISITION
+
+Let every burgher, guild factor, and hedge-mage of Tymeria read and tremble:
+
+Article I — High King Alaric’s mercy has invited the Iron Horde to our very gates. Compromise is treason in velvet robes.
+Article II — Any town harboring Oakhaven Syndicate smugglers, unregistered arcanists, or draft-evaders forfeits Crown protection and shall be cleansed by torch and steel.
+Article III — Mercy belongs to peacetime. In war, only ash guarantees obedience.
+
+Signed in crimson wax,
+Inquisitor Cassian of Highhaven`
+  },
+  'lore_starlight_treatise': {
+      id: 'lore_starlight_treatise',
+      name: 'Treatise of the Fractured Spire',
+      description: 'Archmage Lyraen Voss’s private calculations on overcharging Eldoria’s Starlight Spire into a weapon.',
+      icon: 'book',
+      type: 'LORE',
+      rarity: 'epic',
+      value: 140,
+      stackable: false,
+      spawnable: true,
+      spawnChance: 8,
+      loreFont: 'runic',
+      loreImage: 'sun_shrine',
+      loreText: `CONCLAVE ARCHIVE — RESTRICTED FOLIO VII
+Author: Archmage Lyraen Voss
+
+The Silver-Spire was built to anchor the northern leylines and keep winter beasts at bay. Yet the same harmonic resonance, inverted through three Starlight Ley-Shards, could incinerate Warlord Grok’s entire vanguard at Frostwind Pass in a single heartbeat.
+
+Magister Orion warns the Spire’s foundation stone is already hairline-cracked. If the harmonic feedback rebounds, Eldoria itself will shatter into glass and cinders—and the Conclave with it.
+
+Still, what use is a pristine tower if the Iron Horde drags us from its halls in chains?`
+  },
+  'lore_ironhold_oath': {
+      id: 'lore_ironhold_oath',
+      name: 'Tablet of the Deep-Anvil Oath',
+      description: 'An etched slate chronicle detailing the bitter schism inside Ironhold’s Forge-Clans.',
+      icon: 'relic',
+      type: 'LORE',
+      rarity: 'rare',
+      value: 90,
+      stackable: false,
+      spawnable: true,
+      spawnChance: 12,
+      loreFont: 'mono',
+      loreImage: 'realm_vista',
+      loreText: `IRONHOLD CLAN COUNCIL RECORD — YEAR OF THE RED FROST
+
+Forge-Matriarch Dagna’s Decree:
+"Two thousand hammers answered Alerion’s last war, and half our sons never saw the mountain again. Seal the Great Basalt Doors. Let the surface lords bleed for their own thrones."
+
+Captain Gorim’s Dissent:
+"If Highhaven and Eldoria burn, Warlord Grok will not stop at the snowline—he will starve us beneath our own roof. An oath broken in fear rusts faster than cheap iron."
+
+The council split evenly. One spark will decide whether Ironhold marches—or seals the mountain forever.`
+  },
+  'lore_whispering_bloodrite': {
+      id: 'lore_whispering_bloodrite',
+      name: 'Scroll of the Blood-Root Covenant',
+      description: 'Bark-parchment verses from High Warden Veyra’s forbidden druidic circle.',
+      icon: 'scroll',
+      type: 'LORE',
+      rarity: 'rare',
+      value: 105,
+      stackable: false,
+      spawnable: true,
+      spawnChance: 10,
+      loreFont: 'handwritten',
+      loreImage: 'realm_sketch',
+      loreText: `WHISPERING BOUGHS — ELDER RITE OF THORN AND MARROW
+
+Before kings raised stone walls, the roots held Tymeria whole.
+Now axes from Highhaven and war-fires from the Horde bite into the heartwood alike.
+
+Should the Crown’s torches cross the brook, the Circle may awaken the Blood-Root: thorn-vines fed on iron and bone that strangle every road from Oakhaven to Eldoria. The forest will survive—even if no human city remains standing beside it.`
+  },
+  'lore_horde_warhorn': {
+      id: 'lore_horde_warhorn',
+      name: "Warlord Grok's Iron Tally",
+      description: 'A hide-bound war-scroll captured from an Iron Horde scout detailing the northern siege.',
+      icon: 'book_evil',
+      type: 'LORE',
+      rarity: 'rare',
+      value: 120,
+      stackable: false,
+      spawnable: false,
+      loreFont: 'mono',
+      loreImage: 'realm_vista',
+      loreText: `IRON HORDE WAR-TALLY — OBSIDIAN GATE
+
+1. Frostwind Pass held by three iron-tusk banners.
+2. Highhaven lords quarrel like starving hounds—their Inquisitor burns their own granaries for us.
+3. Eldoria’s archmage plays with fire inside a glass tower.
+4. Message for any surface champion strong enough to reach the Gate:
+   Bring us the Sun-Crown’s weakness, and Grok will spare your road while Highhaven burns. Stand against us, and your name joins the ash.`
+  },
+
+  // --- UNIQUE TYMERIA FACTION WEAPONS, ARMOR & ACCESSORIES ---
+  'blade_inquisitor': {
+      id: 'blade_inquisitor', name: "Inquisitor's Sun-Purge Blade", description: '1d10+2 Radiant. +1 STR, +1 CHA. Gilded executioner’s longsword forged for Highhaven’s Inquisition.', icon: 'sword_great', type: 'WEAPON',
+      rarity: 'rare', value: 260, stackable: false, damageDice: '1d10+2', damageType: 'radiant', bonuses: { str: 1, cha: 1 },
+      equipSlot: 'mainHand', vfx: 'divine_fire', tags: ['sword', 'melee', 'sun_crown'], spawnable: false
+  },
+  'greathammer_ironhold': {
+      id: 'greathammer_ironhold', name: 'Anvil-Breaker Greathammer', description: '2d8+2 Bludgeoning (2H). +2 STR, +1 CON. Masterwork siege maul blessed by Forge-Matriarch Dagna.', icon: 'hammer', type: 'WEAPON',
+      rarity: 'epic', value: 420, stackable: false, damageDice: '2d8+2', damageType: 'bludgeoning', bonuses: { str: 2, con: 1 },
+      isTwoHanded: true, equipSlot: 'mainHand', vfx: 'hammer_smash', tags: ['hammer', 'mace', 'melee', 'heavy', '2h', 'ironhold'], spawnable: false
+  },
+  'staff_starlight_spire': {
+      id: 'staff_starlight_spire', name: 'Staff of the Silver Spire', description: '1d8+2 Force. +2 INT, +12 Max MP. Ley-channeled archmage stave humming with Eldorian starlight.', icon: 'staff', type: 'WEAPON',
+      rarity: 'epic', value: 440, stackable: false, damageDice: '1d8+2', damageType: 'force', bonuses: { int: 2, maxMana: 12 },
+      attackAttribute: 'int', damageAttribute: 'int', equipSlot: 'mainHand', vfx: 'chain_lightning', tags: ['staff', 'arcane', 'eldoria'], spawnable: false
+  },
+  'cutlass_blackflag': {
+      id: 'cutlass_blackflag', name: 'Black-Flag River Cutlass', description: '1d8+1 Slashing. +2 DEX. Curved smuggler’s saber prized along the Millbrook weir.', icon: 'sword', type: 'WEAPON',
+      rarity: 'rare', value: 220, stackable: false, damageDice: '1d8+1', damageType: 'slashing', bonuses: { dex: 2 },
+      attackAttribute: 'dex', damageAttribute: 'dex', equipSlot: 'mainHand', vfx: 'slash', tags: ['sword', 'melee', 'light', 'syndicate'], spawnable: false
+  },
+  'bow_whispering_yew': {
+      id: 'bow_whispering_yew', name: 'Whispering Yew Longbow', description: '1d8+2 Piercing (2H). +1 DEX, +1 WIS. Living heartwood bow shaped by High Warden Veyra’s circle.', icon: 'bow', type: 'WEAPON',
+      rarity: 'rare', value: 240, stackable: false, damageDice: '1d8+2', damageType: 'piercing', bonuses: { dex: 1, wis: 1 },
+      isTwoHanded: true, attackAttribute: 'dex', damageAttribute: 'dex', equipSlot: 'mainHand', vfx: 'bow_shot', tags: ['bow', 'ranged', '2h', 'druids'], spawnable: false
+  },
+  'plate_sun_crown': {
+      id: 'plate_sun_crown', name: 'Sun-Crown Warplate', description: '+4 AC, +10 Max HP. Burnished royal battle-plate worn by Highhaven’s elite citadel commanders.', icon: 'plate', type: 'ARMOR',
+      rarity: 'epic', value: 390, stackable: false, bonuses: { ac: 4, maxHp: 10 }, equipSlot: 'body', tags: ['heavy_armor', 'sun_crown'], spawnable: false
+  },
+  'cloak_whispering_boughs': {
+      id: 'cloak_whispering_boughs', name: 'Mantle of Whispering Boughs', description: '+2 AC, +1 WIS, +6 Max MP. Moss-threaded warden mantle that muffles footsteps in wild timber.', icon: 'cloak', type: 'ARMOR',
+      rarity: 'rare', value: 210, stackable: false, bonuses: { ac: 2, wis: 1, maxMana: 6 }, equipSlot: 'body', tags: ['light_armor', 'druids'], spawnable: false
+  },
+  'helm_ironhold_thane': {
+      id: 'helm_ironhold_thane', name: 'Ironhold Thane Visor', description: '+2 AC, +2 CON. Runed deep-steel warhelm forged for subterranean shield-walls.', icon: 'helmet', type: 'ARMOR',
+      rarity: 'rare', value: 215, stackable: false, bonuses: { ac: 2, con: 2 }, equipSlot: 'head', tags: ['helmet', 'ironhold'], spawnable: false
+  },
+  'ring_vane_signet': {
+      id: 'ring_vane_signet', name: 'House Vane Obsidian Signet', description: '+2 CHA, +1 INT. Opens locked ledgers and whispers fear into Highhaven’s merchants.', icon: 'ring', type: 'ACCESSORY',
+      rarity: 'rare', value: 250, stackable: false, bonuses: { cha: 2, int: 1 }, equipSlot: 'ring', tags: ['ring', 'noble'], spawnable: false
+  },
+  'lantern_ash_watcher': {
+      id: 'lantern_ash_watcher', name: "Ash-Watcher's Cinder Charm", description: '+1 AC, +8 Max HP, +1 WIS. Salvaged from scorched ruins; hums with the memory of fallen towns.', icon: 'amulet', type: 'ACCESSORY',
+      rarity: 'rare', value: 190, stackable: false, bonuses: { ac: 1, maxHp: 8, wis: 1 }, equipSlot: 'amulet', tags: ['amulet', 'ruins'], spawnable: false
+  },
 };
+

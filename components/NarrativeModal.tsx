@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { NarrativeScene } from '../types';
 import { audioService } from '../services/audioService';
 import { CutsceneStage } from './CutsceneStage';
@@ -27,6 +28,7 @@ export const NarrativeModal: React.FC<NarrativeModalProps> = ({
   const [elapsedSec, setElapsedSec] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const autoAdvancedBeatRef = useRef<number>(-1);
+  const prefersReducedMotion = useReducedMotion();
 
   const beats = scene?.beats || [];
   const totalBeats = beats.length;
@@ -129,14 +131,22 @@ export const NarrativeModal: React.FC<NarrativeModalProps> = ({
   const autoPct = timeline ? Math.round(timeline.autoAdvanceProgress * 100) : 0;
 
   return (
-    <div
+    <motion.div
       data-testid="cutscene-player-modal"
-      className="fixed inset-0 z-[120] bg-[#06060a]/94 backdrop-blur-md flex items-center justify-center p-2 sm:p-5 md:p-8"
+      initial={prefersReducedMotion ? false : { opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: prefersReducedMotion ? 0 : 0.2, ease: [0.22, 1, 0.36, 1] }}
+      className="fixed inset-0 z-[120] bg-[#06060a]/96 flex items-center justify-center p-2 sm:p-5 md:p-8"
       role="dialog"
       aria-modal="true"
       aria-label={scene.title}
     >
-      <div className="w-full max-w-5xl flex flex-col gap-3">
+      <motion.div
+        initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.98, y: 8 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={{ duration: prefersReducedMotion ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }}
+        className="w-full max-w-5xl flex flex-col gap-3"
+      >
         {/* Top Cinema Header */}
         <div className="flex items-center justify-between gap-3 px-1">
           <div className="min-w-0 flex items-center gap-2.5">
@@ -172,12 +182,22 @@ export const NarrativeModal: React.FC<NarrativeModalProps> = ({
 
         {/* Main 16:9 Theatrical Cutscene Stage */}
         <div className="rpg-card-frame rounded-2xl overflow-hidden shadow-[0_24px_70px_rgba(0,0,0,0.85)] relative">
-          <CutsceneStage
-            scene={scene}
-            beat={currentBeat}
-            elapsedSec={elapsedSec}
-            isPlaying={!isPaused}
-          />
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={currentBeat.id}
+              initial={prefersReducedMotion ? false : { opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={prefersReducedMotion ? { opacity: 1 } : { opacity: 0 }}
+              transition={{ duration: prefersReducedMotion ? 0 : 0.18, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <CutsceneStage
+                scene={scene}
+                beat={currentBeat}
+                elapsedSec={elapsedSec}
+                isPlaying={!isPaused}
+              />
+            </motion.div>
+          </AnimatePresence>
 
           {/* Auto-Advance Progress Hairline */}
           {hasAutoAdvance && (
@@ -258,7 +278,7 @@ export const NarrativeModal: React.FC<NarrativeModalProps> = ({
             </button>
           </div>
         </div>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 };

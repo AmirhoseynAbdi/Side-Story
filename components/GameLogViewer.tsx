@@ -15,7 +15,7 @@ export const GameLogViewer: React.FC<GameLogViewerProps> = ({ logs }) => {
   const getLogColor = (type: GameLogEntry['type']) => {
     switch (type) {
       case 'system':
-        return 'text-[#d9b664]';
+        return 'text-[#dfb563]';
       case 'error':
         return 'text-rose-400';
       case 'combat':
@@ -30,7 +30,7 @@ export const GameLogViewer: React.FC<GameLogViewerProps> = ({ logs }) => {
   };
 
   return (
-    <div className="h-full overflow-y-auto no-scrollbar bg-[#0b0d0e]">
+    <div className="h-full overflow-y-auto no-scrollbar bg-[#120f0c]">
       <div className="p-3 space-y-1.5">
         {logs.length === 0 && (
           <div className="text-stone-500 text-xs">The world is quiet...</div>

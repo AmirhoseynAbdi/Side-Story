@@ -146,7 +146,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onComplete, onCancel }) 
         </div>
 
         {/* Main Auth Card */}
-        <div className="pixel-panel bg-[#1b1612]/96 p-5 sm:p-6 space-y-5">
+        <div className="rpg-modal-frame p-5 sm:p-6 space-y-5">
           {/* Segmented Mode Switch */}
           <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#120f0c] border border-[#e8ce9e]/12">
             <button
@@ -290,7 +290,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onComplete, onCancel }) 
               type="submit"
               data-testid="auth-submit-btn"
               disabled={isBusy}
-              className="w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-[#dfb563] hover:bg-[#ecc981] disabled:opacity-60 text-[#120f0c] font-semibold text-xs tracking-wide flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
+              className="w-full min-h-[44px] py-2.5 px-4 rpg-btn-gold disabled:opacity-60 font-serif font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
             >
               {mode === 'signin' ? <LogIn size={15} /> : <UserPlus size={15} />}
               <span>
@@ -316,7 +316,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onComplete, onCancel }) 
             data-testid="auth-google-btn"
             disabled={isBusy}
             onClick={handleGoogle}
-            className="w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-[#241d17] hover:bg-[#2d251d] disabled:opacity-60 text-[#f4ead5] border border-[#e8ce9e]/18 font-medium text-xs flex items-center justify-center gap-2.5 transition-colors cursor-pointer whitespace-nowrap"
+            className="w-full min-h-[44px] py-2.5 px-4 rpg-btn-iron disabled:opacity-60 font-medium text-xs flex items-center justify-center gap-2.5 transition-colors cursor-pointer whitespace-nowrap"
           >
             <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
               <path

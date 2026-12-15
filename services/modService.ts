@@ -9,9 +9,10 @@ import {
   ItemDefinition,
   NarrativeScene,
   QuestDefinition,
+  Recipe,
+  SkillTreeConfig,
   Spell,
   StoryPackManifest,
-  StoryTreeNode,
   WorldNode
 } from '../types';
 import { INITIAL_AGENTS } from '../static/agentData';
@@ -22,8 +23,8 @@ import { ACTION_TEMPLATES } from '../static/actionData';
 import { ITEM_DEFINITIONS } from '../static/itemData';
 import { SPELLS } from '../static/spellData';
 import { ABILITIES } from '../static/abilityData';
+import { RECIPES } from '../static/recipeData';
 import { INITIAL_QUESTS } from '../static/questData';
-import { STORY_TREE_NODES } from '../static/storyTreeData';
 import { INITIAL_FACTIONS } from '../static/factionData';
 import { INITIAL_NARRATIVES } from '../static/narrativeData';
 import { assetService } from './assetService';
@@ -44,7 +45,6 @@ import {
   applyPackNarrativeOverlay,
   applyPackQuestOverlay,
   applyPackSpawnTableOverlay,
-  applyPackStoryNodeOverlay,
   applyPackWorldNodeOverlay,
 } from './packContentService';
 import {
@@ -63,6 +63,10 @@ import {
   IntroSequenceConfig,
   normalizeIntroConfig,
 } from './introSequenceService';
+import {
+  normalizeSkillTreeConfig,
+  setActiveSkillTreeConfig,
+} from './skillTreeService';
 
 export const MOD_STORAGE_KEY = 'dungeon_mods';
 
@@ -76,11 +80,11 @@ export interface DeletedIdsRegistry {
   actionTemplates?: string[];
   events?: string[];
   quests?: string[];
-  storyNodes?: string[];
   factions?: string[];
   narratives?: string[];
   heroClasses?: string[];
   heroOrigins?: string[];
+  recipes?: string[];
 }
 
 export interface ModStorageData {
@@ -89,18 +93,19 @@ export interface ModStorageData {
   items?: ItemDefinition[];
   spells?: Spell[];
   abilities?: Ability[];
+  recipes?: Recipe[];
   worldNodes?: Record<string, WorldNode>;
   spawnTable?: Record<string, string[]>;
   actionTemplates?: Record<string, ActionDefinition>;
   events?: EventDefinition[];
   quests?: QuestDefinition[];
-  storyNodes?: StoryTreeNode[];
   factions?: FactionDefinition[];
   narratives?: NarrativeScene[];
   heroClasses?: HeroClassPreset[];
   heroOrigins?: HeroOriginPreset[];
   characterCreatorConfig?: CharacterCreatorConfig;
   introConfig?: IntroSequenceConfig;
+  skillTree?: SkillTreeConfig;
   customBackgrounds?: CustomBackgroundAsset[];
   customAudioAssets?: CustomAudioAsset[];
   customMapImage?: string;
@@ -135,11 +140,50 @@ const BASE_SPELLS: Record<string, Spell> = clone(SPELLS);
 const BASE_ABILITIES: Record<string, Ability> = clone(ABILITIES);
 const BASE_SPAWN_TABLE: Record<string, string[]> = clone(MOB_SPAWN_TABLE);
 const BASE_QUESTS: QuestDefinition[] = clone(INITIAL_QUESTS);
-const BASE_STORY_NODES: StoryTreeNode[] = clone(STORY_TREE_NODES);
 const BASE_FACTIONS: FactionDefinition[] = clone(INITIAL_FACTIONS);
 const BASE_NARRATIVES: NarrativeScene[] = clone(INITIAL_NARRATIVES);
 const BASE_HERO_CLASSES: HeroClassPreset[] = clone(HERO_CLASSES);
 const BASE_HERO_ORIGINS: HeroOriginPreset[] = clone(HERO_ORIGINS);
+const BASE_RECIPES: Recipe[] = clone(RECIPES).map((r, idx) => ({
+  ...r,
+  id: r.id || `recipe_base_${idx}_${r.result}`,
+}));
+
+export function getRecipeStableId(recipe: Recipe, fallbackIdx = 0): string {
+  if (recipe.id && recipe.id.trim()) return recipe.id.trim();
+  return `recipe_${fallbackIdx}_${recipe.result}_${[...(recipe.ingredients || [])].sort().join('_')}`;
+}
+
+/**
+ * Pure helper to merge base Alchemy recipes with custom overrides and deleted IDs.
+ */
+export function mergeRecipeDefinitions(
+  baseRecipes: Recipe[],
+  customRecipes: Recipe[] | undefined,
+  deletedIds: string[] = []
+): Recipe[] {
+  const deletedSet = new Set(deletedIds);
+  const map = new Map<string, Recipe>();
+
+  baseRecipes.forEach((r, idx) => {
+    const id = getRecipeStableId(r, idx);
+    if (!deletedSet.has(id)) {
+      map.set(id, { ...clone(r), id });
+    }
+  });
+
+  if (Array.isArray(customRecipes)) {
+    customRecipes.forEach((r, idx) => {
+      if (!r || !r.result || !Array.isArray(r.ingredients) || r.ingredients.length === 0) return;
+      const id = getRecipeStableId(r, idx + 1000);
+      if (!deletedSet.has(id)) {
+        map.set(id, { ...clone(r), id });
+      }
+    });
+  }
+
+  return Array.from(map.values());
+}
 
 /**
  * Pure helper to merge a base record with custom additions/overrides and a deleted ID list.
@@ -229,34 +273,6 @@ export function mergeQuestDefinitions(
   }
 
   return Array.from(map.values());
-}
-
-/**
- * Pure helper to merge base Story Tree nodes with custom overrides and deleted IDs.
- */
-export function mergeStoryTreeNodes(
-  baseNodes: StoryTreeNode[],
-  customNodes: StoryTreeNode[] | undefined,
-  deletedIds: string[] = []
-): StoryTreeNode[] {
-  const deletedSet = new Set(deletedIds);
-  const map = new Map<string, StoryTreeNode>();
-
-  baseNodes.forEach(node => {
-    if (!deletedSet.has(node.id)) {
-      map.set(node.id, clone(node));
-    }
-  });
-
-  if (Array.isArray(customNodes)) {
-    customNodes.forEach(node => {
-      if (node && node.id && !deletedSet.has(node.id)) {
-        map.set(node.id, clone(node));
-      }
-    });
-  }
-
-  return Array.from(map.values()).sort((a, b) => a.tier - b.tier || a.col - b.col);
 }
 
 /**
@@ -364,6 +380,10 @@ class ModService {
     return mergeEntityRecord(BASE_ABILITIES, mods.abilities, mods.deletedIds?.abilities);
   }
 
+  public getMergedRecipes(mods: ModStorageData = this.loadMods()): Recipe[] {
+    return mergeRecipeDefinitions(BASE_RECIPES, mods.recipes, mods.deletedIds?.recipes);
+  }
+
   public getMergedActions(mods: ModStorageData = this.loadMods()): Record<string, ActionDefinition> {
     const merged = mergeEntityRecord(BASE_ACTIONS, mods.actionTemplates, mods.deletedIds?.actionTemplates);
     const packTheme = resolvePackAssetTheme(mods.activeStoryPack);
@@ -380,12 +400,6 @@ class ModService {
     const merged = mergeQuestDefinitions(BASE_QUESTS, mods.quests, mods.deletedIds?.quests);
     const packTheme = resolvePackAssetTheme(mods.activeStoryPack);
     return applyPackQuestOverlay(merged, BASE_QUESTS, packTheme, mods.deletedIds?.quests);
-  }
-
-  public getMergedStoryNodes(mods: ModStorageData = this.loadMods()): StoryTreeNode[] {
-    const merged = mergeStoryTreeNodes(BASE_STORY_NODES, mods.storyNodes, mods.deletedIds?.storyNodes);
-    const packTheme = resolvePackAssetTheme(mods.activeStoryPack);
-    return applyPackStoryNodeOverlay(merged, BASE_STORY_NODES, packTheme, mods.deletedIds?.storyNodes);
   }
 
   public getMergedFactions(mods: ModStorageData = this.loadMods()): FactionDefinition[] {
@@ -436,7 +450,6 @@ class ModService {
       mobs: this.getMergedMobs(mods),
       spawnTable: this.getMergedSpawnTable(mods),
       quests: this.getMergedQuests(mods),
-      storyNodes: this.getMergedStoryNodes(mods),
       factions: this.getMergedFactions(mods),
       narratives: this.getMergedNarratives(mods),
       events: this.getMergedEvents(mods),
@@ -444,10 +457,12 @@ class ModService {
       items: Object.values(this.getMergedItems(mods)),
       spells: Object.values(this.getMergedSpells(mods)),
       abilities: Object.values(this.getMergedAbilities(mods)),
+      recipes: this.getMergedRecipes(mods),
       heroClasses: this.getMergedHeroClasses(mods),
       heroOrigins: this.getMergedHeroOrigins(mods),
       characterCreatorConfig: this.getCharacterCreatorConfig(mods),
       introConfig: this.getIntroSequenceConfig(mods),
+      skillTree: this.getMergedSkillTree(mods),
       customBackgrounds: this.getCustomBackgrounds(mods),
       customAudioAssets: this.getCustomAudioAssets(mods),
       ...(mods.customMapImage ? { customMapImage: mods.customMapImage } : {}),
@@ -475,6 +490,28 @@ class ModService {
     this.saveMods(mods);
     const packTheme = resolvePackAssetTheme(mods.activeStoryPack);
     return normalizeIntroConfig(undefined, packTheme);
+  }
+
+  public getMergedSkillTree(mods: ModStorageData = this.loadMods()): SkillTreeConfig {
+    return normalizeSkillTreeConfig(mods.skillTree);
+  }
+
+  public saveSkillTree(tree: SkillTreeConfig): SkillTreeConfig {
+    const mods = this.loadMods();
+    const normalized = normalizeSkillTreeConfig(tree);
+    mods.skillTree = normalized;
+    this.saveMods(mods);
+    setActiveSkillTreeConfig(normalized);
+    return normalized;
+  }
+
+  public resetSkillTree(): SkillTreeConfig {
+    const mods = this.loadMods();
+    delete mods.skillTree;
+    this.saveMods(mods);
+    const normalized = normalizeSkillTreeConfig(undefined);
+    setActiveSkillTreeConfig(normalized);
+    return normalized;
   }
 
   public getMergedMobs(mods: ModStorageData = this.loadMods()): Record<string, Agent> {
@@ -729,6 +766,46 @@ class ModService {
     this.saveMods(mods);
   }
 
+  public upsertRecipe(recipe: Recipe): Recipe {
+    const mods = this.loadMods();
+    const id = getRecipeStableId(recipe);
+    const normalized: Recipe = {
+      ...clone(recipe),
+      id,
+      ingredients: (recipe.ingredients || []).map((i) => String(i).trim()).filter(Boolean).slice(0, 9),
+    };
+    const list = mods.recipes ? [...mods.recipes] : [];
+    const idx = list.findIndex((r, i) => getRecipeStableId(r, i) === id);
+    if (idx >= 0) list[idx] = normalized;
+    else list.push(normalized);
+    mods.recipes = list;
+
+    if (mods.deletedIds?.recipes) {
+      mods.deletedIds.recipes = mods.deletedIds.recipes.filter((rid) => rid !== id);
+    }
+    this.saveMods(mods);
+    return normalized;
+  }
+
+  public deleteRecipe(recipeId: string): void {
+    const mods = this.loadMods();
+    mods.recipes = (mods.recipes || []).filter((r, i) => getRecipeStableId(r, i) !== recipeId);
+    if (!mods.deletedIds) mods.deletedIds = {};
+    const del = new Set(mods.deletedIds.recipes || []);
+    del.add(recipeId);
+    mods.deletedIds.recipes = Array.from(del);
+    this.saveMods(mods);
+  }
+
+  public resetRecipes(): void {
+    const mods = this.loadMods();
+    delete mods.recipes;
+    if (mods.deletedIds) {
+      delete mods.deletedIds.recipes;
+    }
+    this.saveMods(mods);
+  }
+
   public saveAllEvents(events: EventDefinition[], deletedEventIds?: string[]): void {
     const mods = this.loadMods();
     mods.events = clone(events);
@@ -909,6 +986,9 @@ class ModService {
     Object.keys(ABILITIES).forEach(k => delete ABILITIES[k]);
     Object.assign(ABILITIES, mergedAbilities);
 
+    const mergedRecipes = this.getMergedRecipes(mods);
+    RECIPES.splice(0, RECIPES.length, ...mergedRecipes);
+
     const mergedActions = this.getMergedActions(mods);
     Object.keys(ACTION_TEMPLATES).forEach(k => delete ACTION_TEMPLATES[k]);
     Object.assign(ACTION_TEMPLATES, mergedActions);
@@ -931,40 +1011,11 @@ class ModService {
       this.getMergedHeroOrigins(mods),
       this.getCharacterCreatorConfig(mods)
     );
+
+    setActiveSkillTreeConfig(this.getMergedSkillTree(mods));
   }
 
-  // --- STORY TREE & FACTION CRUD ---
-
-  public upsertStoryNode(node: StoryTreeNode): void {
-    const mods = this.loadMods();
-    const list = mods.storyNodes ? [...mods.storyNodes] : [];
-    const idx = list.findIndex(n => n.id === node.id);
-    if (idx >= 0) list[idx] = clone(node);
-    else list.push(clone(node));
-    mods.storyNodes = list;
-
-    if (mods.deletedIds?.storyNodes) {
-      mods.deletedIds.storyNodes = mods.deletedIds.storyNodes.filter(id => id !== node.id);
-    }
-    this.saveMods(mods);
-  }
-
-  public deleteStoryNode(nodeId: string): void {
-    const mods = this.loadMods();
-    const remaining = this.getMergedStoryNodes(mods)
-      .filter(n => n.id !== nodeId)
-      .map(n => ({
-        ...n,
-        prerequisites: (n.prerequisites || []).filter(p => p !== nodeId),
-        mutuallyExclusiveWith: (n.mutuallyExclusiveWith || []).filter(m => m !== nodeId),
-      }));
-    mods.storyNodes = remaining;
-    if (!mods.deletedIds) mods.deletedIds = {};
-    const del = new Set(mods.deletedIds.storyNodes || []);
-    del.add(nodeId);
-    mods.deletedIds.storyNodes = Array.from(del);
-    this.saveMods(mods);
-  }
+  // --- FACTION CRUD ---
 
   public upsertFaction(faction: FactionDefinition): void {
     const mods = this.loadMods();
@@ -1135,7 +1186,6 @@ class ModService {
       } else if (
         'agents' in parsed ||
         'worldNodes' in parsed ||
-        'storyNodes' in parsed ||
         'factions' in parsed ||
         'quests' in parsed ||
         'items' in parsed ||
@@ -1143,7 +1193,9 @@ class ModService {
         'heroClasses' in parsed ||
         'heroOrigins' in parsed ||
         'characterCreatorConfig' in parsed ||
-        'introConfig' in parsed
+        'introConfig' in parsed ||
+        'skillTree' in parsed ||
+        'recipes' in parsed
       ) {
         incomingMods = parsed as ModStorageData;
       }
@@ -1161,7 +1213,8 @@ class ModService {
       if (incomingMods.heroClasses?.length) counts.push(`${incomingMods.heroClasses.length} Classes`);
       if (incomingMods.heroOrigins?.length) counts.push(`${incomingMods.heroOrigins.length} Origins`);
       if (incomingMods.introConfig) counts.push('Custom Intro');
-      if (incomingMods.storyNodes?.length) counts.push(`${incomingMods.storyNodes.length} Story Nodes`);
+      if (incomingMods.skillTree) counts.push('Skill Tree');
+      if (incomingMods.recipes?.length) counts.push(`${incomingMods.recipes.length} Recipes`);
       if (incomingMods.factions?.length) counts.push(`${incomingMods.factions.length} Factions`);
       if (incomingMods.quests?.length) counts.push(`${incomingMods.quests.length} Quests`);
       if (incomingMods.agents?.length) counts.push(`${incomingMods.agents.length} Agents`);

@@ -406,12 +406,11 @@ test('World map overlay preserves custom user-renamed locations and custom nodes
   assert.equal(merged.obsidian_gate.name, 'Arkham Asylum');
 });
 
-test('Revised Gotham story ships dedicated factions, 10 iconic NPCs, 4 branching quests, 7-node Story Tree, 7 cinematics, and reactive consequences', () => {
+test('Revised Gotham story ships dedicated factions, 10 iconic NPCs, 5 unified quests, 7 cinematics, and reactive consequences', () => {
   const gothamNodes = modService.getMergedWorldNodes(GOTHAM_MODS);
   const gothamAgents = modService.getMergedAgents(GOTHAM_MODS);
   const gothamFactions = modService.getMergedFactions(GOTHAM_MODS);
   const gothamQuests = modService.getMergedQuests(GOTHAM_MODS);
-  const gothamStory = modService.getMergedStoryNodes(GOTHAM_MODS);
   const gothamNarratives = modService.getMergedNarratives(GOTHAM_MODS);
   const gothamEvents = modService.getMergedEvents(GOTHAM_MODS);
   const gothamActions = modService.getMergedActions(GOTHAM_MODS);
@@ -466,12 +465,6 @@ test('Revised Gotham story ships dedicated factions, 10 iconic NPCs, 4 branching
     'Ace Chemicals quest should include devastating fear-toxin fallout branch'
   );
 
-  // 7-node mutually exclusive Batman Doctrine Story Tree
-  assert.equal(gothamStory.length, 7);
-  const hopeNode = gothamStory.find((n) => n.id === 'gotham_story_hope_doctrine');
-  assert.ok(hopeNode?.mutuallyExclusiveWith?.includes('gotham_story_iron_fist'));
-  assert.ok(hopeNode?.mutuallyExclusiveWith?.includes('gotham_story_shadow_pact'));
-
   // 7 animated Gotham cinematics including ON_NEW_GAME intro and consequence cutscenes
   assert.equal(gothamNarratives.length, 7);
   assert.equal(
@@ -492,19 +485,11 @@ test('Revised Gotham story ships dedicated factions, 10 iconic NPCs, 4 branching
   const harvey = gothamAgents.npc_gotham_harvey;
   const midtown = gothamNodes.crossroads;
 
-  const makeStoryState = (storyFlags: string[]) => ({
-    activeNodeId: null,
-    completedNodeIds: [],
-    lockedNodeIds: [],
-    storyFlags,
-    nodeHistory: [],
-  });
-
   const gordonDefault = resolveNpcEncounter(gordon, gothamEvents, {
     player,
     target: gordon,
     location: midtown,
-    storyTreeState: makeStoryState([]),
+    storyFlags: [],
   });
   assert.equal(gordonDefault.matchedEvent.id, 'evt_gotham_gordon_default');
 
@@ -512,7 +497,7 @@ test('Revised Gotham story ships dedicated factions, 10 iconic NPCs, 4 branching
     player,
     target: gordon,
     location: midtown,
-    storyTreeState: makeStoryState(['gotham_toxin_fallout']),
+    storyFlags: ['gotham_toxin_fallout'],
   });
   assert.equal(gordonFallout.matchedEvent.id, 'evt_gotham_gordon_quarantine');
 
@@ -520,7 +505,7 @@ test('Revised Gotham story ships dedicated factions, 10 iconic NPCs, 4 branching
     player,
     target: gordon,
     location: midtown,
-    storyTreeState: makeStoryState(['gotham_syndicate_deal']),
+    storyFlags: ['gotham_syndicate_deal'],
   });
   assert.equal(gordonBetrayal.matchedEvent.id, 'evt_gotham_gordon_betrayal');
 
@@ -528,7 +513,7 @@ test('Revised Gotham story ships dedicated factions, 10 iconic NPCs, 4 branching
     player,
     target: harvey,
     location: gothamNodes.eldoria,
-    storyTreeState: makeStoryState(['gotham_harvey_fallen']),
+    storyFlags: ['gotham_harvey_fallen'],
   });
   assert.equal(harveyFallen.matchedEvent.id, 'evt_gotham_twoface_tribunal');
 
@@ -536,7 +521,7 @@ test('Revised Gotham story ships dedicated factions, 10 iconic NPCs, 4 branching
     player,
     target: harvey,
     location: gothamNodes.eldoria,
-    storyTreeState: makeStoryState(['gotham_harvey_saved']),
+    storyFlags: ['gotham_harvey_saved'],
   });
   assert.equal(harveySaved.matchedEvent.id, 'evt_gotham_harvey_redeemed');
 
@@ -546,7 +531,6 @@ test('Revised Gotham story ships dedicated factions, 10 iconic NPCs, 4 branching
   assert.ok(modService.getMergedQuests(TYMERIA_MODS).some((q) => q.id === 'quest_crossroads_war_council'));
   assert.ok(modService.getMergedQuests(TYMERIA_MODS).some((q) => q.id === 'quest_obsidian_gate_reckoning'));
   assert.ok(modService.getMergedAgents(TYMERIA_MODS)['npc_merchant_eldric']);
-  assert.ok(modService.getMergedStoryNodes(TYMERIA_MODS).some((n) => n.id === 'story_crossroads_council'));
 });
 
 test('Revised Super Mario story ships 6 Mushroom Kingdom worlds, 4 factions, 14 Mario NPCs/facilities, 5 unified quests, and 6 staged cinematics', () => {

@@ -1,5 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Agent, Attribute, EquipmentSlot, ItemDefinition, Spell } from '../types';
+import { motion, useReducedMotion } from 'framer-motion';
+import {
+  Agent,
+  Attribute,
+  EquipmentSlot,
+  ItemDefinition,
+  SkillTreeConfig,
+  SkillUpgradePaymentMethod,
+  Spell,
+} from '../types';
 import { ITEM_DEFINITIONS } from '../static/itemData';
 import { ABILITIES } from '../static/abilityData';
 import { assetService } from '../services/assetService';
@@ -23,8 +32,15 @@ import {
   SLOT_LABELS,
 } from '../services/inventoryGridService';
 import { LoreModal } from './LoreModal';
+import { SkillTreeView } from './SkillTreeView';
+import {
+  SkillUpgradeResult,
+  getUpgradeableNodeCount,
+} from '../services/skillTreeService';
+import { INITIAL_SKILL_TREE } from '../static/skillTreeData';
 import {
   Activity,
+  ArrowLeft,
   ArrowRight,
   ArrowUpRight,
   Backpack,
@@ -57,6 +73,11 @@ interface CharacterHubModalProps {
   onUpgradeStat?: (attribute: Attribute) => void;
   onQuickEquipBest?: () => { upgradedCount: number; names: string[] };
   onCastSpell?: (spell: Spell) => void;
+  skillTree?: SkillTreeConfig;
+  onUpgradeSkillNode?: (
+    nodeId: string,
+    paymentMethod: SkillUpgradePaymentMethod
+  ) => SkillUpgradeResult;
 }
 
 const EQUIP_SLOTS: Array<{ slot: EquipmentSlot; label: string; icon: any }> = [
@@ -106,11 +127,21 @@ export const CharacterHubModal: React.FC<CharacterHubModalProps> = ({
   onUpgradeStat,
   onQuickEquipBest,
   onCastSpell,
+  skillTree = INITIAL_SKILL_TREE,
+  onUpgradeSkillNode,
 }) => {
   const [invFilter, setInvFilter] = useState<InventoryCategoryFilter>('ALL');
   const [selectedTileKey, setSelectedTileKey] = useState<string | null>(null);
   const [readingLoreItem, setReadingLoreItem] = useState<ItemDefinition | null>(null);
   const [quickEquipNote, setQuickEquipNote] = useState<string | null>(null);
+  const [mobileItemInspectorOpen, setMobileItemInspectorOpen] = useState(false);
+  const prefersReducedMotion = useReducedMotion();
+
+  useEffect(() => {
+    if (!isOpen || activeTab !== 'inventory') {
+      setMobileItemInspectorOpen(false);
+    }
+  }, [isOpen, activeTab]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -170,6 +201,7 @@ export const CharacterHubModal: React.FC<CharacterHubModalProps> = ({
 
   const { stats } = agent;
   const unspentPoints = stats.unspentStatPoints || 0;
+  const upgradeableSkills = getUpgradeableNodeCount(agent, skillTree, allItemsMap);
   const derived = calculateDerivedSummary(stats);
   const { all: activeConditions } = splitPortraitIndicators(agent);
   const bagCount = (agent.inventory || []).reduce((sum, it) => sum + (it.quantity || 0), 0);
@@ -189,33 +221,55 @@ export const CharacterHubModal: React.FC<CharacterHubModalProps> = ({
   const selectedDef = selectedEntry?.def || null;
 
   return (
-    <div className="fixed inset-0 z-[150] bg-black/80 backdrop-blur-md flex items-center justify-center p-2.5 sm:p-4 select-none">
-      <div
+    <motion.div
+      initial={prefersReducedMotion ? false : { opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: prefersReducedMotion ? 0 : 0.16, ease: [0.22, 1, 0.36, 1] }}
+      className="fixed inset-0 z-[150] bg-[#090705]/90 flex items-center justify-center p-0 sm:p-4 select-none"
+    >
+      <motion.div
         data-testid="character-hub-modal"
-        className="w-full max-w-5xl h-[86vh] bg-[#16120e] rounded-2xl shadow-2xl flex flex-col overflow-hidden"
+        initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.975, y: 8 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={{ duration: prefersReducedMotion ? 0 : 0.18, ease: [0.22, 1, 0.36, 1] }}
+        className="w-full max-w-5xl h-[100dvh] sm:h-[88vh] rpg-modal-frame flex flex-col overflow-hidden"
       >
         {/* Header */}
-        <div className="px-4 sm:px-5 py-3.5 bg-[#1e1813] flex flex-wrap items-center justify-between gap-3 shrink-0">
-          <div className="flex items-center gap-3 min-w-0">
-            <img
-              src={assetService.getAvatarUrl(agent.icon)}
-              alt={agent.name}
-              referrerPolicy="no-referrer"
-              className="w-10 h-10 object-cover object-top rpg-portrait-frame bg-[#120f0c] shrink-0"
-            />
-            <div className="min-w-0">
-              <h2 className="text-base font-serif font-semibold text-[#f4ead5] tracking-tight truncate">
-                {agent.name}
-              </h2>
-              <p className="text-[11px] text-[#b6a68d] font-mono tabular-nums truncate">
-                Lv.{agent.level} {stats.class} · AC {stats.ac} · {agent.gold}g
-              </p>
+        <div className="px-3.5 sm:px-5 py-2.5 sm:py-3.5 rpg-modal-header flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3 shrink-0">
+          <div className="flex items-center justify-between gap-2.5 min-w-0">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+              <img
+                src={assetService.getAvatarUrl(agent.icon)}
+                alt={agent.name}
+                referrerPolicy="no-referrer"
+                className="w-9 h-9 sm:w-10 sm:h-10 object-cover object-top rpg-portrait-frame bg-[#120f0c] shrink-0"
+              />
+              <div className="min-w-0">
+                <h2 className="text-sm sm:text-base font-serif font-semibold text-[#f4ead5] tracking-tight truncate">
+                  {agent.name}
+                </h2>
+                <p className="text-[11px] text-[#b6a68d] font-mono tabular-nums truncate">
+                  Lv.{agent.level} {stats.class} · AC {stats.ac} · {agent.gold}g
+                </p>
+              </div>
             </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                audioService.playUiSound('click');
+                onClose();
+              }}
+              aria-label="Close Character Sheet"
+              className="sm:hidden min-w-[36px] min-h-[36px] p-1.5 rounded-lg bg-[#120f0c] hover:bg-[#2a2117] text-[#b6a68d] hover:text-[#f4ead5] transition-colors cursor-pointer inline-flex items-center justify-center shrink-0"
+            >
+              <X size={16} />
+            </button>
           </div>
 
-          <div className="flex items-center gap-2">
-            {/* 3 Unified Character Tabs */}
-            <div className="flex items-center rounded-lg bg-[#120f0c] p-0.5 text-xs">
+          <div className="flex items-center gap-2 w-full sm:w-auto">
+            {/* 4 Unified Character Tabs (Full-width equal grid on phones, compact row on desktop) */}
+            <div className="grid grid-cols-4 sm:flex items-center rounded-lg bg-[#120f0c] p-0.5 text-[11px] sm:text-xs w-full sm:w-auto">
               <button
                 type="button"
                 data-testid="char-tab-stats"
@@ -223,14 +277,36 @@ export const CharacterHubModal: React.FC<CharacterHubModalProps> = ({
                   audioService.playUiSound('click');
                   onTabChange('stats');
                 }}
-                className={`px-3 py-1.5 rounded-md font-medium transition-colors cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
+                className={`min-h-[36px] sm:min-h-0 px-1.5 sm:px-3 py-1.5 rounded-md font-medium transition-colors cursor-pointer whitespace-nowrap flex items-center justify-center gap-1 sm:gap-1.5 ${
                   activeTab === 'stats'
                     ? 'bg-[#dfb563] text-[#120f0c]'
                     : 'text-[#b6a68d] hover:text-[#f4ead5]'
                 }`}
               >
-                <User size={13} />
-                <span>Stats &amp; Gear</span>
+                <User size={13} className="shrink-0" />
+                <span className="sm:hidden">Stats</span>
+                <span className="hidden sm:inline">Stats &amp; Gear</span>
+              </button>
+              <button
+                type="button"
+                data-testid="char-tab-skills"
+                onClick={() => {
+                  audioService.playUiSound('click');
+                  onTabChange('skills');
+                }}
+                className={`min-h-[36px] sm:min-h-0 px-1.5 sm:px-3 py-1.5 rounded-md font-medium transition-colors cursor-pointer whitespace-nowrap flex items-center justify-center gap-1 sm:gap-1.5 ${
+                  activeTab === 'skills'
+                    ? 'bg-[#dfb563] text-[#120f0c]'
+                    : 'text-[#b6a68d] hover:text-[#f4ead5]'
+                }`}
+              >
+                <Sparkles size={13} className="shrink-0" />
+                <span className="sm:hidden">
+                  Skills{upgradeableSkills > 0 ? ` (${upgradeableSkills})` : ''}
+                </span>
+                <span className="hidden sm:inline">
+                  Skill Tree{upgradeableSkills > 0 ? ` (${upgradeableSkills})` : ''}
+                </span>
               </button>
               <button
                 type="button"
@@ -239,14 +315,15 @@ export const CharacterHubModal: React.FC<CharacterHubModalProps> = ({
                   audioService.playUiSound('click');
                   onTabChange('inventory');
                 }}
-                className={`px-3 py-1.5 rounded-md font-medium transition-colors cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
+                className={`min-h-[36px] sm:min-h-0 px-1.5 sm:px-3 py-1.5 rounded-md font-medium transition-colors cursor-pointer whitespace-nowrap flex items-center justify-center gap-1 sm:gap-1.5 ${
                   activeTab === 'inventory'
                     ? 'bg-[#dfb563] text-[#120f0c]'
                     : 'text-[#b6a68d] hover:text-[#f4ead5]'
                 }`}
               >
-                <Backpack size={13} />
-                <span>Inventory ({bagCount})</span>
+                <Backpack size={13} className="shrink-0" />
+                <span className="sm:hidden">Bag ({bagCount})</span>
+                <span className="hidden sm:inline">Inventory ({bagCount})</span>
               </button>
               <button
                 type="button"
@@ -255,14 +332,15 @@ export const CharacterHubModal: React.FC<CharacterHubModalProps> = ({
                   audioService.playUiSound('click');
                   onTabChange('magic');
                 }}
-                className={`px-3 py-1.5 rounded-md font-medium transition-colors cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
+                className={`min-h-[36px] sm:min-h-0 px-1.5 sm:px-3 py-1.5 rounded-md font-medium transition-colors cursor-pointer whitespace-nowrap flex items-center justify-center gap-1 sm:gap-1.5 ${
                   activeTab === 'magic'
                     ? 'bg-[#dfb563] text-[#120f0c]'
                     : 'text-[#b6a68d] hover:text-[#f4ead5]'
                 }`}
               >
-                <BookOpen size={13} />
-                <span>Grimoire</span>
+                <BookOpen size={13} className="shrink-0" />
+                <span className="sm:hidden">Spells</span>
+                <span className="hidden sm:inline">Grimoire</span>
               </button>
             </div>
 
@@ -273,7 +351,7 @@ export const CharacterHubModal: React.FC<CharacterHubModalProps> = ({
                 onClose();
               }}
               aria-label="Close Character Sheet"
-              className="p-1.5 rounded-lg bg-[#120f0c] hover:bg-[#2a2117] text-[#b6a68d] hover:text-[#f4ead5] transition-colors cursor-pointer"
+              className="hidden sm:inline-flex p-1.5 rounded-lg bg-[#120f0c] hover:bg-[#2a2117] text-[#b6a68d] hover:text-[#f4ead5] transition-colors cursor-pointer shrink-0"
             >
               <X size={16} />
             </button>
@@ -281,6 +359,22 @@ export const CharacterHubModal: React.FC<CharacterHubModalProps> = ({
         </div>
 
         {/* Body */}
+        <motion.div
+          key={activeTab}
+          initial={prefersReducedMotion ? false : { opacity: 0, y: 4 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: prefersReducedMotion ? 0 : 0.14, ease: [0.22, 1, 0.36, 1] }}
+          className="flex-1 min-h-0 flex flex-col overflow-hidden"
+        >
+        {activeTab === 'skills' && onUpgradeSkillNode && (
+          <SkillTreeView
+            agent={agent}
+            skillTree={skillTree}
+            itemsCatalog={allItemsMap}
+            onUpgradeNode={onUpgradeSkillNode}
+          />
+        )}
+
         {activeTab === 'stats' && (
           <div className="flex-1 min-h-0 overflow-y-auto bg-[#120f0c] p-4 sm:p-6">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -557,11 +651,11 @@ export const CharacterHubModal: React.FC<CharacterHubModalProps> = ({
         )}
 
         {activeTab === 'inventory' && (
-          <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 bg-[#120f0c] overflow-y-auto lg:overflow-hidden">
+          <div className="flex-1 min-h-0 relative grid grid-cols-1 lg:grid-cols-12 bg-[#120f0c] overflow-hidden">
             {/* Left: Filter Bar + Grouped Tile-by-Tile Inventory Grid */}
-            <div className="lg:col-span-7 flex flex-col min-h-0">
-              <div className="px-4 py-3 flex flex-wrap items-center justify-between gap-2 bg-[#17120e] shrink-0">
-                <div className="flex items-center gap-1 flex-wrap">
+            <div className="lg:col-span-7 flex flex-col min-h-0 overflow-hidden">
+              <div className="px-3 sm:px-4 py-2.5 sm:py-3 flex flex-wrap items-center justify-between gap-2 bg-[#17120e] shrink-0">
+                <div className="flex items-center gap-1 overflow-x-auto no-scrollbar max-w-full">
                   {(
                     [
                       { id: 'ALL', label: 'All' },
@@ -657,6 +751,7 @@ export const CharacterHubModal: React.FC<CharacterHubModalProps> = ({
                                 onClick={() => {
                                   audioService.playUiSound('click');
                                   setSelectedTileKey(entry.key);
+                                  setMobileItemInspectorOpen(true);
                                 }}
                                 title={`${entry.def.name}${entry.isEquipped && entry.equippedSlot ? ` (Equipped · ${SLOT_LABELS[entry.equippedSlot]})` : ''}`}
                                 className={`group rpg-inv-cell aspect-square p-2 flex flex-col items-center justify-between cursor-pointer ${
@@ -724,14 +819,14 @@ export const CharacterHubModal: React.FC<CharacterHubModalProps> = ({
                               </button>
                             );
                           })}
-                          {/* Subtle empty RPG bag slots to complete the grid row cleanly */}
+                          {/* Subtle empty RPG bag slots to complete the grid row cleanly on desktop */}
                           {Array.from({
                             length: Math.max(0, 6 - (group.items.length % 6 || 6)),
                           }).map((_, emptyIdx) => (
                             <div
                               key={`empty-${group.id}-${emptyIdx}`}
                               aria-hidden="true"
-                              className="rpg-inv-cell aspect-square opacity-40 pointer-events-none"
+                              className="hidden md:block rpg-inv-cell aspect-square opacity-40 pointer-events-none"
                             />
                           ))}
                         </div>
@@ -740,13 +835,77 @@ export const CharacterHubModal: React.FC<CharacterHubModalProps> = ({
                   })
                 )}
               </div>
+
+              {/* Mobile Pinned Quick-Inspect Bar when item sheet is closed */}
+              {selectedEntry && selectedDef && !mobileItemInspectorOpen && (
+                <div className="lg:hidden px-3.5 py-2.5 bg-[#1b1612] border-t border-[#e8ce9e]/14 flex items-center justify-between gap-3 shrink-0">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-8 h-8 rounded-lg bg-[#120f0c] flex items-center justify-center shrink-0">
+                      <img
+                        src={assetService.getItemUrl(selectedDef.icon)}
+                        alt={selectedDef.name}
+                        className="w-6 h-6 object-contain"
+                      />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-xs font-serif font-semibold text-[#f4ead5] truncate">
+                        {selectedDef.name}
+                      </div>
+                      <div className="text-[10px] font-mono text-[#9f8f77] truncate">
+                        {selectedDef.rarity} · {selectedDef.value}g
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      audioService.playUiSound('click');
+                      setMobileItemInspectorOpen(true);
+                    }}
+                    className="min-h-[36px] px-3 py-1.5 rounded-lg bg-[#dfb563] hover:bg-[#ecc981] text-[#120f0c] text-xs font-semibold shrink-0 cursor-pointer"
+                  >
+                    Inspect
+                  </button>
+                </div>
+              )}
             </div>
 
-            {/* Right: Item Inspector & Equipped vs. Replacement Comparison */}
+            {/* Right: Item Inspector & Equipped vs. Replacement Comparison (Slide-over sheet on mobile) */}
             <div
               data-testid="inventory-inspector"
-              className="lg:col-span-5 lg:overflow-y-auto p-4 sm:p-5 bg-[#18130f]"
+              className={`${
+                mobileItemInspectorOpen
+                  ? 'flex absolute inset-0 z-30 lg:static'
+                  : 'hidden lg:flex'
+              } lg:col-span-5 flex-col min-h-0 overflow-hidden bg-[#18130f] lg:border-l lg:border-white/[0.06]`}
             >
+              {/* Mobile Back Header */}
+              <div className="lg:hidden px-3.5 py-2.5 bg-[#1e1813] border-b border-white/[0.08] flex items-center justify-between gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    audioService.playUiSound('click');
+                    setMobileItemInspectorOpen(false);
+                  }}
+                  className="min-h-[36px] px-2.5 py-1.5 rounded-lg bg-[#120f0c] hover:bg-[#2a2117] text-xs font-medium text-[#f4ead5] inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <ArrowLeft size={14} className="text-[#dfb563]" />
+                  <span>Back to Bag</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    audioService.playUiSound('click');
+                    setMobileItemInspectorOpen(false);
+                  }}
+                  aria-label="Close Item Details"
+                  className="min-h-[36px] min-w-[36px] rounded-lg bg-[#120f0c] text-[#b6a68d] hover:text-[#f4ead5] inline-flex items-center justify-center cursor-pointer"
+                >
+                  <X size={15} />
+                </button>
+              </div>
+
+              <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5">
               {selectedEntry && selectedDef ? (
                 <div className="flex flex-col h-full justify-between gap-5">
                   <div className="space-y-4">
@@ -987,6 +1146,7 @@ export const CharacterHubModal: React.FC<CharacterHubModalProps> = ({
                   Select an item tile to inspect its stats and compare gear.
                 </div>
               )}
+              </div>
             </div>
           </div>
         )}
@@ -1087,7 +1247,8 @@ export const CharacterHubModal: React.FC<CharacterHubModalProps> = ({
             </div>
           </div>
         )}
-      </div>
+        </motion.div>
+      </motion.div>
 
       {readingLoreItem && (
         <LoreModal
@@ -1096,6 +1257,6 @@ export const CharacterHubModal: React.FC<CharacterHubModalProps> = ({
           onClose={() => setReadingLoreItem(null)}
         />
       )}
-    </div>
+    </motion.div>
   );
 };

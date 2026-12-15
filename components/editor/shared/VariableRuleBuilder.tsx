@@ -13,10 +13,10 @@ import {
   ItemDefinition,
   NarrativeScene,
   QuestDefinition,
-  StoryTreeNode,
   WorldNode,
 } from '../../../types';
 import { NPC_MOOD_PRESETS } from '../../../services/variableEngine';
+import { modService } from '../../../services/modService';
 import { CoercedValueInput } from './DelimitedTextInput';
 import { ENVIRONMENT_THEME_LIST, GENERATED_ASSETS } from '../../../services/assetService';
 import { AMBIENT_CUE_OPTIONS } from '../../../services/ambientAudioConfig';
@@ -61,6 +61,14 @@ const NPC_VAR_KEY_PRESETS = [
 const PLAYER_VAR_KEY_PRESETS = [
   { key: 'gold', label: 'Hero Gold' },
   { key: 'level', label: 'Hero Level' },
+  { key: 'stats.class', label: 'Hero Class' },
+  { key: 'stats.name', label: 'Hero Name' },
+  { key: 'skillPoints', label: 'Skill Points (SP)' },
+  { key: 'stats.unspentStatPoints', label: 'Unspent Stat Points' },
+  { key: 'knownSpells', label: 'Known Spells (Use Contains)' },
+  { key: 'knownAbilities', label: 'Known Combat Skills (Use Contains)' },
+  { key: 'equipment.mainHand', label: 'Equipped Main Hand ID' },
+  { key: 'equipment.body', label: 'Equipped Body Armor ID' },
   { key: 'power', label: 'Hero Power' },
   { key: 'stats.hp', label: 'Hero HP' },
   { key: 'stats.mana', label: 'Hero Mana' },
@@ -259,8 +267,8 @@ export const ConditionListEditor: React.FC<ConditionListEditorProps> = ({
                       <option value="AGENT_TYPE">NPC Card Type</option>
                       <option value="HAS_FACTION">NPC Belongs to Faction</option>
                       <option value="HAS_STORY_FLAG">Has Story Flag</option>
-                      <option value="COMPLETED_STORY_NODE">Completed Story Node</option>
-                      <option value="ACTIVE_STORY_NODE">Active Story Node</option>
+                      <option value="COMPLETED_QUEST">Completed Quest</option>
+                      <option value="ACTIVE_QUEST">Active Quest</option>
                       <option value="MIN_POWER">Min NPC Power</option>
                       <option value="MAX_POWER">Max NPC Power</option>
                       <option value="MIN_LOCATION_STABILITY">Min Location Stability</option>
@@ -387,6 +395,10 @@ interface EffectFieldPreset {
     | 'bool'
     | 'text'
     | 'inventory'
+    | 'equipItem'
+    | 'spell'
+    | 'ability'
+    | 'skillNodeRank'
     | 'buff'
     | 'list'
     | 'image'
@@ -422,6 +434,16 @@ const AGENT_FIELD_PRESETS: EffectFieldPreset[] = [
   { field: 'spawnAtLocation', label: 'Spawn NPC Copy at Location', kind: 'location', defaultOp: 'SET', defaultValue: 'crossroads' },
   { field: 'despawn', label: 'Despawn / Remove NPC from World', kind: 'bool', defaultOp: 'SET', defaultValue: true },
   { field: 'name', label: 'Display Name', kind: 'text', defaultOp: 'SET', defaultValue: '' },
+  { field: 'stats.class', label: 'Hero Class / Title', kind: 'text', defaultOp: 'SET', defaultValue: 'Paladin' },
+  { field: 'level', label: 'Hero Level (Auto-Recalculates Stats)', kind: 'number', defaultOp: 'ADD', defaultValue: 1 },
+  { field: 'skillPoints', label: 'Skill Points (SP)', kind: 'number', defaultOp: 'ADD', defaultValue: 1 },
+  { field: 'stats.unspentStatPoints', label: 'Unspent Stat Points', kind: 'number', defaultOp: 'ADD', defaultValue: 2 },
+  { field: 'skillTreeRanks.__NODE__', label: 'Skill Tree Node Rank', kind: 'skillNodeRank', defaultOp: 'ADD', defaultValue: 1 },
+  { field: 'equipment.mainHand', label: 'Equip Main Hand', kind: 'equipItem', defaultOp: 'SET', defaultValue: 'sword_iron' },
+  { field: 'equipment.offHand', label: 'Equip Off Hand', kind: 'equipItem', defaultOp: 'SET', defaultValue: 'shield_wood' },
+  { field: 'equipment.body', label: 'Equip Armor (Body)', kind: 'equipItem', defaultOp: 'SET', defaultValue: 'armor_leather' },
+  { field: 'equipment.head', label: 'Equip Headgear', kind: 'equipItem', defaultOp: 'SET', defaultValue: '' },
+  { field: 'equipment.accessory', label: 'Equip Accessory', kind: 'equipItem', defaultOp: 'SET', defaultValue: '' },
   { field: 'role', label: 'NPC Role (MERCHANT, GUARD, BOSS...)', kind: 'text', defaultOp: 'SET', defaultValue: 'MERCHANT' },
   { field: 'gold', label: 'Gold', kind: 'number', defaultOp: 'ADD', defaultValue: 20 },
   { field: 'power', label: 'Power', kind: 'number', defaultOp: 'ADD', defaultValue: 1 },
@@ -440,8 +462,8 @@ const AGENT_FIELD_PRESETS: EffectFieldPreset[] = [
   { field: 'activeBuffs', label: 'Temporary Buff / Debuff', kind: 'buff', defaultOp: 'PUSH', defaultValue: { attribute: 'str', amount: 2, duration: 5, name: 'Blessing' } },
   { field: 'factions', label: 'Faction Membership Tag', kind: 'list', defaultOp: 'PUSH', defaultValue: 'KINGDOM' },
   { field: 'questIds', label: 'Quest Tag', kind: 'list', defaultOp: 'PUSH', defaultValue: '' },
-  { field: 'knownSpells', label: 'Known Spell ID', kind: 'list', defaultOp: 'PUSH', defaultValue: 'fire_bolt' },
-  { field: 'knownAbilities', label: 'Known Ability ID', kind: 'list', defaultOp: 'PUSH', defaultValue: '' },
+  { field: 'knownSpells', label: 'Learn / Forget Spell', kind: 'spell', defaultOp: 'PUSH', defaultValue: 'fire_bolt' },
+  { field: 'knownAbilities', label: 'Learn / Forget Combat Skill', kind: 'ability', defaultOp: 'PUSH', defaultValue: 'power_strike' },
   { field: 'dialogues', label: 'NPC Dialogue Lines', kind: 'text', defaultOp: 'SET', defaultValue: '' },
 ];
 
@@ -464,8 +486,6 @@ const WORLD_FIELD_PRESETS: EffectFieldPreset[] = [
 
 const STORY_FIELD_PRESETS: EffectFieldPreset[] = [
   { field: 'storyFlags', label: 'Story Flag', kind: 'list', defaultOp: 'PUSH', defaultValue: 'flag_name' },
-  { field: 'completeNode', label: 'Complete Story Node ID', kind: 'text', defaultOp: 'SET', defaultValue: '' },
-  { field: 'activateNode', label: 'Activate Story Node ID', kind: 'text', defaultOp: 'SET', defaultValue: '' },
 ];
 
 const OP_LABELS: Record<ActionOp, string> = {
@@ -487,7 +507,6 @@ export interface EffectListEditorProps {
   worldNodes?: Record<string, WorldNode>;
   factions?: FactionDefinition[];
   items?: Record<string, ItemDefinition>;
-  storyNodes?: StoryTreeNode[];
   actionsMap?: Record<string, ActionDefinition>;
   narratives?: NarrativeScene[];
   quests?: QuestDefinition[];
@@ -504,7 +523,6 @@ export const EffectListEditor: React.FC<EffectListEditorProps> = ({
   worldNodes = {},
   factions = [],
   items = {},
-  storyNodes = [],
   actionsMap,
   narratives,
   quests,
@@ -516,6 +534,9 @@ export const EffectListEditor: React.FC<EffectListEditorProps> = ({
   const agentList = (Object.values(agents) as Agent[]).filter((a) => a.id !== 'player');
   const nodeList = Object.values(worldNodes) as WorldNode[];
   const itemList = Object.values(items) as ItemDefinition[];
+  const skillTreeNodes = React.useMemo(() => modService.getMergedSkillTree().nodes, []);
+  const spellsList = React.useMemo(() => Object.values(modService.getMergedSpells()), []);
+  const abilitiesList = React.useMemo(() => Object.values(modService.getMergedAbilities()), []);
   const factionList =
     factions.length > 0
       ? factions
@@ -647,6 +668,11 @@ export const EffectListEditor: React.FC<EffectListEditorProps> = ({
     }
     if (preset?.kind === 'attachedOption') return ['PUSH', 'REMOVE', 'SET'];
     if (preset?.kind === 'inventory') return ['ADD', 'REMOVE'];
+    if (preset?.kind === 'equipItem') return ['SET', 'REMOVE'];
+    if (preset?.kind === 'spell' || preset?.kind === 'ability') return ['PUSH', 'REMOVE'];
+    if (preset?.kind === 'skillNodeRank' || field.startsWith('skillTreeRanks.')) {
+      return ['ADD', 'SUB', 'SET'];
+    }
     if (preset?.kind === 'buff') return ['PUSH'];
     if (preset?.kind === 'list') return ['PUSH', 'REMOVE', 'SET'];
     if (field === 'neighbors' || field === 'presentAgentIds') return ['PUSH', 'REMOVE', 'SET'];
@@ -690,7 +716,10 @@ export const EffectListEditor: React.FC<EffectListEditorProps> = ({
         <div className="space-y-2">
           {effects.map((eff, idx) => {
             const presets = getPresetsForTarget(eff.target);
-            const matchedPreset = presets.find((p) => p.field === eff.field);
+            const isSkillRankField = eff.field.startsWith('skillTreeRanks.');
+            const matchedPreset = isSkillRankField
+              ? presets.find((p) => p.kind === 'skillNodeRank')
+              : presets.find((p) => p.field === eff.field);
             const isCustomVarField =
               !matchedPreset &&
               (eff.target === 'TARGET' ||
@@ -862,12 +891,27 @@ export const EffectListEditor: React.FC<EffectListEditorProps> = ({
                         <div className="sm:col-span-5 flex gap-1">
                           <select
                             aria-label="Variable or field"
-                            value={matchedPreset ? matchedPreset.field : '__CUSTOM_VAR__'}
+                            value={
+                              isSkillRankField
+                                ? 'skillTreeRanks.__NODE__'
+                                : matchedPreset
+                                  ? matchedPreset.field
+                                  : '__CUSTOM_VAR__'
+                            }
                             onChange={(e) => {
                               const chosen = e.target.value;
                               if (chosen === '__CUSTOM_VAR__') {
                                 updateEffect(idx, {
                                   field: 'variables.customVar',
+                                  op: 'ADD',
+                                  value: 1,
+                                });
+                                return;
+                              }
+                              if (chosen === 'skillTreeRanks.__NODE__') {
+                                const firstNodeId = skillTreeNodes[0]?.id || 'vanguard_root';
+                                updateEffect(idx, {
+                                  field: `skillTreeRanks.${firstNodeId}`,
                                   op: 'ADD',
                                   value: 1,
                                 });
@@ -881,7 +925,7 @@ export const EffectListEditor: React.FC<EffectListEditorProps> = ({
                               });
                             }}
                             className={`bg-stone-900 text-xs text-amber-300 font-medium border border-stone-700 rounded px-1.5 py-1 ${
-                              isCustomVarField ? 'w-32 shrink-0' : 'flex-1 min-w-0'
+                              isCustomVarField || isSkillRankField ? 'w-32 shrink-0' : 'flex-1 min-w-0'
                             }`}
                           >
                             {presets.map((p) => (
@@ -896,6 +940,22 @@ export const EffectListEditor: React.FC<EffectListEditorProps> = ({
                               <option value="__CUSTOM_VAR__">Custom Var...</option>
                             )}
                           </select>
+                          {isSkillRankField && (
+                            <select
+                              aria-label="Skill tree node"
+                              value={eff.field.slice('skillTreeRanks.'.length)}
+                              onChange={(e) =>
+                                updateEffect(idx, { field: `skillTreeRanks.${e.target.value}` })
+                              }
+                              className="bg-stone-900 text-xs font-mono text-emerald-300 border border-emerald-700/60 rounded px-1.5 py-1 flex-1 min-w-[120px]"
+                            >
+                              {skillTreeNodes.map((node) => (
+                                <option key={node.id} value={node.id}>
+                                  {node.name} ({node.id})
+                                </option>
+                              ))}
+                            </select>
+                          )}
                           {isCustomVarField && (
                             <input
                               type="text"
@@ -1161,23 +1221,66 @@ export const EffectListEditor: React.FC<EffectListEditorProps> = ({
                               placeholder="Turns"
                             />
                           </div>
-                        ) : eff.target === 'STORY' &&
-                          (eff.field === 'completeNode' || eff.field === 'activateNode') &&
-                          storyNodes.length > 0 ? (
+                        ) : matchedPreset?.kind === 'equipItem' ? (
+                          eff.op === 'REMOVE' ? (
+                            <div className="text-[11px] font-mono text-stone-400 px-2 py-1 bg-stone-900/60 rounded border border-stone-800">
+                              Unequips slot
+                            </div>
+                          ) : itemList.length > 0 ? (
+                            <select
+                              aria-label="Equipment item"
+                              value={String(eff.value || '')}
+                              onChange={(e) => updateEffect(idx, { value: e.target.value })}
+                              className="w-full bg-stone-900 text-xs text-amber-200 border border-stone-700 rounded px-2 py-1"
+                            >
+                              <option value="">Select Gear...</option>
+                              {itemList.map((it) => (
+                                <option key={it.id} value={it.id}>
+                                  {it.name} ({it.type})
+                                </option>
+                              ))}
+                            </select>
+                          ) : (
+                            <input
+                              type="text"
+                              aria-label="Equipment item ID"
+                              value={String(eff.value || '')}
+                              onChange={(e) => updateEffect(idx, { value: e.target.value })}
+                              placeholder="item_id"
+                              className="w-full bg-stone-900 text-xs font-mono text-white border border-stone-700 rounded px-2 py-1"
+                            />
+                          )
+                        ) : matchedPreset?.kind === 'spell' ? (
                           <select
-                            aria-label="Story node"
+                            aria-label="Spell ID"
                             value={String(eff.value || '')}
                             onChange={(e) => updateEffect(idx, { value: e.target.value })}
-                            className="w-full bg-stone-900 text-xs text-white border border-stone-700 rounded px-2 py-1"
+                            className="w-full bg-stone-900 text-xs text-sky-200 border border-stone-700 rounded px-2 py-1"
                           >
-                            <option value="">Select Story Node...</option>
-                            {storyNodes.map((sn) => (
-                              <option key={sn.id} value={sn.id}>
-                                {sn.title} ({sn.id})
+                            <option value="">Select Spell...</option>
+                            {spellsList.map((sp) => (
+                              <option key={sp.id} value={sp.id}>
+                                {sp.name} ({sp.id})
                               </option>
                             ))}
                           </select>
-                        ) : matchedPreset?.kind === 'number' || eff.target === 'FACTION' ? (
+                        ) : matchedPreset?.kind === 'ability' ? (
+                          <select
+                            aria-label="Combat skill ID"
+                            value={String(eff.value || '')}
+                            onChange={(e) => updateEffect(idx, { value: e.target.value })}
+                            className="w-full bg-stone-900 text-xs text-amber-200 border border-stone-700 rounded px-2 py-1"
+                          >
+                            <option value="">Select Combat Skill...</option>
+                            {abilitiesList.map((ab) => (
+                              <option key={ab.id} value={ab.id}>
+                                {ab.name} ({ab.id})
+                              </option>
+                            ))}
+                          </select>
+                        ) : matchedPreset?.kind === 'number' ||
+                          matchedPreset?.kind === 'skillNodeRank' ||
+                          eff.target === 'FACTION' ? (
                           <input
                             type="number"
                             step={eff.field === 'ambientConfig.volume' ? '0.05' : '1'}

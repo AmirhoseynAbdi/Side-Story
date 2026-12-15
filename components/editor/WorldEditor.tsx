@@ -678,6 +678,55 @@ export const WorldEditor: React.FC<WorldEditorProps> = ({ onBack, initialSelecte
                     </select>
                   </div>
                 </div>
+
+                <div className="pt-2 border-t border-stone-800/80 space-y-2">
+                  <div className="text-[10px] font-bold text-stone-500 uppercase tracking-wider">
+                    Prologue &amp; Map Access
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="flex items-center gap-2 bg-stone-950 border border-stone-800 rounded px-2.5 py-2 cursor-pointer hover:border-amber-500/40 transition-colors">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(selectedNode.isPrologueZone)}
+                        onChange={e =>
+                          updateSelectedNode({
+                            isPrologueZone: e.target.checked,
+                            isLocked: e.target.checked ? false : selectedNode.isLocked,
+                          })
+                        }
+                        className="accent-amber-500"
+                      />
+                      <span className="text-[11px] font-bold text-amber-200">Prologue Zone</span>
+                    </label>
+                    <label className="flex items-center gap-2 bg-stone-950 border border-stone-800 rounded px-2.5 py-2 cursor-pointer hover:border-stone-600 transition-colors">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(selectedNode.isLocked)}
+                        onChange={e =>
+                          updateSelectedNode({
+                            isLocked: e.target.checked,
+                            isPrologueZone: e.target.checked ? false : selectedNode.isPrologueZone,
+                          })
+                        }
+                        className="accent-amber-500"
+                      />
+                      <span className="text-[11px] font-bold text-stone-300">Start Sealed</span>
+                    </label>
+                  </div>
+                  {selectedNode.isLocked && (
+                    <div>
+                      <label className="block text-[10px] font-bold text-stone-500 uppercase mb-1">
+                        Sealed Reason (Shown on Map)
+                      </label>
+                      <input
+                        value={selectedNode.lockReason || ''}
+                        onChange={e => updateSelectedNode({ lockReason: e.target.value })}
+                        placeholder="e.g. Sealed until the Ashen Border Prologue is complete."
+                        className="w-full bg-stone-950 border border-stone-700 rounded p-2 text-xs text-stone-200 focus:border-rpg-gold outline-none"
+                      />
+                    </div>
+                  )}
+                </div>
               </div>
 
               {/* Environment Theme & Optional Custom Background Override */}
@@ -751,11 +800,11 @@ export const WorldEditor: React.FC<WorldEditorProps> = ({ onBack, initialSelecte
                 return (
                   <div
                     data-testid="ambient-sound-editor"
-                    className="bg-[#0b0d0e] border border-white/10 rounded-xl p-3 space-y-3"
+                    className="bg-[#120f0c] border border-white/10 rounded-xl p-3 space-y-3"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5">
-                        <Volume2 size={13} className="text-[#d9b664]" />
+                        <Volume2 size={13} className="text-[#dfb563]" />
                         <span className="text-[10px] font-semibold uppercase tracking-widest text-stone-400">
                           Ambient Soundscape
                         </span>
@@ -771,7 +820,7 @@ export const WorldEditor: React.FC<WorldEditorProps> = ({ onBack, initialSelecte
                             selectedVolume
                           )
                         }
-                        className="px-2 py-0.5 rounded bg-[#16191e] hover:bg-[#1e2229] disabled:opacity-40 border border-white/10 text-[10px] font-semibold text-[#d9b664] transition-colors cursor-pointer"
+                        className="px-2 py-0.5 rounded bg-[#241d17] hover:bg-[#1e2229] disabled:opacity-40 border border-white/10 text-[10px] font-semibold text-[#dfb563] transition-colors cursor-pointer"
                         title="Play one natural sound cue now"
                       >
                         Preview
@@ -794,7 +843,7 @@ export const WorldEditor: React.FC<WorldEditorProps> = ({ onBack, initialSelecte
                             cueId: e.target.value as AmbientSoundCueId,
                           })
                         }
-                        className="w-full bg-[#111316] border border-white/10 focus:border-[#d9b664] rounded-lg p-2 text-xs text-stone-200 outline-none"
+                        className="w-full bg-[#1b1612] border border-white/10 focus:border-[#dfb563] rounded-lg p-2 text-xs text-stone-200 outline-none"
                       >
                         {AMBIENT_CUE_OPTIONS.map(opt => (
                           <option key={opt.id} value={opt.id}>
@@ -821,7 +870,7 @@ export const WorldEditor: React.FC<WorldEditorProps> = ({ onBack, initialSelecte
                                 : '6–12s'}
                             </span>
                           </div>
-                          <div className="grid grid-cols-3 gap-1.5 bg-[#111316] p-1 rounded-lg border border-white/8">
+                          <div className="grid grid-cols-3 gap-1.5 bg-[#1b1612] p-1 rounded-lg border border-white/8">
                             {(
                               [
                                 { id: 'sparse', label: 'Rare' },
@@ -836,7 +885,7 @@ export const WorldEditor: React.FC<WorldEditorProps> = ({ onBack, initialSelecte
                                 onClick={() => updateAmbientConfig({ cadence: opt.id })}
                                 className={`py-1 rounded text-[11px] font-medium transition-colors cursor-pointer ${
                                   selectedCadence === opt.id
-                                    ? 'bg-[#d9b664] text-[#0b0d0e] font-semibold'
+                                    ? 'bg-[#dfb563] text-[#120f0c] font-semibold'
                                     : 'text-stone-400 hover:text-stone-200'
                                 }`}
                               >
@@ -871,7 +920,7 @@ export const WorldEditor: React.FC<WorldEditorProps> = ({ onBack, initialSelecte
                                 volume: Number(e.target.value) / 100,
                               })
                             }
-                            className="w-full accent-[#d9b664] cursor-pointer"
+                            className="w-full accent-[#dfb563] cursor-pointer"
                           />
                         </div>
                       </>

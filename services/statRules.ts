@@ -171,10 +171,12 @@ export const getNextLevelXpThreshold = (level: number): number => {
 
 export const processXpAndLevelUps = (
   agent: Agent,
-  gainedXp: number
-): { updatedAgent: Agent; levelsGained: number; pointsGained: number } => {
+  gainedXp: number,
+  skillPointsPerLevel: number = 1
+): { updatedAgent: Agent; levelsGained: number; pointsGained: number; skillPointsGained: number } => {
   const updated = JSON.parse(JSON.stringify(agent)) as Agent;
   const safeGain = Math.max(0, Math.floor(gainedXp || 0));
+  const safeSkillPtsPerLevel = Math.max(0, Math.floor(skillPointsPerLevel));
   updated.stats.xp = Math.max(0, (updated.stats.xp || 0) + safeGain);
   if (!updated.stats.maxXp || updated.stats.maxXp <= 0) {
     updated.stats.maxXp = getNextLevelXpThreshold(updated.stats.level || 1);
@@ -182,6 +184,7 @@ export const processXpAndLevelUps = (
 
   let levelsGained = 0;
   let pointsGained = 0;
+  let skillPointsGained = 0;
 
   while (updated.stats.xp >= updated.stats.maxXp) {
     updated.stats.xp -= updated.stats.maxXp;
@@ -189,11 +192,13 @@ export const processXpAndLevelUps = (
     updated.level = updated.stats.level;
     updated.stats.maxXp = getNextLevelXpThreshold(updated.stats.level);
     updated.stats.unspentStatPoints = (updated.stats.unspentStatPoints || 0) + STAT_POINTS_PER_LEVEL;
+    updated.skillPoints = (updated.skillPoints || 0) + safeSkillPtsPerLevel;
     levelsGained += 1;
     pointsGained += STAT_POINTS_PER_LEVEL;
+    skillPointsGained += safeSkillPtsPerLevel;
   }
 
-  return { updatedAgent: updated, levelsGained, pointsGained };
+  return { updatedAgent: updated, levelsGained, pointsGained, skillPointsGained };
 };
 
 export const applyStatUpgrade = (

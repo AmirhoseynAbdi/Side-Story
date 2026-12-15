@@ -1,5 +1,5 @@
 
-import { Agent, Attribute, CharacterStats, EquipmentSlot } from '../types';
+import { Agent, Attribute, CharacterStats, EquipmentSlot, SkillTreeConfig } from '../types';
 import { ITEM_DEFINITIONS } from '../static/itemData';
 import {
   FIXED_ACTIONS_PER_TURN,
@@ -9,6 +9,7 @@ import {
   getTurnStaminaRegen,
   processXpAndLevelUps,
 } from './statRules';
+import { getActiveSkillTreeConfig, getSkillTreeDerivedBonuses } from './skillTreeService';
 
 export const statService = {
   /**
@@ -17,12 +18,17 @@ export const statService = {
    */
   recalculateDerivedStats: (
     agent: Agent,
-    itemRegistry: Record<string, { bonuses?: Partial<CharacterStats> }> = ITEM_DEFINITIONS
+    itemRegistry: Record<string, { bonuses?: Partial<CharacterStats> }> = ITEM_DEFINITIONS,
+    skillTree?: SkillTreeConfig
   ): Agent => {
     const updatedAgent = JSON.parse(JSON.stringify(agent)) as Agent;
     const { stats, equipment } = updatedAgent;
+    const skillBonuses =
+      updatedAgent.type === 'PLAYER'
+        ? getSkillTreeDerivedBonuses(updatedAgent, skillTree || getActiveSkillTreeConfig())
+        : { maxHp: 0, maxMana: 0, maxStamina: 0, ac: 0 };
 
-    // 1. Armor Class (AC): Base 10 + DEX Mod + ArmorBonuses
+    // 1. Armor Class (AC): Base 10 + DEX Mod + ArmorBonuses + Skill Tree
     let armorAc = 0;
 
     if (equipment) {
@@ -35,10 +41,10 @@ export const statService = {
     }
 
     const dexMod = getAttributeMod(stats.dex);
-    updatedAgent.stats.ac = 10 + dexMod + armorAc;
+    updatedAgent.stats.ac = 10 + dexMod + armorAc + skillBonuses.ac;
 
-    // 2. Max HP (CON): 12 + (Level * 4) + (CON * 2) + Gear
-    let calculatedMaxHp = 12 + (stats.level * 4) + (stats.con * 2);
+    // 2. Max HP (CON): 12 + (Level * 4) + (CON * 2) + Gear + Skill Tree
+    let calculatedMaxHp = 12 + (stats.level * 4) + (stats.con * 2) + skillBonuses.maxHp;
 
     if (equipment) {
         Object.values(equipment).forEach(id => {
@@ -59,8 +65,8 @@ export const statService = {
 
     updatedAgent.stats.hp = Math.min(updatedAgent.stats.hp, updatedAgent.stats.maxHp);
 
-    // 3. Max Mana (INT): 10 + (Level * 2) + (INT * 2) + Gear
-    let calculatedMaxMana = 10 + (stats.level * 2) + (stats.int * 2);
+    // 3. Max Mana (INT): 10 + (Level * 2) + (INT * 2) + Gear + Skill Tree
+    let calculatedMaxMana = 10 + (stats.level * 2) + (stats.int * 2) + skillBonuses.maxMana;
 
     if (equipment) {
         Object.values(equipment).forEach(id => {
@@ -79,8 +85,8 @@ export const statService = {
 
     updatedAgent.stats.mana = Math.min(updatedAgent.stats.mana, updatedAgent.stats.maxMana);
 
-    // 4. Max Stamina (STR): 4 + floor(STR / 2) + Level + Gear
-    let calculatedMaxStamina = 4 + Math.floor(stats.str / 2) + (stats.level || 1);
+    // 4. Max Stamina (STR): 4 + floor(STR / 2) + Level + Gear + Skill Tree
+    let calculatedMaxStamina = 4 + Math.floor(stats.str / 2) + (stats.level || 1) + skillBonuses.maxStamina;
 
     if (equipment) {
         Object.values(equipment).forEach(id => {
@@ -188,15 +194,29 @@ export const statService = {
    * Grants XP, resolves any level-ups (incrementing unspentStatPoints),
    * recalculates derived stats, and restores vitals on level-up.
    */
-  grantXp: (agent: Agent, gainedXp: number): { updatedAgent: Agent; levelsGained: number; pointsGained: number } => {
-      const { updatedAgent, levelsGained, pointsGained } = processXpAndLevelUps(agent, gainedXp);
-      const recalculated = statService.recalculateDerivedStats(updatedAgent);
+  grantXp: (
+    agent: Agent,
+    gainedXp: number,
+    options?: { skillTree?: SkillTreeConfig; itemRegistry?: Record<string, { bonuses?: Partial<CharacterStats> }> }
+  ): { updatedAgent: Agent; levelsGained: number; pointsGained: number; skillPointsGained: number } => {
+      const activeTree = options?.skillTree || getActiveSkillTreeConfig();
+      const pointsPerLevel = activeTree.allowSkillPointUpgrade ? activeTree.pointsPerLevel : 0;
+      const { updatedAgent, levelsGained, pointsGained, skillPointsGained } = processXpAndLevelUps(
+        agent,
+        gainedXp,
+        pointsPerLevel
+      );
+      const recalculated = statService.recalculateDerivedStats(
+        updatedAgent,
+        options?.itemRegistry || ITEM_DEFINITIONS,
+        activeTree
+      );
       if (levelsGained > 0) {
           recalculated.stats.hp = recalculated.stats.maxHp;
           recalculated.stats.mana = recalculated.stats.maxMana;
           recalculated.stats.stamina = recalculated.stats.maxStamina;
       }
-      return { updatedAgent: recalculated, levelsGained, pointsGained };
+      return { updatedAgent: recalculated, levelsGained, pointsGained, skillPointsGained };
   },
 
   /**

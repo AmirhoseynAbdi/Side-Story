@@ -15,7 +15,6 @@ export const DESIGNED_DATA_KEYS: ReadonlyArray<keyof ModStorageData> = [
   'mobs',
   'spawnTable',
   'quests',
-  'storyNodes',
   'factions',
   'narratives',
   'events',
@@ -23,9 +22,12 @@ export const DESIGNED_DATA_KEYS: ReadonlyArray<keyof ModStorageData> = [
   'items',
   'spells',
   'abilities',
+  'recipes',
   'heroClasses',
   'heroOrigins',
   'characterCreatorConfig',
+  'introConfig',
+  'skillTree',
   'customBackgrounds',
   'customAudioAssets',
   'customMapImage',
@@ -36,7 +38,6 @@ export interface StoryPackEntityCounts {
   locations: number;
   quests: number;
   narratives: number;
-  storyNodes: number;
   factions: number;
   agents: number;
   mobs: number;
@@ -45,6 +46,7 @@ export interface StoryPackEntityCounts {
   items: number;
   spells: number;
   abilities: number;
+  recipes?: number;
   customBackgrounds: number;
   customAudioAssets: number;
   total: number;
@@ -189,7 +191,6 @@ export function countDesignedEntities(
       : 0;
   const quests = Array.isArray(safe.quests) ? safe.quests.length : 0;
   const narratives = Array.isArray(safe.narratives) ? safe.narratives.length : 0;
-  const storyNodes = Array.isArray(safe.storyNodes) ? safe.storyNodes.length : 0;
   const factions = Array.isArray(safe.factions) ? safe.factions.length : 0;
   const agents = Array.isArray(safe.agents)
     ? safe.agents.filter((a) => a && a.id !== 'player').length
@@ -203,6 +204,7 @@ export function countDesignedEntities(
   const items = Array.isArray(safe.items) ? safe.items.length : 0;
   const spells = Array.isArray(safe.spells) ? safe.spells.length : 0;
   const abilities = Array.isArray(safe.abilities) ? safe.abilities.length : 0;
+  const recipes = Array.isArray(safe.recipes) ? safe.recipes.length : 0;
   const customBackgrounds = Array.isArray(safe.customBackgrounds)
     ? safe.customBackgrounds.length
     : 0;
@@ -214,7 +216,6 @@ export function countDesignedEntities(
     locations +
     quests +
     narratives +
-    storyNodes +
     factions +
     agents +
     mobs +
@@ -223,6 +224,7 @@ export function countDesignedEntities(
     items +
     spells +
     abilities +
+    recipes +
     customBackgrounds +
     customAudioAssets;
 
@@ -230,7 +232,6 @@ export function countDesignedEntities(
     locations,
     quests,
     narratives,
-    storyNodes,
     factions,
     agents,
     mobs,
@@ -239,6 +240,7 @@ export function countDesignedEntities(
     items,
     spells,
     abilities,
+    recipes,
     customBackgrounds,
     customAudioAssets,
     total,

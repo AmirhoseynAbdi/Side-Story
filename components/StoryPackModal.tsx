@@ -40,7 +40,6 @@ import {
   FileArchive,
   FileJson,
   Film,
-  GitBranch,
   Globe,
   Image as ImageIcon,
   Loader2,
@@ -500,7 +499,6 @@ export const StoryPackModal: React.FC<StoryPackModalProps> = ({
     { label: 'Locations', value: exportCounts.locations, icon: <MapPin size={11} /> },
     { label: 'Quests', value: exportCounts.quests, icon: <ScrollText size={11} /> },
     { label: 'Narratives', value: exportCounts.narratives, icon: <Film size={11} /> },
-    { label: 'Story Tree', value: exportCounts.storyNodes, icon: <GitBranch size={11} /> },
     { label: 'Factions', value: exportCounts.factions, icon: <Shield size={11} /> },
     { label: 'NPCs & Cards', value: exportCounts.agents, icon: <Users size={11} /> },
     { label: 'Bestiary', value: exportCounts.mobs, icon: <Skull size={11} /> },
@@ -1236,7 +1234,6 @@ export const StoryPackModal: React.FC<StoryPackModalProps> = ({
                       <span>{preview.counts.locations} Locations</span>
                       <span>{preview.counts.quests} Quests</span>
                       <span>{preview.counts.narratives} Narratives</span>
-                      <span>{preview.counts.storyNodes} Story Nodes</span>
                       <span>{preview.counts.factions} Factions</span>
                       <span>{preview.counts.agents} NPCs/Cards</span>
                       <span>{preview.counts.items} Items</span>

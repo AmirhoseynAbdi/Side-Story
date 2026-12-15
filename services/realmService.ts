@@ -5,13 +5,325 @@ import {
   QuestDefinition,
   RealmChronicleCategory,
   RealmChronicleEntry,
-  StoryTreeState,
   StoryWorldChange,
   WorldNode,
 } from '../types';
-import { applyStoryWorldChanges } from './storyTreeService';
+import { ITEM_DEFINITIONS } from '../static/itemData';
 
 export const MAX_CHRONICLE_ENTRIES = 80;
+
+export const DEFAULT_RUINED_AGENT_IDS = [
+  'npc_ruin_survivor',
+  'npc_ash_scavenger',
+  'mob_ash_looter',
+];
+
+export interface StoryWorldMutationOptions {
+  deadAgentIds?: string[];
+  destroyedFactionIds?: string[];
+  factions?: FactionDefinition[];
+}
+
+export interface StoryWorldMutationResult {
+  agents: Record<string, Agent>;
+  worldNodes: Record<string, WorldNode>;
+  deadAgentIds: string[];
+  destroyedFactionIds: string[];
+  destroyedLocationIds: string[];
+  impactNotes: string[];
+  logs: string[];
+  xpGranted: number;
+}
+
+export function applyStoryWorldChanges(
+  changes: StoryWorldChange[],
+  agents: Record<string, Agent>,
+  worldNodes: Record<string, WorldNode>,
+  playerAgentId: string,
+  options?: StoryWorldMutationOptions
+): StoryWorldMutationResult {
+  const nextAgents: Record<string, Agent> = { ...agents };
+  const nextWorldNodes: Record<string, WorldNode> = { ...worldNodes };
+  const deadSet = new Set<string>(options?.deadAgentIds || []);
+  const destroyedFactionsSet = new Set<string>(
+    (options?.destroyedFactionIds || []).map((f) => f.toUpperCase())
+  );
+  const destroyedLocationIds: string[] = [];
+  const impactNotes: string[] = [];
+  const logs: string[] = [];
+  let xpGranted = 0;
+
+  // Preserve any already-dead agents inside deadSet
+  Object.values(nextAgents).forEach((ag) => {
+    if (ag?.isDead) deadSet.add(ag.id);
+  });
+
+  const cloneAgent = (id: string): Agent | null => {
+    const existing = nextAgents[id];
+    if (!existing) return null;
+    const copy = JSON.parse(JSON.stringify(existing)) as Agent;
+    nextAgents[id] = copy;
+    return copy;
+  };
+
+  const purgeAgentFromAllNodes = (agentId: string) => {
+    Object.keys(nextWorldNodes).forEach((nodeId) => {
+      const node = nextWorldNodes[nodeId];
+      if (!node) return;
+      const filtered = (node.presentAgentIds || []).filter(
+        (id) => id !== agentId && !id.startsWith(`${agentId}_`)
+      );
+      if (filtered.length !== (node.presentAgentIds || []).length) {
+        nextWorldNodes[nodeId] = {
+          ...node,
+          presentAgentIds: filtered,
+        };
+      }
+    });
+  };
+
+  const killAgentById = (agentId: string, causeOfDeath?: string): Agent | null => {
+    if (!agentId || agentId === playerAgentId) return null;
+    deadSet.add(agentId);
+    const target = cloneAgent(agentId);
+    if (target) {
+      target.isDead = true;
+      target.causeOfDeath = causeOfDeath || target.causeOfDeath || 'Perished in the wars of Tymeria.';
+      target.locationId = '';
+      target.stats = {
+        ...target.stats,
+        hp: 0,
+      };
+    }
+    purgeAgentFromAllNodes(agentId);
+    return target;
+  };
+
+  const knownFactionIds = (options?.factions || []).map((f) => f.id);
+
+  for (const change of changes) {
+    if (change.kind === 'LOCATION_MUTATION' && change.locationId && nextWorldNodes[change.locationId]) {
+      const prevLoc = nextWorldNodes[change.locationId];
+      const nextStability =
+        typeof change.stabilityDelta === 'number'
+          ? Math.max(0, Math.min(100, (prevLoc.stability || 0) + change.stabilityDelta))
+          : prevLoc.stability;
+      nextWorldNodes[change.locationId] = {
+        ...prevLoc,
+        stability: prevLoc.isDestroyed ? 0 : nextStability,
+        controllingFaction: prevLoc.isDestroyed
+          ? 'NONE'
+          : (change.controllingFaction ?? prevLoc.controllingFaction),
+        isUnderSiege: prevLoc.isDestroyed
+          ? false
+          : (typeof change.isUnderSiege === 'boolean' ? change.isUnderSiege : prevLoc.isUnderSiege),
+      };
+      logs.push(`World Shift · ${change.summary}`);
+      impactNotes.push(change.summary);
+    } else if (change.kind === 'DESTROY_LOCATION' && change.locationId && nextWorldNodes[change.locationId]) {
+      const locId = change.locationId;
+      const prevLoc = nextWorldNodes[locId];
+      const ruinedName = change.ruinedName || prevLoc.ruinedName || `Ruins of ${prevLoc.name}`;
+      const ruinedDescription =
+        change.ruinedDescription ||
+        prevLoc.ruinedDescription ||
+        `Nothing remains of ${prevLoc.name} save blackened foundations, drifting ash, and desperate survivors picking through the embers.`;
+
+      // Permanently kill explicit casualties first
+      const casualties = change.casualtyAgentIds || [];
+      casualties.forEach((cid) => {
+        const fallen = killAgentById(cid, change.causeOfDeath || `Slain during the fall of ${prevLoc.name}.`);
+        if (fallen) {
+          impactNotes.push(`Slain: ${fallen.name}`);
+        }
+      });
+
+      // Build replacement ruined deck (keep player if standing here + survivors/scavengers/looters)
+      const desiredRuinedIds =
+        change.ruinedAgentIds && change.ruinedAgentIds.length > 0
+          ? change.ruinedAgentIds
+          : prevLoc.ruinedAgentIds && prevLoc.ruinedAgentIds.length > 0
+            ? prevLoc.ruinedAgentIds
+            : DEFAULT_RUINED_AGENT_IDS;
+
+      const nextPresent: string[] = [];
+      if ((prevLoc.presentAgentIds || []).includes(playerAgentId)) {
+        nextPresent.push(playerAgentId);
+      }
+
+      // Displace surviving pre-war residents from this ruined node
+      (prevLoc.presentAgentIds || []).forEach((residentId) => {
+        if (residentId === playerAgentId || desiredRuinedIds.includes(residentId)) return;
+        const resident = nextAgents[residentId];
+        if (resident && !resident.isDead && resident.locationId === locId) {
+          const displaced = cloneAgent(residentId);
+          if (displaced) {
+            displaced.locationId = '';
+          }
+        }
+      });
+
+      // Populate ruined survivors / scavengers / looters
+      desiredRuinedIds.forEach((rid) => {
+        if (deadSet.has(rid)) return;
+        const candidate = cloneAgent(rid);
+        if (candidate && !candidate.isDead) {
+          candidate.locationId = locId;
+          if (candidate.stats.hp <= 0) {
+            candidate.stats = { ...candidate.stats, hp: candidate.stats.maxHp || 20 };
+          }
+          if (!nextPresent.includes(rid)) {
+            nextPresent.push(rid);
+          }
+        }
+      });
+
+      nextWorldNodes[locId] = {
+        ...prevLoc,
+        name: ruinedName,
+        description: ruinedDescription,
+        isDestroyed: true,
+        isUnderSiege: false,
+        stability: 0,
+        controllingFaction: 'NONE',
+        associatedAgentId: undefined,
+        destroyedSummary: change.summary,
+        environmentTheme: change.ruinedTheme || 'dungeon',
+        presentAgentIds: nextPresent,
+      };
+      destroyedLocationIds.push(locId);
+      logs.push(`Location Destroyed · ${change.summary}`);
+      impactNotes.push(`Razed: ${prevLoc.name} → ${ruinedName}`);
+    } else if (change.kind === 'KILL_AGENT' && change.agentId) {
+      const fallen = killAgentById(change.agentId, change.causeOfDeath || change.summary);
+      const label = fallen?.name || change.agentId;
+      logs.push(`Character Slain · ${change.summary}`);
+      impactNotes.push(`Slain: ${label}`);
+    } else if (change.kind === 'DESTROY_FACTION' && change.factionId) {
+      const canonicalFaction = resolveCanonicalFactionId(change.factionId, knownFactionIds) || change.factionId.toUpperCase();
+      destroyedFactionsSet.add(canonicalFaction);
+      destroyedFactionsSet.add(change.factionId.toUpperCase());
+
+      // Strip faction control from all territories and shake local stability
+      Object.keys(nextWorldNodes).forEach((nodeId) => {
+        const node = nextWorldNodes[nodeId];
+        if (!node) return;
+        const nodeCtrl = resolveCanonicalFactionId(node.controllingFaction, knownFactionIds) || (node.controllingFaction || '').toUpperCase();
+        if (nodeCtrl === canonicalFaction || (node.controllingFaction || '').toUpperCase() === change.factionId!.toUpperCase()) {
+          nextWorldNodes[nodeId] = {
+            ...node,
+            controllingFaction: 'NONE',
+            stability: node.isDestroyed ? 0 : Math.max(15, (node.stability ?? 50) - 20),
+          };
+        }
+      });
+      const factionLabel = options?.factions?.find((f) => f.id.toUpperCase() === canonicalFaction)?.name || canonicalFaction;
+      logs.push(`Faction Shattered · ${change.summary}`);
+      impactNotes.push(`Shattered: ${factionLabel}`);
+    } else if (change.kind === 'AGENT_DIALOGUE' && change.agentId && change.dialogues?.length) {
+      if (!deadSet.has(change.agentId)) {
+        const target = cloneAgent(change.agentId);
+        if (target && !target.isDead) {
+          target.dialogues = change.dialogues.map((d) => d.trim()).filter(Boolean);
+          logs.push(`NPC Update · ${change.summary}`);
+          impactNotes.push(change.summary);
+        }
+      }
+    } else if (change.kind === 'PLAYER_FACTION' && change.faction) {
+      const player = cloneAgent(playerAgentId);
+      if (player) {
+        const factions = Array.isArray(player.factions) ? [...player.factions] : [];
+        if (!factions.includes(change.faction)) {
+          factions.push(change.faction);
+          player.factions = factions;
+        }
+        logs.push(`Allegiance · ${change.summary}`);
+        impactNotes.push(change.summary);
+      }
+    } else if (change.kind === 'PLAYER_ITEM' && change.itemId) {
+      const player = cloneAgent(playerAgentId);
+      if (player) {
+        const qty = change.quantity ?? 1;
+        const def = ITEM_DEFINITIONS[change.itemId];
+        const inv = Array.isArray(player.inventory) ? [...player.inventory] : [];
+        const existing = inv.find((i) => i.itemId === change.itemId);
+        if (existing && def?.stackable) {
+          existing.quantity += qty;
+        } else {
+          inv.push({ itemId: change.itemId, quantity: qty });
+        }
+        player.inventory = inv;
+        logs.push(`Acquired · ${change.summary}`);
+        impactNotes.push(change.summary);
+      }
+    } else if (change.kind === 'PLAYER_RESOURCE') {
+      const player = cloneAgent(playerAgentId);
+      if (player) {
+        if (typeof change.goldDelta === 'number') {
+          player.gold = Math.max(0, (player.gold || 0) + change.goldDelta);
+        }
+        if (typeof change.xpDelta === 'number' && change.xpDelta > 0) {
+          xpGranted += change.xpDelta;
+        }
+        logs.push(`Reward · ${change.summary}`);
+        impactNotes.push(change.summary);
+      }
+    } else if (change.kind === 'UNLOCK_LOCATION') {
+      const targetId = (change.locationId || '').trim();
+      if (!targetId || targetId.toUpperCase() === 'ALL') {
+        let unlockedCount = 0;
+        Object.keys(nextWorldNodes).forEach((nodeId) => {
+          const node = nextWorldNodes[nodeId];
+          if (node?.isLocked) {
+            nextWorldNodes[nodeId] = {
+              ...node,
+              isLocked: false,
+              lockReason: undefined,
+            };
+            unlockedCount += 1;
+          }
+        });
+        const label =
+          change.summary ||
+          (unlockedCount > 0
+            ? `Realm Unlocked · ${unlockedCount} new regions and roads opened`
+            : 'All Realm Roads Open');
+        logs.push(`World Unlocked · ${label}`);
+        impactNotes.push(label);
+      } else if (nextWorldNodes[targetId]) {
+        nextWorldNodes[targetId] = {
+          ...nextWorldNodes[targetId],
+          isLocked: false,
+          lockReason: undefined,
+        };
+        const label = change.summary || `${nextWorldNodes[targetId].name} Unlocked`;
+        logs.push(`Road Opened · ${label}`);
+        impactNotes.push(label);
+      }
+    } else if (change.kind === 'LOCK_LOCATION' && change.locationId && nextWorldNodes[change.locationId]) {
+      const prevLoc = nextWorldNodes[change.locationId];
+      nextWorldNodes[change.locationId] = {
+        ...prevLoc,
+        isLocked: true,
+        lockReason: change.lockReason || prevLoc.lockReason || 'Sealed by recent events.',
+      };
+      const label = change.summary || `${prevLoc.name} Sealed`;
+      logs.push(`Road Sealed · ${label}`);
+      impactNotes.push(label);
+    }
+  }
+
+  return {
+    agents: nextAgents,
+    worldNodes: nextWorldNodes,
+    deadAgentIds: Array.from(deadSet),
+    destroyedFactionIds: Array.from(destroyedFactionsSet),
+    destroyedLocationIds,
+    impactNotes: Array.from(new Set(impactNotes)),
+    logs,
+    xpGranted,
+  };
+}
 
 export function clampStanding(value: number): number {
   return Math.max(-100, Math.min(100, Math.round(value)));
@@ -60,7 +372,7 @@ export function createInitialRealmChronicle(): RealmChronicleEntry[] {
       summary:
         'Reports of Iron Horde warbands massing beyond the northern gate reach the Crossroads. The Crown, Oakhaven Syndicate, and Ironhold clans await decisive leadership.',
       locationId: 'crossroads',
-      impactNotes: ['Campaign Begun', 'Realm Focus Tree Unlocked'],
+      impactNotes: ['Campaign Begun', 'Quests Await in the Deck'],
     },
   ];
 }
@@ -132,6 +444,7 @@ export interface RealmPulseSummary {
   averageStability: number;
   besiegedLocations: WorldNode[];
   contestedLocations: WorldNode[];
+  destroyedLocations: WorldNode[];
   territoryCounts: Record<string, number>;
   activeTensions: Array<{
     factionA: FactionDefinition;
@@ -169,15 +482,18 @@ export function resolveCanonicalFactionId(
 export function computeRealmPulse(
   worldNodes: Record<string, WorldNode>,
   factions: FactionDefinition[],
-  standings: Record<string, number>
+  standings: Record<string, number>,
+  destroyedFactionIds: string[] = []
 ): RealmPulseSummary {
   const nodes = Object.values(worldNodes);
   const count = Math.max(1, nodes.length);
-  const totalStability = nodes.reduce((sum, n) => sum + (n.stability ?? 50), 0);
+  const totalStability = nodes.reduce((sum, n) => sum + (n.isDestroyed ? 0 : (n.stability ?? 50)), 0);
+  const destroyedFactionSet = new Set(destroyedFactionIds.map((f) => f.toUpperCase()));
 
-  const besiegedLocations = nodes.filter((n) => Boolean(n.isUnderSiege));
+  const destroyedLocations = nodes.filter((n) => Boolean(n.isDestroyed));
+  const besiegedLocations = nodes.filter((n) => Boolean(n.isUnderSiege) && !n.isDestroyed);
   const contestedLocations = nodes.filter(
-    (n) => Boolean(n.isUnderSiege) || (n.stability ?? 50) <= 50
+    (n) => !n.isDestroyed && (Boolean(n.isUnderSiege) || (n.stability ?? 50) <= 50)
   );
 
   const territoryCounts: Record<string, number> = {};
@@ -186,7 +502,9 @@ export function computeRealmPulse(
     territoryCounts[f.id] = 0;
   });
   nodes.forEach((n) => {
+    if (n.isDestroyed) return;
     const ctrl = resolveCanonicalFactionId(n.controllingFaction, knownIds);
+    if (ctrl && destroyedFactionSet.has(ctrl.toUpperCase())) return;
     if (ctrl in territoryCounts) {
       territoryCounts[ctrl] += 1;
     } else if (ctrl) {
@@ -198,7 +516,9 @@ export function computeRealmPulse(
   const activeTensions: RealmPulseSummary['activeTensions'] = [];
 
   factions.forEach((fA) => {
+    if (destroyedFactionSet.has(fA.id.toUpperCase())) return;
     (fA.rivalFactionIds || []).forEach((rivalId) => {
+      if (destroyedFactionSet.has(rivalId.toUpperCase())) return;
       const fB = factions.find((f) => f.id === rivalId);
       if (!fB) return;
       const key = [fA.id, fB.id].sort().join('__');
@@ -225,6 +545,7 @@ export function computeRealmPulse(
     averageStability: Math.round(totalStability / count),
     besiegedLocations,
     contestedLocations,
+    destroyedLocations,
     territoryCounts,
     activeTensions,
   };
@@ -257,6 +578,7 @@ export function simulateWorldTurnTick(
   const chronicleEntries: RealmChronicleEntry[] = [];
 
   Object.values(nextNodes).forEach((node) => {
+    if (node.isDestroyed) return;
     // Besieged or hostile warlord strongholds destabilize direct neighbors (-2% stability)
     const isRaiderStronghold =
       Boolean(node.isUnderSiege) ||
@@ -265,7 +587,7 @@ export function simulateWorldTurnTick(
     if (isRaiderStronghold) {
       (node.neighbors || []).forEach((neighborId) => {
         const neighbor = nextNodes[neighborId];
-        if (!neighbor || (neighbor.stability ?? 50) <= 15) return;
+        if (!neighbor || neighbor.isDestroyed || (neighbor.stability ?? 50) <= 15) return;
         const prevStability = worldNodes[neighborId]?.stability ?? neighbor.stability ?? 50;
         const nextStability = Math.max(10, (neighbor.stability ?? 50) - 2);
         neighbor.stability = nextStability;
@@ -351,37 +673,47 @@ export function applyFactionChangesFromWorldChanges(
 export interface QuestWorldImpactResult {
   worldNodes: Record<string, WorldNode>;
   agents: Record<string, Agent>;
-  storyTreeState: StoryTreeState;
+  storyFlags: string[];
   factionStandings: Record<string, number>;
+  deadAgentIds: string[];
+  destroyedFactionIds: string[];
   chronicleEntry: RealmChronicleEntry;
   logs: string[];
 }
 
 /**
- * Bridges Side Quest completion directly into live World Nodes, Agents, Factions,
- * Story Flags, and the Realm Chronicle so Side Quests reshape the world alongside Story Tree focuses.
+ * Bridges Quest completion directly into live World Nodes, Agents, Factions,
+ * Story Flags, Casualties, Shattered Factions, and the Realm Chronicle.
  */
 export function applyQuestWorldImpact(
   quest: QuestDefinition,
   worldNodes: Record<string, WorldNode>,
   agents: Record<string, Agent>,
   playerId: string,
-  storyTreeState: StoryTreeState,
+  storyFlags: string[],
   factionStandings: Record<string, number>,
   factions: FactionDefinition[],
-  turnCount: number
+  turnCount: number,
+  deadAgentIds: string[] = [],
+  destroyedFactionIds: string[] = []
 ): QuestWorldImpactResult {
   const impact = quest.worldImpact;
   const changes = impact?.worldChanges || [];
-  const appliedWorld = applyStoryWorldChanges(changes, agents, worldNodes, playerId);
+  const appliedWorld = applyStoryWorldChanges(changes, agents, worldNodes, playerId, {
+    deadAgentIds,
+    destroyedFactionIds,
+    factions,
+  });
 
   let nextStandings = { ...factionStandings };
   const logs = [...appliedWorld.logs];
-  const impactNotes: string[] = changes.map((c) => c.summary);
+  const impactNotes: string[] = [...appliedWorld.impactNotes];
+  const destroyedFactionsSet = new Set(appliedWorld.destroyedFactionIds.map((f) => f.toUpperCase()));
 
   if (impact?.factionDeltas) {
     Object.entries(impact.factionDeltas).forEach(([factionId, delta]) => {
       if (!delta) return;
+      if (destroyedFactionsSet.has(factionId.toUpperCase())) return;
       const res = applyFactionStandingDelta(nextStandings, factionId, delta, factions);
       nextStandings = res.standings;
       logs.push(...res.logs);
@@ -394,20 +726,24 @@ export function applyQuestWorldImpact(
   logs.push(...fromWorldChanges.logs);
   impactNotes.push(...fromWorldChanges.impactNotes);
 
+  // Lock any shattered faction's standing to -100 so diplomacy reflects dissolution
+  appliedWorld.destroyedFactionIds.forEach((fid) => {
+    const matched = factions.find((f) => f.id.toUpperCase() === fid.toUpperCase());
+    if (matched) {
+      nextStandings[matched.id] = -100;
+    }
+  });
+
   const nextStoryFlags = Array.from(
-    new Set([...(storyTreeState.storyFlags || []), ...(impact?.storyFlagsGranted || [])])
+    new Set([...(storyFlags || []), ...(impact?.storyFlagsGranted || [])])
   );
-  const nextStoryTreeState: StoryTreeState = {
-    ...storyTreeState,
-    storyFlags: nextStoryFlags,
-  };
 
   const chronicleEntry: RealmChronicleEntry = {
     id: `chron_quest_${quest.id}_${turnCount}`,
     turn: turnCount,
     timestamp: Date.now(),
     category: 'QUEST' as RealmChronicleCategory,
-    title: impact?.chronicleTitle || `Side Quest Resolved: ${quest.title}`,
+    title: impact?.chronicleTitle || `Quest Resolved: ${quest.title}`,
     summary: impact?.chronicleSummary || quest.summary,
     locationId: quest.starterCard.locationId,
     impactNotes: impactNotes.length > 0 ? Array.from(new Set(impactNotes)) : [`Completed ${quest.title}`],
@@ -416,8 +752,10 @@ export function applyQuestWorldImpact(
   return {
     worldNodes: appliedWorld.worldNodes,
     agents: appliedWorld.agents,
-    storyTreeState: nextStoryTreeState,
+    storyFlags: nextStoryFlags,
     factionStandings: nextStandings,
+    deadAgentIds: appliedWorld.deadAgentIds,
+    destroyedFactionIds: appliedWorld.destroyedFactionIds,
     chronicleEntry,
     logs,
   };

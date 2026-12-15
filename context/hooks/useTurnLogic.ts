@@ -70,9 +70,22 @@ export const useTurnLogic = ({
         setWorldNodes(nextNodes);
         addLog("Time passes...", 'system');
         autoSave(nextAgents, nextNodes, undefined, nextTurnCount);
+        return {
+            turnLogs,
+            nextTurnCount,
+            nextAgents,
+            nextNodes,
+        };
     };
 
-    const handleCampRest = (): { beforePlayer: Agent; afterPlayer: Agent; logs: string[]; location: WorldNode } | null => {
+    const handleCampRest = (): {
+        beforePlayer: Agent;
+        afterPlayer: Agent;
+        logs: string[];
+        worldLogs: string[];
+        nextTurnCount: number;
+        location: WorldNode;
+    } | null => {
         const currentPlayer = agents[playerAgentId];
         if (!currentPlayer) return null;
 
@@ -109,20 +122,30 @@ export const useTurnLogic = ({
             beforePlayer,
             afterPlayer,
             logs: [summaryLog, ...turnLogs],
+            worldLogs: turnLogs,
+            nextTurnCount,
             location: loc,
         };
     };
 
-    const handleTravel = (toNodeId: string) => {
+    const handleTravel = (toNodeId: string): {
+        allowed: boolean;
+        fromNode?: WorldNode;
+        toNode?: WorldNode;
+        turnLogs: string[];
+        nextTurnCount: number;
+        nextAgents?: Record<string, Agent>;
+        nextNodes?: Record<string, WorldNode>;
+    } => {
         const playerAgent = agents[playerAgentId];
-        if (!playerAgent) return;
+        if (!playerAgent) return { allowed: false, turnLogs: [], nextTurnCount: 0 };
         
         const check = mapService.canTravel(playerAgent, toNodeId, worldNodes);
         if (!check.allowed) {
             addLog(check.reason || "Travel failed.", 'error');
             audioService.playUiSound('error');
             hapticService.error();
-            return;
+            return { allowed: false, turnLogs: [], nextTurnCount: 0 };
         }
 
         const updatedPlayer = { ...playerAgent, locationId: toNodeId };
@@ -158,6 +181,16 @@ export const useTurnLogic = ({
         }
 
         autoSave(nextAgents, nextNodes, undefined, nextTurnCount);
+
+        return {
+            allowed: true,
+            fromNode: oldNode,
+            toNode: nextNodes[toNodeId] || newNode,
+            turnLogs,
+            nextTurnCount,
+            nextAgents,
+            nextNodes,
+        };
     };
 
     return {

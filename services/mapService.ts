@@ -40,26 +40,35 @@ class MapService {
        return { allowed: false, reason: "You are currently here." };
     }
 
+    if (toNode.isLocked) {
+      return {
+        allowed: false,
+        reason: toNode.lockReason || 'This road is sealed until you advance the story.',
+      };
+    }
+
     // Adjacency check
     // We check if the target is in the neighbor list of the current node
     if (!fromNode.neighbors.includes(toNodeId)) {
-        return { allowed: false, reason: "Too far to travel directly." };
+      return { allowed: false, reason: 'Too far to travel directly.' };
     }
 
-    // Future: Check for forced events or locks here
-
-    return { 
-        allowed: true, 
-        cost: { turns: 1 } 
+    return {
+      allowed: true,
+      cost: { turns: 1 },
     };
   }
 
   /**
-   * Get valid neighbors for UI highlighting
+   * Get valid unlocked neighbors for UI highlighting
    */
   public getValidNeighbors(currentLocationId: string, nodes: Record<string, WorldNode>): string[] {
-      const node = nodes[currentLocationId];
-      return node ? node.neighbors : [];
+    const node = nodes[currentLocationId];
+    if (!node) return [];
+    return node.neighbors.filter((neighborId) => {
+      const target = nodes[neighborId];
+      return Boolean(target && !target.isLocked);
+    });
   }
 }
 

@@ -1155,7 +1155,7 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({ onBack, initialSelectedI
                   type="button"
                   data-testid="item-editor-open-lore-modal-btn"
                   onClick={() => setIsLoreModalPreviewOpen(true)}
-                  className="px-3.5 py-1.5 rounded-lg bg-[#d9b664] hover:bg-[#e5c67a] text-[#0b0d0e] text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 cursor-pointer"
+                  className="px-3.5 py-1.5 rounded-lg bg-[#dfb563] hover:bg-[#e5c67a] text-[#120f0c] text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 cursor-pointer"
                 >
                   <BookOpen size={14} /> Test Reader Module
                 </button>
@@ -1269,19 +1269,19 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({ onBack, initialSelectedI
                   </label>
                   <div
                     data-testid="item-editor-lore-preview"
-                    className="flex-1 rounded-2xl border border-[#d9b664]/35 bg-[#141210] overflow-hidden flex flex-col max-h-[380px]"
+                    className="flex-1 rounded-2xl border border-[#dfb563]/35 bg-[#141210] overflow-hidden flex flex-col max-h-[380px]"
                   >
-                    <div className="px-4 py-3 border-b border-[#d9b664]/20 bg-[#1c1813] flex items-center justify-between shrink-0">
-                      <span className="font-serif font-bold text-sm text-[#f3efe7] truncate">
+                    <div className="px-4 py-3 border-b border-[#dfb563]/20 bg-[#1c1813] flex items-center justify-between shrink-0">
+                      <span className="font-serif font-bold text-sm text-[#f4ead5] truncate">
                         {item.name || 'Untitled Notebook'}
                       </span>
-                      <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-[#d9b664]/15 text-[#d9b664]">
+                      <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-[#dfb563]/15 text-[#dfb563]">
                         {LORE_FONT_META[item.loreFont || 'serif'].label}
                       </span>
                     </div>
                     <div className="p-4 overflow-y-auto space-y-4 flex-1">
                       {assetService.getLoreImageUrl(item.loreImage) && (
-                        <div className="rounded-lg overflow-hidden border border-[#d9b664]/25 bg-[#0b0d0e]">
+                        <div className="rounded-lg overflow-hidden border border-[#dfb563]/25 bg-[#120f0c]">
                           <img
                             src={assetService.getLoreImageUrl(item.loreImage)!}
                             alt="Lore preview"
@@ -1292,7 +1292,7 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({ onBack, initialSelectedI
                       <div
                         data-testid="item-editor-lore-preview-text"
                         data-lore-font={item.loreFont || 'serif'}
-                        className={`p-3.5 rounded-xl bg-[#1a1510]/90 border border-[#d9b664]/15 whitespace-pre-line ${
+                        className={`p-3.5 rounded-xl bg-[#1a1510]/90 border border-[#dfb563]/15 whitespace-pre-line ${
                           LORE_FONT_META[item.loreFont || 'serif'].className
                         }`}
                       >

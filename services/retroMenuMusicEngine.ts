@@ -21,9 +21,11 @@ export interface RetroMenuTrackMeta {
 
 export interface RetroMenuMusicSettings {
   isMuted?: boolean;
+  isMusicMuted?: boolean;
   isAmbientMuted?: boolean;
   ambientEnvironmentsEnabled?: boolean;
   masterVolume?: number;
+  musicVolume?: number;
   ambientVolume?: number;
 }
 
@@ -83,9 +85,9 @@ export const RETRO_MENU_TRACK_URLS: Record<RetroMenuTrackId, string> = {
 export const RETRO_MENU_TRACKS: Record<RetroMenuTrackId, RetroMenuTrackMeta> = {
   sneaky_tavern: {
     id: 'sneaky_tavern',
-    label: 'Moonlit Hearth (Calm Ambient)',
-    shortLabel: 'Moonlit Hearth',
-    description: 'Serene felt piano melody, delicate Celtic harp arpeggios, and warm breathing pads.',
+    label: 'Hearth & Crown (Title Theme)',
+    shortLabel: 'Hearth & Crown',
+    description: 'Dark-fantasy felt piano, Celtic harp arpeggios, wooden flute, and bowed cello pads.',
     bpm: 68,
     bars: 8,
   },
@@ -133,7 +135,7 @@ function renderCalmAcousticVoice(
     durationSec: number;
     freq: number;
     gain: number;
-    voice: 'felt_piano' | 'celtic_harp' | 'cello_bass';
+    voice: 'felt_piano' | 'celtic_harp' | 'cello_bass' | 'wooden_flute';
   }
 ): void {
   const totalSamples = buf.length;
@@ -141,19 +143,35 @@ function renderCalmAcousticVoice(
   const length = Math.max(1, Math.floor(opts.durationSec * sampleRate));
 
   const attackSec =
-    opts.voice === 'felt_piano' ? 0.022 : opts.voice === 'celtic_harp' ? 0.014 : 0.095;
+    opts.voice === 'felt_piano'
+      ? 0.022
+      : opts.voice === 'celtic_harp'
+      ? 0.014
+      : opts.voice === 'wooden_flute'
+      ? 0.14
+      : 0.095;
   const decayRate =
-    opts.voice === 'felt_piano' ? 1.45 : opts.voice === 'celtic_harp' ? 2.15 : 0.72;
+    opts.voice === 'felt_piano'
+      ? 1.45
+      : opts.voice === 'celtic_harp'
+      ? 2.15
+      : opts.voice === 'wooden_flute'
+      ? 0.35
+      : 0.72;
 
   const omega = (2 * Math.PI * opts.freq) / sampleRate;
   const detuneOmega = (2 * Math.PI * (opts.freq * 1.0014)) / sampleRate;
+  const vibOmega = (2 * Math.PI * 4.8) / sampleRate;
 
   let phase = 0;
   let detunePhase = 0;
+  let vibPhase = 0;
 
   for (let i = 0; i < length; i++) {
     const tSec = i / sampleRate;
-    phase += omega;
+    vibPhase += vibOmega;
+    const vibMod = opts.voice === 'wooden_flute' ? 1 + 0.0045 * Math.sin(vibPhase) * Math.min(1, tSec * 3) : 1;
+    phase += omega * vibMod;
     detunePhase += detuneOmega;
 
     // Smooth raised-cosine attack + gentle natural exponential decay + soft tail taper
@@ -176,6 +194,11 @@ function renderCalmAcousticVoice(
       const h2 = Math.sin(phase * 2) * 0.28 * Math.exp(-tSec * 3.6);
       const h3 = Math.sin(phase * 3) * 0.08 * Math.exp(-tSec * 6.5);
       sample = Math.sin(phase) * 0.78 + h2 + h3;
+    } else if (opts.voice === 'wooden_flute') {
+      // Airy medieval wooden recorder/flute with soft octave shimmer
+      const h2 = Math.sin(phase * 2) * 0.14;
+      const h3 = Math.sin(phase * 3) * 0.03;
+      sample = Math.sin(phase) * 0.84 + h2 + h3;
     } else {
       // Deep warm bowed cello / contrabass root
       const sub = Math.sin(phase) * 0.72 + Math.sin(detunePhase) * 0.18;
@@ -414,6 +437,24 @@ export function synthesizeSneakyRetroTrackWav(sampleRate = 22050): {
     });
   });
 
+  // 3b. Subtle medieval wooden flute counter-melody in second half (bars 5–8)
+  const fluteCounter: ReadonlyArray<readonly [number, number, string, number, number]> = [
+    [4, 1.0, 'F#5', 2.4, 0.095],
+    [5, 0.5, 'E5', 2.6, 0.09],
+    [6, 0.0, 'D5', 2.5, 0.095],
+    [6, 2.5, 'F#5', 1.8, 0.09],
+    [7, 0.5, 'E5', 3.0, 0.085],
+  ];
+  fluteCounter.forEach(([barIdx, beatOffset, note, durBeats, gain]) => {
+    renderCalmAcousticVoice(buf, sampleRate, {
+      startSec: barIdx * barSec + beatOffset * beatSec,
+      durationSec: durBeats * beatSec,
+      freq: noteToFreq(note),
+      gain,
+      voice: 'wooden_flute',
+    });
+  });
+
   // 4. Apply seamless circular hall reverb + warm analog low-pass polish
   applyWarmHallReverbAndFilter(buf, sampleRate);
 
@@ -467,9 +508,11 @@ export class RetroMenuMusicEngine {
   private isMenuActive: boolean = false;
 
   private isMuted: boolean = false;
+  private isMusicMuted: boolean | null = null;
   private isAmbientMuted: boolean = false;
   private ambientEnvironmentsEnabled: boolean = true;
   private masterVolume: number = 0.85;
+  private musicVolume: number | null = null;
   private ambientVolume: number = 0.7;
 
   private unlockHandler: (() => void) | null = null;
@@ -491,16 +534,21 @@ export class RetroMenuMusicEngine {
         : null;
   }
 
+  private isEffectivelyMuted(): boolean {
+    if (this.isMuted) return true;
+    if (this.isMusicMuted !== null) {
+      return this.isMusicMuted;
+    }
+    return this.isAmbientMuted || !this.ambientEnvironmentsEnabled;
+  }
+
   private computeEffectiveVolume(): number {
-    if (
-      this.isMuted ||
-      this.isAmbientMuted ||
-      !this.ambientEnvironmentsEnabled
-    ) {
+    if (this.isEffectivelyMuted()) {
       return 0;
     }
+    const channelVol = this.musicVolume !== null ? this.musicVolume : this.ambientVolume;
     // Comfortable, clearly audible level beneath UI clicks
-    const raw = this.masterVolume * this.ambientVolume * 0.78;
+    const raw = this.masterVolume * channelVol * 0.78;
     return Math.max(0, Math.min(1, Number(raw.toFixed(4))));
   }
 
@@ -789,6 +837,9 @@ export class RetroMenuMusicEngine {
     if (typeof settings.isMuted === 'boolean') {
       this.isMuted = settings.isMuted;
     }
+    if (typeof settings.isMusicMuted === 'boolean') {
+      this.isMusicMuted = settings.isMusicMuted;
+    }
     if (typeof settings.isAmbientMuted === 'boolean') {
       this.isAmbientMuted = settings.isAmbientMuted;
     }
@@ -797,6 +848,9 @@ export class RetroMenuMusicEngine {
     }
     if (typeof settings.masterVolume === 'number') {
       this.masterVolume = Math.max(0, Math.min(100, settings.masterVolume)) / 100;
+    }
+    if (typeof settings.musicVolume === 'number') {
+      this.musicVolume = Math.max(0, Math.min(100, settings.musicVolume)) / 100;
     }
     if (typeof settings.ambientVolume === 'number') {
       this.ambientVolume = Math.max(0, Math.min(100, settings.ambientVolume)) / 100;
@@ -842,8 +896,7 @@ export class RetroMenuMusicEngine {
       trackId: this.trackId,
       trackLabel: track.label,
       isMenuActive: this.isMenuActive,
-      isMuted:
-        this.isMuted || this.isAmbientMuted || !this.ambientEnvironmentsEnabled,
+      isMuted: this.isEffectivelyMuted(),
       effectiveVolume: this.computeEffectiveVolume(),
       waitingForInteraction: this.status === 'waiting_for_interaction',
     };

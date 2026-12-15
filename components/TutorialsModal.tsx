@@ -88,18 +88,18 @@ export const TutorialsModal: React.FC<TutorialsModalProps> = ({
       aria-label="Game Tutorials and Manual"
       className="fixed inset-0 z-[115] flex items-center justify-center p-3 sm:p-5 bg-black/82 backdrop-blur-md"
     >
-      <div className="relative w-full max-w-4xl h-[90vh] sm:h-[85vh] bg-[#111316] border border-white/12 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+      <div className="relative w-full max-w-4xl h-[90vh] sm:h-[85vh] rpg-modal-frame flex flex-col overflow-hidden">
         {/* Header */}
-        <div className="px-4 sm:px-5 py-3.5 border-b border-white/10 bg-[#16191e] flex flex-wrap items-center justify-between gap-3">
+        <div className="px-4 sm:px-5 py-3.5 rpg-modal-header flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-[#0b0d0e] border border-[#d9b664]/35 flex items-center justify-center text-[#d9b664] shrink-0">
+            <div className="w-9 h-9 rpg-slot flex items-center justify-center text-[#dfb563] shrink-0">
               <BookOpen size={18} />
             </div>
             <div className="min-w-0">
-              <h2 className="text-lg sm:text-xl font-serif font-semibold text-[#f3efe7] tracking-tight truncate">
+              <h2 className="text-lg sm:text-xl font-serif font-semibold text-[#f4ead5] tracking-tight truncate">
                 Tutorials &amp; Field Manual
               </h2>
-              <p className="text-xs text-stone-400 truncate hidden sm:block">
+              <p className="text-xs text-[#b6a68d] truncate hidden sm:block">
                 Complete guide to cards, combat, stats, map roads, gathering, alchemy, quests &amp; modding
               </p>
             </div>
@@ -114,7 +114,7 @@ export const TutorialsModal: React.FC<TutorialsModalProps> = ({
                   audioService.playUiSound('click');
                   onReplayIntro();
                 }}
-                className="min-h-[36px] px-3 py-1.5 rounded-xl bg-[#0b0d0e] hover:bg-[#1e232a] border border-[#d9b664]/40 text-[#d9b664] text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="min-h-[36px] px-3 py-1.5 rpg-btn-iron text-[#dfb563] text-xs font-serif font-bold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Play size={12} />
                 <span>Replay Intro</span>
@@ -128,7 +128,7 @@ export const TutorialsModal: React.FC<TutorialsModalProps> = ({
                 onClose();
               }}
               aria-label="Close Tutorials"
-              className="p-2 text-stone-400 hover:text-white bg-[#0b0d0e] border border-white/10 rounded-xl hover:border-white/25 transition-colors cursor-pointer"
+              className="p-2 text-[#b6a68d] hover:text-[#f4ead5] rpg-btn-iron transition-colors cursor-pointer"
             >
               <X size={18} />
             </button>
@@ -136,7 +136,7 @@ export const TutorialsModal: React.FC<TutorialsModalProps> = ({
         </div>
 
         {/* Category Tabs + Search Filter Row */}
-        <div className="border-b border-white/10 bg-[#111316] px-3 sm:px-5 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div className="border-b border-white/10 bg-[#1b1612] px-3 sm:px-5 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div
             role="tablist"
             aria-label="Tutorial topics"
@@ -158,7 +158,7 @@ export const TutorialsModal: React.FC<TutorialsModalProps> = ({
                   }}
                   className={`px-3 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                     isActive
-                      ? 'text-[#0b0d0e] bg-[#d9b664]'
+                      ? 'text-[#120f0c] bg-[#dfb563]'
                       : 'text-stone-400 hover:text-stone-200 hover:bg-white/[0.04]'
                   }`}
                 >
@@ -182,7 +182,7 @@ export const TutorialsModal: React.FC<TutorialsModalProps> = ({
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search rules, stats, alchemy..."
               aria-label="Search tutorials"
-              className="w-full pl-8 pr-7 py-1.5 rounded-lg bg-[#0b0d0e] border border-white/10 focus:border-[#d9b664]/60 focus:outline-none text-xs text-stone-200 placeholder:text-stone-500"
+              className="w-full pl-8 pr-7 py-1.5 rounded-lg bg-[#120f0c] border border-white/10 focus:border-[#dfb563]/60 focus:outline-none text-xs text-stone-200 placeholder:text-stone-500"
             />
             {isSearching && (
               <button
@@ -198,11 +198,11 @@ export const TutorialsModal: React.FC<TutorialsModalProps> = ({
         </div>
 
         {/* Tab or Search Body */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 bg-[#0b0d0e] space-y-6">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6 bg-[#120f0c] space-y-6">
           {isSearching ? (
             <div data-testid="tutorials-search-results" className="space-y-3">
               <div className="flex items-center justify-between border-b border-white/8 pb-3">
-                <h3 className="text-sm font-semibold text-[#f3efe7]">
+                <h3 className="text-sm font-semibold text-[#f4ead5]">
                   Search Results for &ldquo;{searchQuery.trim()}&rdquo;
                 </h3>
                 <span className="font-mono text-xs text-stone-400 tabular-nums">
@@ -218,7 +218,7 @@ export const TutorialsModal: React.FC<TutorialsModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setSearchQuery('')}
-                    className="px-3 py-1.5 rounded-lg bg-[#16191e] border border-white/10 text-xs text-[#d9b664] hover:border-[#d9b664]/40 cursor-pointer"
+                    className="px-3 py-1.5 rounded-lg bg-[#241d17] border border-white/10 text-xs text-[#dfb563] hover:border-[#dfb563]/40 cursor-pointer"
                   >
                     Clear Search
                   </button>
@@ -228,9 +228,9 @@ export const TutorialsModal: React.FC<TutorialsModalProps> = ({
                   {searchResults.map((res, idx) => (
                     <div
                       key={`${res.tabId}_${res.item.title}_${idx}`}
-                      className="bg-[#16191e] border border-white/8 rounded-xl p-4 space-y-1.5"
+                      className="bg-[#241d17] border border-white/8 rounded-xl p-4 space-y-1.5"
                     >
-                      <div className="flex items-center justify-between gap-2 text-[11px] text-[#d9b664]">
+                      <div className="flex items-center justify-between gap-2 text-[11px] text-[#dfb563]">
                         <span>
                           {res.tabLabel} · {res.blockHeading}
                         </span>
@@ -245,7 +245,7 @@ export const TutorialsModal: React.FC<TutorialsModalProps> = ({
                           Open Tab
                         </button>
                       </div>
-                      <div className="text-sm font-semibold text-[#f3efe7]">
+                      <div className="text-sm font-semibold text-[#f4ead5]">
                         {res.item.title}
                       </div>
                       <p className="text-xs text-stone-300 leading-relaxed">
@@ -264,7 +264,7 @@ export const TutorialsModal: React.FC<TutorialsModalProps> = ({
           ) : (
             <>
               <div className="border-b border-white/8 pb-4">
-                <h3 className="text-lg sm:text-xl font-serif font-semibold text-[#f3efe7]">
+                <h3 className="text-lg sm:text-xl font-serif font-semibold text-[#f4ead5]">
                   {activeTab.headline}
                 </h3>
                 <p className="mt-1.5 text-xs sm:text-sm text-stone-300 leading-relaxed max-w-3xl">
@@ -286,14 +286,14 @@ export const TutorialsModal: React.FC<TutorialsModalProps> = ({
                       {STAT_GUIDE_ENTRIES.map((stat) => (
                         <div
                           key={stat.key}
-                          className="bg-[#16191e] border border-white/8 rounded-xl p-4 space-y-2"
+                          className="bg-[#241d17] border border-white/8 rounded-xl p-4 space-y-2"
                         >
                           <div className="flex items-baseline justify-between gap-2 border-b border-white/[0.06] pb-2">
                             <div className="flex items-baseline gap-2">
-                              <span className="font-mono text-sm font-bold text-[#d9b664]">
+                              <span className="font-mono text-sm font-bold text-[#dfb563]">
                                 {stat.shortLabel}
                               </span>
-                              <span className="text-sm font-semibold text-[#f3efe7]">
+                              <span className="text-sm font-semibold text-[#f4ead5]">
                                 {stat.name}
                               </span>
                             </div>
@@ -307,7 +307,7 @@ export const TutorialsModal: React.FC<TutorialsModalProps> = ({
                           <p className="text-[11px] text-stone-400 leading-relaxed">
                             {stat.mechanicsDetail}
                           </p>
-                          <div className="pt-1 text-[10px] font-mono text-[#d9b664] tabular-nums">
+                          <div className="pt-1 text-[10px] font-mono text-[#dfb563] tabular-nums">
                             {stat.formulaNote}
                           </div>
                         </div>
@@ -325,9 +325,9 @@ export const TutorialsModal: React.FC<TutorialsModalProps> = ({
                         {block.items.map((item) => (
                           <div
                             key={item.title}
-                            className="bg-[#16191e] border border-white/8 rounded-xl p-4 space-y-1.5"
+                            className="bg-[#241d17] border border-white/8 rounded-xl p-4 space-y-1.5"
                           >
-                            <div className="text-sm font-semibold text-[#f3efe7]">
+                            <div className="text-sm font-semibold text-[#f4ead5]">
                               {item.title}
                             </div>
                             <p className="text-xs text-stone-300 leading-relaxed">
@@ -355,9 +355,9 @@ export const TutorialsModal: React.FC<TutorialsModalProps> = ({
                         {block.items.map((item) => (
                           <div
                             key={item.title}
-                            className="bg-[#16191e] border border-white/8 rounded-xl p-4 space-y-1.5"
+                            className="bg-[#241d17] border border-white/8 rounded-xl p-4 space-y-1.5"
                           >
-                            <div className="text-sm font-semibold text-[#f3efe7]">
+                            <div className="text-sm font-semibold text-[#f4ead5]">
                               {item.title}
                             </div>
                             <p className="text-xs text-stone-300 leading-relaxed">
@@ -379,7 +379,7 @@ export const TutorialsModal: React.FC<TutorialsModalProps> = ({
                     <div className="space-y-3 pt-2">
                       <div className="flex items-center justify-between">
                         <h4 className="text-[11px] font-semibold uppercase tracking-widest text-stone-400 flex items-center gap-1.5">
-                          <FlaskConical size={13} className="text-[#d9b664]" />
+                          <FlaskConical size={13} className="text-[#dfb563]" />
                           <span>Alchemy Recipe Reference ({ALCHEMY_RECIPE_GUIDE.length} Formulas)</span>
                         </h4>
                       </div>
@@ -390,14 +390,14 @@ export const TutorialsModal: React.FC<TutorialsModalProps> = ({
                         {ALCHEMY_RECIPE_GUIDE.map((rec) => (
                           <div
                             key={rec.resultId}
-                            className="bg-[#16191e] border border-white/8 rounded-xl px-3.5 py-2.5 flex flex-col justify-between gap-1"
+                            className="bg-[#241d17] border border-white/8 rounded-xl px-3.5 py-2.5 flex flex-col justify-between gap-1"
                           >
                             <div className="flex items-baseline justify-between gap-2">
-                              <span className="text-xs font-semibold text-[#f3efe7]">
+                              <span className="text-xs font-semibold text-[#f4ead5]">
                                 {rec.resultName}
                               </span>
                             </div>
-                            <div className="text-[11px] text-[#d9b664]">
+                            <div className="text-[11px] text-[#dfb563]">
                               {rec.ingredientNames.join(' + ')}
                             </div>
                           </div>
@@ -412,7 +412,7 @@ export const TutorialsModal: React.FC<TutorialsModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="px-5 py-3.5 border-t border-white/10 bg-[#16191e] flex items-center justify-between gap-3">
+        <div className="px-5 py-3.5 border-t border-white/10 bg-[#241d17] flex items-center justify-between gap-3">
           <div className="text-[11px] text-stone-400 hidden sm:block">
             Section {currentIdx + 1} of {TUTORIAL_TABS.length} · Accessible from Title Screen &amp; In-Game Menu
           </div>
@@ -426,7 +426,7 @@ export const TutorialsModal: React.FC<TutorialsModalProps> = ({
                   setSearchQuery('');
                   setActiveTabId(prevTab.id);
                 }}
-                className="min-h-[36px] px-3 py-1.5 rounded-xl bg-[#111316] hover:bg-[#1c2026] text-stone-200 border border-white/10 text-xs font-medium flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
+                className="min-h-[36px] px-3 py-1.5 rounded-xl bg-[#1b1612] hover:bg-[#2a221b] text-stone-200 border border-white/10 text-xs font-medium flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
               >
                 <ChevronLeft size={14} />
                 <span>{prevTab.shortLabel}</span>
@@ -440,7 +440,7 @@ export const TutorialsModal: React.FC<TutorialsModalProps> = ({
                   setSearchQuery('');
                   setActiveTabId(nextTab.id);
                 }}
-                className="min-h-[36px] px-3.5 py-1.5 rounded-xl bg-[#d9b664] hover:bg-[#e5c67a] text-[#0b0d0e] font-semibold text-xs flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
+                className="min-h-[36px] px-3.5 py-1.5 rounded-xl bg-[#dfb563] hover:bg-[#e5c67a] text-[#120f0c] font-semibold text-xs flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
               >
                 <span>Next: {nextTab.shortLabel}</span>
                 <ChevronRight size={14} />
@@ -452,7 +452,7 @@ export const TutorialsModal: React.FC<TutorialsModalProps> = ({
                   audioService.playUiSound('click');
                   onClose();
                 }}
-                className="min-h-[36px] px-4 py-1.5 rounded-xl bg-[#d9b664] hover:bg-[#e5c67a] text-[#0b0d0e] font-semibold text-xs transition-colors cursor-pointer whitespace-nowrap"
+                className="min-h-[36px] px-4 py-1.5 rounded-xl bg-[#dfb563] hover:bg-[#e5c67a] text-[#120f0c] font-semibold text-xs transition-colors cursor-pointer whitespace-nowrap"
               >
                 Done
               </button>

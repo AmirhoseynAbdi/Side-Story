@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import {
   ActiveQuestProgress,
   Agent,
@@ -7,8 +8,6 @@ import {
   QuestDefinition,
   RealmChronicleCategory,
   RealmChronicleEntry,
-  StoryTreeNode,
-  StoryTreeState,
   WorldNode,
   NarrativeScene,
 } from '../types';
@@ -16,6 +15,7 @@ import {
   evaluateQuestConditions,
   getActiveQuestWorldLeads,
   resolveCurrentQuestStep,
+  resolveQuestStepLocationId,
 } from '../services/questService';
 import { computeRealmPulse, getFactionStandingTier } from '../services/realmService';
 import { JournalHubTab } from '../services/hubNavigationService';
@@ -42,7 +42,9 @@ import {
   Film,
   Feather,
   Clapperboard,
+  ArrowLeft,
   ArrowRight,
+  Skull,
 } from 'lucide-react';
 
 interface QuestJournalModalProps {
@@ -52,21 +54,21 @@ interface QuestJournalModalProps {
   onTabChange?: (tab: JournalHubTab) => void;
   quests: QuestDefinition[];
   questState: PlayerQuestState;
-  storyNodes?: StoryTreeNode[];
-  storyTreeState?: StoryTreeState;
+  storyFlags?: string[];
   worldNodes: Record<string, WorldNode>;
   playerAgent?: Agent;
   currentLocation?: WorldNode;
   agentsMap: Record<string, Agent>;
   factions?: FactionDefinition[];
   factionStandings?: Record<string, number>;
+  deadAgentIds?: string[];
+  destroyedFactionIds?: string[];
   realmChronicle?: RealmChronicleEntry[];
   narratives?: NarrativeScene[];
   seenNarrativeIds?: string[];
   turnCount?: number;
-  onResumeQuest: (questId: string) => void;
+  onFocusQuest: (questId: string) => void;
   onAcceptQuest: (questId: string) => void;
-  onChooseStoryNode?: (nodeId: string) => void;
   onOpenLocationOnMap: (locationId: string) => void;
   onOpenNarrative?: (scene: NarrativeScene) => void;
 }
@@ -119,11 +121,13 @@ export const QuestJournalModal: React.FC<QuestJournalModalProps> = ({
   agentsMap,
   factions = [],
   factionStandings = {},
+  deadAgentIds = [],
+  destroyedFactionIds = [],
   realmChronicle = [],
   narratives = [],
   seenNarrativeIds = [],
   turnCount = 1,
-  onResumeQuest,
+  onFocusQuest,
   onAcceptQuest,
   onOpenLocationOnMap,
   onOpenNarrative,
@@ -140,6 +144,14 @@ export const QuestJournalModal: React.FC<QuestJournalModalProps> = ({
 
   const [selectedQuestId, setSelectedQuestId] = useState<string | null>(null);
   const [chronicleFilter, setChronicleFilter] = useState<ChronicleFilter>('ALL');
+  const [mobileQuestDetailOpen, setMobileQuestDetailOpen] = useState(false);
+  const prefersReducedMotion = useReducedMotion();
+
+  useEffect(() => {
+    if (!isOpen || activeTab !== 'objectives') {
+      setMobileQuestDetailOpen(false);
+    }
+  }, [isOpen, activeTab]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -213,9 +225,19 @@ export const QuestJournalModal: React.FC<QuestJournalModalProps> = ({
   }, [factions]);
 
   const pulse = useMemo(
-    () => computeRealmPulse(worldNodes, factions, factionStandings),
-    [worldNodes, factions, factionStandings]
+    () => computeRealmPulse(worldNodes, factions, factionStandings, destroyedFactionIds),
+    [worldNodes, factions, factionStandings, destroyedFactionIds]
   );
+
+  const fallenAgents = useMemo(() => {
+    const idSet = new Set<string>(deadAgentIds);
+    (Object.values(agentsMap) as Agent[]).forEach((a) => {
+      if (a?.isDead && a.id !== 'player') idSet.add(a.id);
+    });
+    return Array.from(idSet)
+      .map((id) => agentsMap[id])
+      .filter((a): a is Agent => Boolean(a && a.id !== 'player'));
+  }, [deadAgentIds, agentsMap]);
 
   const filteredChronicle = useMemo(() => {
     if (chronicleFilter === 'ALL') return realmChronicle;
@@ -293,6 +315,12 @@ export const QuestJournalModal: React.FC<QuestJournalModalProps> = ({
     const isActive = Boolean(progress && !isCompleted);
 
     const { step } = resolveCurrentQuestStep(selectedQuest, progress);
+    const activeStepLocId =
+      isActive && step
+        ? resolveQuestStepLocationId(selectedQuest, step, worldNodes)
+        : undefined;
+    const isStepAtCurrentLocation =
+      !activeStepLocId || activeStepLocId === 'ANY' || activeStepLocId === currentLocation?.id;
     const worldLeads = isActive ? getActiveQuestWorldLeads(selectedQuest, progress) : [];
     const isEligible =
       !isActive && !isCompleted
@@ -301,7 +329,8 @@ export const QuestJournalModal: React.FC<QuestJournalModalProps> = ({
             playerAgent,
             currentLocation,
             agentsMap,
-            questState
+            questState,
+            deadAgentIds
           )
         : false;
     const lockReasons = !isActive && !isCompleted && !isEligible
@@ -309,6 +338,12 @@ export const QuestJournalModal: React.FC<QuestJournalModalProps> = ({
       : [];
     const startLocName =
       worldNodes[selectedQuest.starterCard.locationId]?.name || 'The Realm';
+    const targetMapLocId =
+      (isActive && activeStepLocId && worldNodes[activeStepLocId]
+        ? activeStepLocId
+        : selectedQuest.starterCard.locationId) || '';
+    const targetMapLocName =
+      (targetMapLocId && worldNodes[targetMapLocId]?.name) || startLocName;
     const completedObjectives = progress?.completedObjectives || [];
     const branchHistory = progress?.branchHistory || [];
     const chainLinks = questLinksById[selectedQuest.id] || { prereqs: [], unlocks: [] };
@@ -433,7 +468,10 @@ export const QuestJournalModal: React.FC<QuestJournalModalProps> = ({
                     <p className="text-[#f4ead5] font-medium leading-snug">
                       {step.objective}
                     </p>
-                    <p className="text-xs text-[#b6a68d] mt-0.5">{step.targetName}</p>
+                    <p className="text-xs text-[#b6a68d] mt-0.5">
+                      {step.targetName}
+                      {targetMapLocName ? ` · Awaits in ${targetMapLocName} deck` : ''}
+                    </p>
                   </div>
                 </div>
               )}
@@ -560,11 +598,13 @@ export const QuestJournalModal: React.FC<QuestJournalModalProps> = ({
             <button
               type="button"
               data-testid={`resume-quest-${selectedQuest.id}`}
-              onClick={() => onResumeQuest(selectedQuest.id)}
+              onClick={() => onFocusQuest(selectedQuest.id)}
               className="px-4 py-2 rounded-lg bg-[#dfb563] hover:bg-[#ecc981] text-[#120f0c] font-semibold text-xs uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
             >
-              <Play size={13} />
-              <span>Continue Quest</span>
+              {isStepAtCurrentLocation ? <Play size={13} /> : <Compass size={13} />}
+              <span>
+                {isStepAtCurrentLocation ? 'Follow in Deck' : `Travel to ${targetMapLocName}`}
+              </span>
             </button>
           ) : isCompleted ? (
             <span className="text-xs font-medium text-[#59a976] flex items-center gap-1.5">
@@ -588,19 +628,16 @@ export const QuestJournalModal: React.FC<QuestJournalModalProps> = ({
             </span>
           )}
 
-          {selectedQuest.starterCard.locationId &&
-            worldNodes[selectedQuest.starterCard.locationId] && (
-              <button
-                type="button"
-                onClick={() =>
-                  onOpenLocationOnMap(selectedQuest.starterCard.locationId)
-                }
-                className="px-3 py-2 rounded-lg bg-[#241d17] hover:bg-[#2d251d] text-[#f4ead5] border border-[#e8ce9e]/16 text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
-              >
-                <MapPin size={12} className="text-[#dfb563]" />
-                <span>{startLocName}</span>
-              </button>
-            )}
+          {targetMapLocId && worldNodes[targetMapLocId] && (
+            <button
+              type="button"
+              onClick={() => onOpenLocationOnMap(targetMapLocId)}
+              className="px-3 py-2 rounded-lg bg-[#241d17] hover:bg-[#2d251d] text-[#f4ead5] border border-[#e8ce9e]/16 text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <MapPin size={12} className="text-[#dfb563]" />
+              <span>{targetMapLocName}</span>
+            </button>
+          )}
         </div>
       </div>
     );
@@ -649,20 +686,26 @@ export const QuestJournalModal: React.FC<QuestJournalModalProps> = ({
 
         <div className="flex flex-col">
           <span className="text-[10px] font-semibold uppercase tracking-wider text-[#9d8e77]">
-            Active Sieges
+            {pulse.destroyedLocations.length > 0 ? 'Razed Ruins' : 'Active Sieges'}
           </span>
           <div className="flex items-baseline gap-2 mt-0.5">
             <span
               className={`text-lg font-mono font-bold tabular-nums ${
-                pulse.besiegedLocations.length > 0 ? 'text-[#cf564e]' : 'text-[#f4ead5]'
+                pulse.destroyedLocations.length > 0 || pulse.besiegedLocations.length > 0
+                  ? 'text-[#ef6a63]'
+                  : 'text-[#f4ead5]'
               }`}
             >
-              {pulse.besiegedLocations.length}
+              {pulse.destroyedLocations.length > 0
+                ? pulse.destroyedLocations.length
+                : pulse.besiegedLocations.length}
             </span>
             <span className="text-[11px] text-[#b6a68d] truncate">
-              {pulse.besiegedLocations.length > 0
-                ? pulse.besiegedLocations.map((n) => n.name).join(', ')
-                : 'Borders holding'}
+              {pulse.destroyedLocations.length > 0
+                ? pulse.destroyedLocations.map((n) => n.name).slice(0, 2).join(', ')
+                : pulse.besiegedLocations.length > 0
+                  ? pulse.besiegedLocations.map((n) => n.name).join(', ')
+                  : 'Borders holding'}
             </span>
           </div>
         </div>
@@ -697,10 +740,13 @@ export const QuestJournalModal: React.FC<QuestJournalModalProps> = ({
 
             <div className="space-y-2.5">
               {factions.map((faction) => {
-                const score = factionStandings[faction.id] ?? faction.startingStanding ?? 0;
+                const isShattered = destroyedFactionIds.includes(faction.id);
+                const score = isShattered
+                  ? -100
+                  : factionStandings[faction.id] ?? faction.startingStanding ?? 0;
                 const meta = getStandingMeta(score);
-                const barPct = Math.round(((score + 100) / 200) * 100);
-                const territoryCount = pulse.territoryCounts[faction.id] || 0;
+                const barPct = isShattered ? 0 : Math.round(((score + 100) / 200) * 100);
+                const territoryCount = isShattered ? 0 : pulse.territoryCounts[faction.id] || 0;
                 const homeLoc = faction.homeLocationId ? worldNodes[faction.homeLocationId] : undefined;
                 const leader = faction.leaderAgentId ? agentsMap[faction.leaderAgentId] : undefined;
 
@@ -708,30 +754,51 @@ export const QuestJournalModal: React.FC<QuestJournalModalProps> = ({
                   <div
                     key={faction.id}
                     data-testid={`faction-row-${faction.id}`}
-                    className="p-3 rounded-xl bg-[#1b1612] border border-[#e8ce9e]/12 hover:border-[#e8ce9e]/22 transition-colors"
+                    data-shattered={isShattered ? 'true' : undefined}
+                    className={`p-3 rounded-xl border transition-colors ${
+                      isShattered
+                        ? 'bg-[#1a1110] border-[#cf564e]/40 opacity-85'
+                        : 'bg-[#1b1612] border-[#e8ce9e]/12 hover:border-[#e8ce9e]/22'
+                    }`}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-center gap-2 min-w-0">
                         <span
                           className="w-2.5 h-2.5 rounded-full shrink-0"
-                          style={{ backgroundColor: faction.accentColor || '#dfb563' }}
+                          style={{
+                            backgroundColor: isShattered
+                              ? '#cf564e'
+                              : faction.accentColor || '#dfb563',
+                          }}
                         />
                         <div className="min-w-0">
-                          <h4 className="font-serif font-semibold text-sm text-[#f4ead5] truncate">
+                          <h4
+                            className={`font-serif font-semibold text-sm truncate ${
+                              isShattered ? 'text-[#c99d99] line-through' : 'text-[#f4ead5]'
+                            }`}
+                          >
                             {faction.name}
                           </h4>
                           <p className="text-[11px] text-[#b6a68d] italic truncate">
-                            “{faction.motto}”
+                            {isShattered ? 'Banner broken · Faction dissolved' : `“${faction.motto}”`}
                           </p>
                         </div>
                       </div>
 
                       <div className="text-right shrink-0">
-                        <div className={`text-xs font-mono font-bold tabular-nums ${meta.textClass}`}>
-                          {score > 0 ? `+${score}` : score} · {meta.tier}
-                        </div>
+                        {isShattered ? (
+                          <div className="text-xs font-mono font-bold uppercase tracking-wider text-[#ef6a63]">
+                            Shattered
+                          </div>
+                        ) : (
+                          <div className={`text-xs font-mono font-bold tabular-nums ${meta.textClass}`}>
+                            {score > 0 ? `+${score}` : score} · {meta.tier}
+                          </div>
+                        )}
                         <div className="text-[10px] text-[#9d8e77] font-mono tabular-nums">
-                          {territoryCount} {territoryCount === 1 ? 'region' : 'regions'}
+                          {isShattered
+                            ? '0 regions'
+                            : `${territoryCount} ${territoryCount === 1 ? 'region' : 'regions'}`}
                         </div>
                       </div>
                     </div>
@@ -739,7 +806,7 @@ export const QuestJournalModal: React.FC<QuestJournalModalProps> = ({
                     {/* Standing Meter */}
                     <div className="mt-2.5 h-1.5 w-full rounded-full bg-[#e8ce9e]/10 overflow-hidden relative">
                       <div
-                        className={`h-full ${meta.barClass} transition-all duration-200`}
+                        className={`h-full ${isShattered ? 'bg-[#cf564e]/40' : meta.barClass} transition-all duration-200`}
                         style={{ width: `${barPct}%` }}
                       />
                     </div>
@@ -747,13 +814,21 @@ export const QuestJournalModal: React.FC<QuestJournalModalProps> = ({
                     {/* Metadata Line */}
                     <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#b6a68d]">
                       <span className="truncate">
-                        {leader ? `Envoy: ${leader.name}` : faction.description}
+                        {isShattered
+                          ? 'Leadership & holdings destroyed in the war.'
+                          : leader
+                            ? leader.isDead || deadAgentIds.includes(leader.id)
+                              ? `Envoy: ${leader.name} (Slain)`
+                              : `Envoy: ${leader.name}`
+                            : faction.description}
                       </span>
                       {homeLoc && (
                         <button
                           type="button"
                           onClick={() => onOpenLocationOnMap(homeLoc.id)}
-                          className="inline-flex items-center gap-1 text-[11px] text-[#dfb563] hover:underline cursor-pointer shrink-0 whitespace-nowrap"
+                          className={`inline-flex items-center gap-1 text-[11px] hover:underline cursor-pointer shrink-0 whitespace-nowrap ${
+                            homeLoc.isDestroyed ? 'text-[#ef6a63]' : 'text-[#dfb563]'
+                          }`}
                         >
                           <MapPin size={11} />
                           <span>{homeLoc.name}</span>
@@ -791,6 +866,37 @@ export const QuestJournalModal: React.FC<QuestJournalModalProps> = ({
                     <p className="text-[11px] text-[#b6a68d] mt-0.5 leading-snug">
                       {tension.reason}
                     </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+          {/* Fallen Souls Memorial */}
+          {fallenAgents.length > 0 && (
+            <div data-testid="fallen-souls-section">
+              <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[#ef6a63] flex items-center gap-1.5 mb-2.5">
+                <Skull size={13} />
+                <span>Fallen Souls ({fallenAgents.length})</span>
+              </h3>
+              <div className="space-y-2">
+                {fallenAgents.map((fallen) => (
+                  <div
+                    key={fallen.id}
+                    className="p-2.5 rounded-lg bg-[#1a1110] border border-[#cf564e]/30 flex items-start gap-2.5"
+                  >
+                    <img
+                      src={assetService.getAvatarUrl(fallen.avatar)}
+                      alt={fallen.name}
+                      className="w-9 h-9 rounded-lg object-cover grayscale opacity-75 border border-[#cf564e]/35 shrink-0 bg-[#120f0c]"
+                    />
+                    <div className="min-w-0">
+                      <div className="text-xs font-serif font-semibold text-[#e6c4c0] truncate">
+                        {fallen.name}
+                      </div>
+                      <p className="text-[11px] text-[#b69894] leading-snug mt-0.5">
+                        {fallen.causeOfDeath || 'Perished permanently during the Tymeria war.'}
+                      </p>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -1049,68 +1155,88 @@ export const QuestJournalModal: React.FC<QuestJournalModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#0b0907]/85 backdrop-blur-md flex items-center justify-center p-2.5 sm:p-4 select-none">
-      <div
+    <motion.div
+      initial={prefersReducedMotion ? false : { opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: prefersReducedMotion ? 0 : 0.16, ease: [0.22, 1, 0.36, 1] }}
+      className="fixed inset-0 z-50 bg-[#090705]/90 flex items-center justify-center p-0 sm:p-4 select-none"
+    >
+      <motion.div
         data-testid="quest-journal-modal"
-        className="w-full max-w-5xl h-[86vh] bg-[#1b1612] border border-[#e8ce9e]/18 rounded-2xl shadow-2xl flex flex-col overflow-hidden transition-all"
+        initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.975, y: 8 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={{ duration: prefersReducedMotion ? 0 : 0.18, ease: [0.22, 1, 0.36, 1] }}
+        className="w-full max-w-5xl h-[100dvh] sm:h-[86vh] rpg-modal-frame flex flex-col overflow-hidden"
       >
         {/* Unified Journal Header */}
-        <div className="px-4 sm:px-5 py-3.5 border-b border-[#e8ce9e]/14 bg-[#241d17] flex flex-wrap items-center justify-between gap-3 shrink-0">
-          <div className="flex items-center gap-2.5 min-w-0">
-            {activeTab === 'chronicle' ? (
-              <BookOpen size={18} className="text-[#dfb563] shrink-0" />
-            ) : activeTab === 'narratives' ? (
-              <Film size={18} className="text-[#dfb563] shrink-0" />
-            ) : (
-              <ScrollText size={18} className="text-[#dfb563] shrink-0" />
-            )}
-            <div className="min-w-0">
-              <h2 className="text-base font-serif font-semibold text-[#f4ead5] tracking-tight truncate">
-                {headerTitle}
-              </h2>
-              {renderHeaderCues()}
+        <div className="px-3.5 sm:px-5 py-2.5 sm:py-3.5 rpg-modal-header flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3 shrink-0">
+          <div className="flex items-center justify-between gap-2.5 min-w-0">
+            <div className="flex items-center gap-2.5 min-w-0">
+              {activeTab === 'chronicle' ? (
+                <BookOpen size={18} className="text-[#dfb563] shrink-0" />
+              ) : activeTab === 'narratives' ? (
+                <Film size={18} className="text-[#dfb563] shrink-0" />
+              ) : (
+                <ScrollText size={18} className="text-[#dfb563] shrink-0" />
+              )}
+              <div className="min-w-0">
+                <h2 className="text-sm sm:text-base font-serif font-semibold text-[#f4ead5] tracking-tight truncate">
+                  {headerTitle}
+                </h2>
+                <div className="hidden sm:block">{renderHeaderCues()}</div>
+              </div>
             </div>
+
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close Journal"
+              className="sm:hidden min-w-[36px] min-h-[36px] p-1.5 rounded-lg bg-[#120f0c] border border-[#e8ce9e]/16 text-[#b6a68d] hover:text-[#f4ead5] transition-colors cursor-pointer inline-flex items-center justify-center shrink-0"
+            >
+              <X size={16} />
+            </button>
           </div>
 
-          <div className="flex items-center gap-2 max-w-full">
-            <div className="flex items-center rounded-lg bg-[#120f0c] border border-[#e8ce9e]/14 p-0.5 text-xs overflow-x-auto">
+          <div className="flex items-center gap-2 w-full sm:w-auto">
+            <div className="grid grid-cols-3 sm:flex items-center rounded-lg bg-[#120f0c] border border-[#e8ce9e]/14 p-0.5 text-[11px] sm:text-xs w-full sm:w-auto">
               <button
                 type="button"
                 data-testid="tab-objectives"
                 onClick={() => setActiveTab('objectives')}
-                className={`px-3 py-1.5 rounded-md font-medium transition-colors cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 ${
+                className={`min-h-[36px] sm:min-h-0 px-2 sm:px-3 py-1.5 rounded-md font-medium transition-colors cursor-pointer whitespace-nowrap inline-flex items-center justify-center gap-1.5 ${
                   activeTab === 'objectives'
                     ? 'bg-[#dfb563] text-[#120f0c]'
                     : 'text-[#b6a68d] hover:text-[#f4ead5]'
                 }`}
               >
-                <ScrollText size={13} />
+                <ScrollText size={13} className="shrink-0" />
                 <span>Quests</span>
               </button>
               <button
                 type="button"
                 data-testid="tab-chronicle"
                 onClick={() => setActiveTab('chronicle')}
-                className={`px-3 py-1.5 rounded-md font-medium transition-colors cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 ${
+                className={`min-h-[36px] sm:min-h-0 px-2 sm:px-3 py-1.5 rounded-md font-medium transition-colors cursor-pointer whitespace-nowrap inline-flex items-center justify-center gap-1.5 ${
                   activeTab === 'chronicle'
                     ? 'bg-[#dfb563] text-[#120f0c]'
                     : 'text-[#b6a68d] hover:text-[#f4ead5]'
                 }`}
               >
-                <BookOpen size={13} />
-                <span>Factions &amp; Chronicle</span>
+                <BookOpen size={13} className="shrink-0" />
+                <span className="sm:hidden">Factions</span>
+                <span className="hidden sm:inline">Factions &amp; Chronicle</span>
               </button>
               <button
                 type="button"
                 data-testid="tab-narratives"
                 onClick={() => setActiveTab('narratives')}
-                className={`px-3 py-1.5 rounded-md font-medium transition-colors cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 ${
+                className={`min-h-[36px] sm:min-h-0 px-2 sm:px-3 py-1.5 rounded-md font-medium transition-colors cursor-pointer whitespace-nowrap inline-flex items-center justify-center gap-1.5 ${
                   activeTab === 'narratives'
                     ? 'bg-[#dfb563] text-[#120f0c]'
                     : 'text-[#b6a68d] hover:text-[#f4ead5]'
                 }`}
               >
-                <Film size={13} />
+                <Film size={13} className="shrink-0" />
                 <span>Cutscenes</span>
               </button>
             </div>
@@ -1119,7 +1245,7 @@ export const QuestJournalModal: React.FC<QuestJournalModalProps> = ({
               type="button"
               onClick={onClose}
               aria-label="Close Journal"
-              className="p-2 rounded-lg bg-[#120f0c] border border-[#e8ce9e]/16 text-[#b6a68d] hover:text-[#f4ead5] transition-colors cursor-pointer shrink-0"
+              className="hidden sm:inline-flex p-2 rounded-lg bg-[#120f0c] border border-[#e8ce9e]/16 text-[#b6a68d] hover:text-[#f4ead5] transition-colors cursor-pointer shrink-0"
             >
               <X size={16} />
             </button>
@@ -1127,14 +1253,21 @@ export const QuestJournalModal: React.FC<QuestJournalModalProps> = ({
         </div>
 
         {/* Body */}
+        <motion.div
+          key={activeTab}
+          initial={prefersReducedMotion ? false : { opacity: 0, y: 4 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: prefersReducedMotion ? 0 : 0.14, ease: [0.22, 1, 0.36, 1] }}
+          className="flex-1 min-h-0 flex flex-col overflow-hidden"
+        >
         {activeTab === 'chronicle' ? (
           renderChronicleTab()
         ) : activeTab === 'narratives' ? (
           renderNarrativesTab()
         ) : (
-          <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 bg-[#120f0c] overflow-y-auto lg:overflow-hidden">
+          <div className="flex-1 min-h-0 relative grid grid-cols-1 lg:grid-cols-12 bg-[#120f0c] overflow-hidden">
             {/* Left Index: Unified Quests (Active, Available, Completed) */}
-            <aside className="lg:col-span-5 border-b lg:border-b-0 lg:border-r border-[#e8ce9e]/12 lg:overflow-y-auto p-3.5 sm:p-4 space-y-5">
+            <aside className="lg:col-span-5 lg:border-r border-[#e8ce9e]/12 overflow-y-auto p-3.5 sm:p-4 space-y-5 min-h-0">
               {/* Active Quests */}
               <section>
                 <h3 className="text-[10px] font-semibold uppercase tracking-widest text-[#dfb563] mb-2 flex items-center gap-1.5 px-1">
@@ -1160,7 +1293,10 @@ export const QuestJournalModal: React.FC<QuestJournalModalProps> = ({
                           key={quest.id}
                           type="button"
                           data-testid={`journal-active-quest-${quest.id}`}
-                          onClick={() => setSelectedQuestId(quest.id)}
+                          onClick={() => {
+                            setSelectedQuestId(quest.id);
+                            setMobileQuestDetailOpen(true);
+                          }}
                           className={`w-full text-left px-3 py-2.5 rounded-xl transition-colors cursor-pointer flex items-start gap-2.5 ${
                             isSel
                               ? 'bg-[#241d17] border border-[#dfb563]/55'
@@ -1226,7 +1362,10 @@ export const QuestJournalModal: React.FC<QuestJournalModalProps> = ({
                           key={quest.id}
                           type="button"
                           data-testid={`journal-available-quest-${quest.id}`}
-                          onClick={() => setSelectedQuestId(quest.id)}
+                          onClick={() => {
+                            setSelectedQuestId(quest.id);
+                            setMobileQuestDetailOpen(true);
+                          }}
                           className={`w-full text-left px-3 py-2 rounded-xl transition-colors cursor-pointer flex items-start gap-2.5 ${
                             isSel
                               ? 'bg-[#241d17] border border-[#dfb563]/55'
@@ -1288,7 +1427,10 @@ export const QuestJournalModal: React.FC<QuestJournalModalProps> = ({
                         <button
                           key={quest.id}
                           type="button"
-                          onClick={() => setSelectedQuestId(quest.id)}
+                          onClick={() => {
+                            setSelectedQuestId(quest.id);
+                            setMobileQuestDetailOpen(true);
+                          }}
                           className={`w-full text-left px-3 py-2 rounded-xl transition-colors cursor-pointer flex items-start gap-2.5 ${
                             isSel
                               ? 'bg-[#241d17] border border-[#59a976]/45'
@@ -1315,13 +1457,40 @@ export const QuestJournalModal: React.FC<QuestJournalModalProps> = ({
               )}
             </aside>
 
-            {/* Right Detail Briefing */}
-            <main className="lg:col-span-7 lg:overflow-y-auto p-4 sm:p-6 bg-[#18130f]">
-              {renderDetailPane()}
+            {/* Right Detail Briefing (Slide-over sheet on mobile) */}
+            <main
+              className={`${
+                mobileQuestDetailOpen
+                  ? 'flex absolute inset-0 z-30 lg:static'
+                  : 'hidden lg:flex'
+              } lg:col-span-7 flex-col min-h-0 overflow-hidden bg-[#18130f]`}
+            >
+              <div className="lg:hidden px-3.5 py-2.5 bg-[#241d17] border-b border-[#e8ce9e]/14 flex items-center justify-between gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setMobileQuestDetailOpen(false)}
+                  className="min-h-[36px] px-2.5 py-1.5 rounded-lg bg-[#120f0c] hover:bg-[#2a2117] text-xs font-medium text-[#f4ead5] inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <ArrowLeft size={14} className="text-[#dfb563]" />
+                  <span>Back to Quests</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMobileQuestDetailOpen(false)}
+                  aria-label="Close Quest Briefing"
+                  className="min-h-[36px] min-w-[36px] rounded-lg bg-[#120f0c] text-[#b6a68d] hover:text-[#f4ead5] inline-flex items-center justify-center cursor-pointer"
+                >
+                  <X size={15} />
+                </button>
+              </div>
+              <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6">
+                {renderDetailPane()}
+              </div>
             </main>
           </div>
         )}
-      </div>
-    </div>
+        </motion.div>
+      </motion.div>
+    </motion.div>
   );
 };

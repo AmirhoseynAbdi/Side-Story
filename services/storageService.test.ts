@@ -40,7 +40,7 @@ const makeSaveFixture = (
   gold: number,
   turnCount: number,
   locationId: string,
-  completedStoryNodes: string[] = []
+  completedQuestIds: string[] = []
 ): SaveData => {
   const player = JSON.parse(JSON.stringify(INITIAL_AGENTS.player));
   player.level = level;
@@ -78,16 +78,10 @@ const makeSaveFixture = (
     timestamp: 1700000000000 + turnCount * 1000,
     questState: {
       activeQuests: {},
-      completedQuestIds: [],
-      activeTheaterQuestId: null,
+      completedQuestIds,
+      focusedQuestId: null,
     },
-    storyTreeState: {
-      activeNodeId: null,
-      completedNodeIds: completedStoryNodes,
-      lockedNodeIds: [],
-      storyFlags: [],
-      nodeHistory: [],
-    },
+    storyFlags: [],
     factionStandings: { CROWN: 25, MERCHANTS: 10 },
     realmChronicle: [
       {
@@ -141,7 +135,7 @@ test('storageService isolates 3 independent v7 save profiles and summarizes real
     assert.equal(summaries[0].level, 2);
     assert.equal(summaries[0].gold, 240);
     assert.equal(summaries[0].turnCount, 5);
-    assert.equal(summaries[0].completedStoryNodes, 1);
+    assert.equal(summaries[0].completedQuests, 1);
     assert.equal(summaries[0].chronicleCount, 2);
     assert.equal(summaries[0].locationName, INITIAL_WORLD_NODES.crossroads.name);
 
@@ -151,7 +145,7 @@ test('storageService isolates 3 independent v7 save profiles and summarizes real
     assert.equal(summaries[2].level, 4);
     assert.equal(summaries[2].gold, 910);
     assert.equal(summaries[2].turnCount, 14);
-    assert.equal(summaries[2].completedStoryNodes, 2);
+    assert.equal(summaries[2].completedQuests, 2);
     assert.equal(summaries[2].locationName, INITIAL_WORLD_NODES.oakhaven_town.name);
 
     storageService.setActiveProfileId('slot_3');

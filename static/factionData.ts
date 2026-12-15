@@ -6,7 +6,7 @@ export const INITIAL_FACTIONS: FactionDefinition[] = [
     name: 'Crown of Alerion',
     motto: 'Order Through Steel & Banner',
     description:
-      'The royal garrison and noble houses defending the crossroads and high roads from frontier raiders.',
+      'High King Alaric’s royal banners and Inquisitor Cassian’s zealots—torn between noble duty and brutal martial law as war engulfs Tymeria.',
     accentColor: '#d9b664',
     leaderAgentId: 'npc_king_alaric',
     homeLocationId: 'highhaven_city',
@@ -18,7 +18,7 @@ export const INITIAL_FACTIONS: FactionDefinition[] = [
     name: 'Oakhaven Syndicate',
     motto: 'Coin Moves Faster Than Armies',
     description:
-      'Free caravan masters, alchemists, and guild factors who fund supply lines across contested territories.',
+      'Guild factors, river-smugglers under Black-Flag Mara, and free traders who control Tymeria’s grain and black-market lifelines.',
     accentColor: '#34d399',
     leaderAgentId: 'npc_merchant_eldric',
     homeLocationId: 'oakhaven_town',
@@ -30,9 +30,9 @@ export const INITIAL_FACTIONS: FactionDefinition[] = [
     name: 'Ironhold Forge-Clans',
     motto: 'Deep Stone, Unbroken Anvil',
     description:
-      'Master runic smiths and subterranean sentinels guarding the northern passes and heavy siege armories.',
+      'Forge-Matriarch Dagna’s subterranean clans and Captain Gorim’s sentinels—divided between sealing their mountain halls or marching to war.',
     accentColor: '#f59e0b',
-    leaderAgentId: 'npc_guard_gorim',
+    leaderAgentId: 'npc_matriarch_dagna',
     homeLocationId: 'ironhold',
     rivalFactionIds: ['HORDE'],
     startingStanding: 5,
@@ -42,11 +42,11 @@ export const INITIAL_FACTIONS: FactionDefinition[] = [
     name: 'Silver-Spire Conclave',
     motto: 'Starlight Pierces Every Veil',
     description:
-      'Archmages and ward-keepers of Eldoria maintaining ancient leyline seals along the high frontier.',
+      'Archmage Lyraen Voss and the arcane scholars of Eldoria, guarding unstable leyline wards—and tempted to turn the Spire into a cataclysmic weapon.',
     accentColor: '#60a5fa',
-    leaderAgentId: 'npc_elara',
-    homeLocationId: 'eldoria_city',
-    rivalFactionIds: ['HORDE'],
+    leaderAgentId: 'npc_archmage_voss',
+    homeLocationId: 'eldoria',
+    rivalFactionIds: ['HORDE', 'DRUIDS'],
     startingStanding: 5,
   },
   {
@@ -54,10 +54,11 @@ export const INITIAL_FACTIONS: FactionDefinition[] = [
     name: 'Circle of Whispering Boughs',
     motto: 'Roots Outlast Every Empire',
     description:
-      'Grove tenders and frontier scouts watching the wild forests, river fords, and highland shrines.',
+      'High Warden Veyra’s forest circle watching the ancient groves—prepared to awaken the deadly Blood-Root should human wars trespass further.',
     accentColor: '#46b978',
+    leaderAgentId: 'npc_warden_veyra',
     homeLocationId: 'whispering_woods',
-    rivalFactionIds: ['HORDE'],
+    rivalFactionIds: ['HORDE', 'ELVES'],
     startingStanding: 0,
   },
   {
@@ -65,7 +66,7 @@ export const INITIAL_FACTIONS: FactionDefinition[] = [
     name: 'Iron Horde',
     motto: 'Iron Takes What Steel Cannot Hold',
     description:
-      'Warlord Grok’s northern warbands, orc raiders, and subterranean beasts surging outward from the Obsidian Cavern Gate.',
+      'Warlord Grok’s northern warbands, siege-breakers, and ash-raiders surging from the Obsidian Cavern Gate to reduce Tymeria to cinders.',
     accentColor: '#e05252',
     leaderAgentId: 'boss_warlord',
     homeLocationId: 'obsidian_gate',

@@ -1,5 +1,6 @@
 
 import React, { useEffect, useState } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import { Agent, GameEvent, WorldNode, EventOption } from '../types';
 import { audioService } from '../services/audioService';
 import { CardTransition } from './CardTransition';
@@ -26,6 +27,7 @@ export const EventModal: React.FC<EventModalProps> = ({
   mode,
 }) => {
   const [isVisible, setIsVisible] = useState(false);
+  const prefersReducedMotion = useReducedMotion();
 
   const targetAgent = event ? agents[event.targetAgentId] : undefined;
   const location = event ? nodes[event.locationId] : undefined;
@@ -56,8 +58,11 @@ export const EventModal: React.FC<EventModalProps> = ({
   };
 
   return (
-    <div
+    <motion.div
       data-testid="event-modal"
+      initial={prefersReducedMotion ? false : { opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: prefersReducedMotion ? 0 : 0.16, ease: [0.22, 1, 0.36, 1] }}
       className="fixed inset-0 z-[100] flex items-center justify-center bg-[#120f0c] overflow-hidden"
     >
       <CardTransition
@@ -69,6 +74,6 @@ export const EventModal: React.FC<EventModalProps> = ({
         mode={mode}
         onAction={handleAction}
       />
-    </div>
+    </motion.div>
   );
 };

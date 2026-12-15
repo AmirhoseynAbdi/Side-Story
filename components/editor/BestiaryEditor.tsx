@@ -889,11 +889,11 @@ export const BestiaryEditor: React.FC<BestiaryEditorProps> = ({
                     min={0}
                     max={100}
                   />
-                  <div className="flex flex-col justify-center bg-[#0b0d0e] border border-white/10 rounded-xl px-3 py-2">
+                  <div className="flex flex-col justify-center bg-[#120f0c] border border-white/10 rounded-xl px-3 py-2">
                     <span className="text-[10px] font-semibold uppercase tracking-wider text-stone-500">
                       Turn Actions
                     </span>
-                    <span className="text-sm font-mono font-semibold text-[#d9b664] mt-0.5">
+                    <span className="text-sm font-mono font-semibold text-[#dfb563] mt-0.5">
                       1 / Turn (Fixed)
                     </span>
                   </div>

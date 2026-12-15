@@ -1,4 +1,5 @@
 import React from 'react';
+import { isDynamicImportError } from '../services/lazyWithRetry';
 
 interface ErrorBoundaryProps {
   children: React.ReactNode;
@@ -7,6 +8,7 @@ interface ErrorBoundaryProps {
 interface ErrorBoundaryState {
   hasError: boolean;
   message: string;
+  isChunkError: boolean;
 }
 
 export class ErrorBoundary extends React.Component<
@@ -19,20 +21,26 @@ export class ErrorBoundary extends React.Component<
 
   constructor(props: ErrorBoundaryProps) {
     super(props);
-    this.state = { hasError: false, message: '' };
+    this.state = { hasError: false, message: '', isChunkError: false };
   }
 
   static getDerivedStateFromError(error: Error): ErrorBoundaryState {
+    const chunkErr = isDynamicImportError(error);
     let readable = error?.message || 'An unexpected error occurred.';
-    try {
-      const parsed = JSON.parse(readable);
-      if (parsed && typeof parsed.error === 'string') {
-        readable = `${parsed.error}${parsed.path ? ` (${parsed.operationType} ${parsed.path})` : ''}`;
+    if (chunkErr) {
+      readable =
+        'A studio or game module could not be loaded (often caused by a temporary connection drop or server refresh). Try again or reload the page.';
+    } else {
+      try {
+        const parsed = JSON.parse(readable);
+        if (parsed && typeof parsed.error === 'string') {
+          readable = `${parsed.error}${parsed.path ? ` (${parsed.operationType} ${parsed.path})` : ''}`;
+        }
+      } catch {
+        // keep raw message
       }
-    } catch {
-      // keep raw message
     }
-    return { hasError: true, message: readable };
+    return { hasError: true, message: readable, isChunkError: chunkErr };
   }
 
   componentDidCatch(error: Error, info: React.ErrorInfo): void {
@@ -42,24 +50,35 @@ export class ErrorBoundary extends React.Component<
   render() {
     if (this.state.hasError) {
       return (
-        <div className="w-screen h-screen bg-[#0b0d0e] text-stone-100 flex items-center justify-center p-6">
-          <div className="max-w-md w-full rounded-2xl bg-[#111316] border border-white/10 p-6 space-y-4">
-            <h1 className="text-xl font-serif font-semibold text-[#f3efe7]">
-              Something went wrong
+        <div className="w-screen h-screen bg-[#120f0c] text-stone-100 flex items-center justify-center p-6">
+          <div className="max-w-md w-full rounded-2xl bg-[#1b1612] border border-white/10 p-6 space-y-4">
+            <h1 className="text-xl font-serif font-semibold text-[#f4ead5]">
+              {this.state.isChunkError ? 'Module refresh required' : 'Something went wrong'}
             </h1>
             <p className="text-xs text-stone-400 leading-relaxed break-words">
               {this.state.message}
             </p>
-            <button
-              type="button"
-              onClick={() => {
-                this.setState({ hasError: false, message: '' });
-                window.location.reload();
-              }}
-              className="px-4 py-2.5 rounded-xl bg-[#d9b664] hover:bg-[#e5c67a] text-[#0b0d0e] text-xs font-semibold cursor-pointer transition-colors"
-            >
-              Reload Application
-            </button>
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  this.setState({ hasError: false, message: '', isChunkError: false });
+                  window.location.reload();
+                }}
+                className="px-4 py-2.5 rounded-xl bg-[#dfb563] hover:bg-[#e5c67a] text-[#120f0c] text-xs font-semibold cursor-pointer transition-colors"
+              >
+                Reload Application
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  this.setState({ hasError: false, message: '', isChunkError: false });
+                }}
+                className="px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-stone-200 text-xs font-semibold cursor-pointer transition-colors"
+              >
+                Try Again
+              </button>
+            </div>
           </div>
         </div>
       );

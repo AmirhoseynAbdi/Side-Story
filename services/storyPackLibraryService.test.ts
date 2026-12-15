@@ -77,15 +77,9 @@ const makeSaveFixture = (heroName: string, level: number, gold: number): SaveDat
     questState: {
       activeQuests: {},
       completedQuestIds: [],
-      activeTheaterQuestId: null,
+      focusedQuestId: null,
     },
-    storyTreeState: {
-      activeNodeId: null,
-      completedNodeIds: [],
-      lockedNodeIds: [],
-      storyFlags: [],
-      nodeHistory: [],
-    },
+    storyFlags: [],
     factionStandings: {},
     realmChronicle: [],
     resourceNpcLastGatheredTurn: {},

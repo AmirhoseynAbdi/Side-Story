@@ -540,17 +540,34 @@ export class AmbientAudioManager {
     stopNodes.push(() => noiseSource.stop());
     stopNodes.push(() => lfo.stop());
 
-    // 2. Subtle atmospheric harmonic drone
+    // 2. Warm breathing atmospheric harmonic air bed (gentle amplitude modulation eliminates static drone feel)
     const droneFilter = ctx.createBiquadFilter();
     droneFilter.type = 'lowpass';
-    droneFilter.frequency.setValueAtTime(340, now);
-    droneFilter.connect(loopGain);
+    droneFilter.frequency.setValueAtTime(250, now);
+    droneFilter.Q.setValueAtTime(0.65, now);
+
+    const droneBreathGain = ctx.createGain();
+    droneBreathGain.gain.setValueAtTime(0.42, now);
+
+    const breathLfo = ctx.createOscillator();
+    breathLfo.type = 'sine';
+    breathLfo.frequency.setValueAtTime(0.085, now);
+    const breathDepth = ctx.createGain();
+    breathDepth.gain.setValueAtTime(0.18, now);
+    breathLfo.connect(breathDepth);
+    breathDepth.connect(droneBreathGain.gain);
+    breathLfo.start(now);
+    stopNodes.push(() => breathLfo.stop());
+
+    droneFilter.connect(droneBreathGain);
+    droneBreathGain.connect(loopGain);
 
     const perOscGain = config.synth.droneGain / Math.max(1, config.synth.droneFreqsHz.length);
-    config.synth.droneFreqsHz.forEach((freq) => {
+    config.synth.droneFreqsHz.forEach((freq, idx) => {
       const osc = ctx.createOscillator();
       osc.type = config.synth.droneWave;
-      osc.frequency.setValueAtTime(freq, now);
+      // Subtle organic detune so harmonics shimmer warmly instead of beating statically
+      osc.frequency.setValueAtTime(freq * (1 + (idx - 1) * 0.0012), now);
 
       const g = ctx.createGain();
       g.gain.setValueAtTime(perOscGain, now);
@@ -561,7 +578,7 @@ export class AmbientAudioManager {
       stopNodes.push(() => osc.stop());
     });
 
-    // 3. Optional rhythmic combat war-drum pulse
+    // 3. Optional subtle rhythmic combat low-end pulse (blends warmly under the combat soundtrack)
     let pulseTimerId: ReturnType<typeof setInterval> | null = null;
     if (config.synth.pulseBpm && config.synth.pulseBpm > 0) {
       const beatMs = Math.round((60 / config.synth.pulseBpm) * 1000);
@@ -569,17 +586,17 @@ export class AmbientAudioManager {
       const triggerDrumBeat = () => {
         if (!this.enabled || !this.audioContext || this.audioContext.state !== 'running') return;
         const t = this.audioContext.currentTime;
-        const accent = beatIndex % 4 === 0 ? 1 : beatIndex % 2 === 0 ? 0.65 : 0.4;
+        const accent = beatIndex % 4 === 0 ? 1 : beatIndex % 2 === 0 ? 0.6 : 0.35;
         beatIndex++;
 
         const osc = this.audioContext.createOscillator();
         const env = this.audioContext.createGain();
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(accent >= 1 ? 92 : 76, t);
-        osc.frequency.exponentialRampToValueAtTime(38, t + 0.22);
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(accent >= 1 ? 82 : 68, t);
+        osc.frequency.exponentialRampToValueAtTime(36, t + 0.22);
 
         env.gain.setValueAtTime(0.0001, t);
-        env.gain.linearRampToValueAtTime(0.24 * accent, t + 0.015);
+        env.gain.linearRampToValueAtTime(0.13 * accent, t + 0.018);
         env.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
 
         osc.connect(env);

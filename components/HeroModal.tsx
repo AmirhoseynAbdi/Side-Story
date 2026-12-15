@@ -39,8 +39,8 @@ const DOLL_LAYOUT: Record<EquipmentSlot, { row: number, col: number, icon: any }
 // --- SUB-COMPONENTS ---
 
 const StatRow = ({ label, val, max, icon: Icon, barColor, iconColor }: any) => (
-  <div className="flex items-center gap-3 bg-[#16191e] px-3 py-2.5 rounded-xl border border-white/8">
-    <div className={`p-1.5 rounded-lg bg-[#0b0d0e] border border-white/8 ${iconColor}`}>
+  <div className="flex items-center gap-3 bg-[#241d17] px-3 py-2.5 rounded-xl border border-white/8">
+    <div className={`p-1.5 rounded-lg bg-[#120f0c] border border-white/8 ${iconColor}`}>
       <Icon size={14} />
     </div>
     <div className="flex-1 min-w-0">
@@ -48,7 +48,7 @@ const StatRow = ({ label, val, max, icon: Icon, barColor, iconColor }: any) => (
         <span>{label}</span>
         <span className="font-mono tabular-nums text-stone-200">{val} / {max}</span>
       </div>
-      <div className="h-1.5 w-full bg-[#0b0d0e] rounded-full overflow-hidden">
+      <div className="h-1.5 w-full bg-[#120f0c] rounded-full overflow-hidden">
         <div
           className={`h-full rounded-full ${barColor}`}
           style={{ width: `${Math.min(100, (val / Math.max(1, max)) * 100)}%` }}
@@ -134,10 +134,10 @@ export const HeroModal: React.FC<HeroModalProps> = ({
         className={`
           relative aspect-square rounded-xl border flex flex-col items-center justify-center transition-colors group overflow-hidden
           ${isBlocked
-            ? 'bg-[#0b0d0e]/70 border-rose-500/20 opacity-50'
+            ? 'bg-[#120f0c]/70 border-rose-500/20 opacity-50'
             : itemDef
-              ? 'bg-[#16191e] border-[#d9b664]/50 hover:border-[#d9b664]'
-              : 'bg-[#111316]/80 border-white/10 hover:border-white/25'}
+              ? 'bg-[#241d17] border-[#dfb563]/50 hover:border-[#dfb563]'
+              : 'bg-[#1b1612]/80 border-white/10 hover:border-white/25'}
         `}
         style={{ gridRow: config.row, gridColumn: config.col }}
       >
@@ -172,24 +172,24 @@ export const HeroModal: React.FC<HeroModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md">
-      <div className="relative w-full max-w-5xl bg-[#111316] rounded-2xl shadow-2xl border border-white/12 flex flex-col h-[90vh] md:h-[85vh] overflow-hidden">
+      <div className="relative w-full max-w-5xl bg-[#1b1612] rounded-2xl shadow-2xl border border-white/12 flex flex-col h-[90vh] md:h-[85vh] overflow-hidden">
 
         {/* HEADER */}
-        <div className="flex justify-between items-center px-5 py-4 border-b border-white/10 bg-[#16191e] z-10">
+        <div className="flex justify-between items-center px-5 py-4 border-b border-white/10 bg-[#241d17] z-10">
           <div className="flex flex-col min-w-0">
             <div className="flex items-baseline gap-3">
-              <h2 className="text-xl sm:text-2xl font-serif text-[#f3efe7] font-semibold tracking-tight truncate">
+              <h2 className="text-xl sm:text-2xl font-serif text-[#f4ead5] font-semibold tracking-tight truncate">
                 {agent.name}
               </h2>
-              <span className="text-[11px] font-mono text-stone-400 border border-white/10 bg-[#0b0d0e] px-2 py-0.5 rounded-md shrink-0">
+              <span className="text-[11px] font-mono text-stone-400 border border-white/10 bg-[#120f0c] px-2 py-0.5 rounded-md shrink-0">
                 Lv.{agent.level} {agent.stats.class}
               </span>
             </div>
             {/* XP Bar */}
             <div className="mt-2 flex items-center gap-2.5">
-              <div className="w-44 md:w-60 h-1 bg-[#0b0d0e] rounded-full overflow-hidden">
+              <div className="w-44 md:w-60 h-1 bg-[#120f0c] rounded-full overflow-hidden">
                 <div
-                  className="h-full bg-[#d9b664] transition-all"
+                  className="h-full bg-[#dfb563] transition-all"
                   style={{ width: `${Math.min(100, (stats.xp / Math.max(1, stats.maxXp)) * 100)}%` }}
                 />
               </div>
@@ -201,21 +201,21 @@ export const HeroModal: React.FC<HeroModalProps> = ({
           <button
             onClick={onClose}
             aria-label="Close Hero Sheet"
-            className="p-2 text-stone-400 hover:text-white bg-[#0b0d0e] border border-white/10 rounded-xl hover:border-white/25 transition-colors"
+            className="p-2 text-stone-400 hover:text-white bg-[#120f0c] border border-white/10 rounded-xl hover:border-white/25 transition-colors"
           >
             <X size={18} />
           </button>
         </div>
 
         {/* MOBILE TABS */}
-        <div className="md:hidden flex border-b border-white/10 bg-[#111316]">
+        <div className="md:hidden flex border-b border-white/10 bg-[#1b1612]">
           {(['OVERVIEW', 'GEAR', 'MAGIC'] as const).map(tab => (
             <button
               key={tab}
               onClick={() => setMobileTab(tab)}
               className={`flex-1 py-2.5 text-[11px] font-semibold uppercase tracking-wider transition-colors ${
                 mobileTab === tab
-                  ? 'text-[#d9b664] border-b-2 border-[#d9b664] bg-[#16191e]'
+                  ? 'text-[#dfb563] border-b-2 border-[#dfb563] bg-[#241d17]'
                   : 'text-stone-500 hover:text-stone-300'
               }`}
             >
@@ -225,15 +225,15 @@ export const HeroModal: React.FC<HeroModalProps> = ({
         </div>
 
         {/* CONTENT GRID */}
-        <div className="flex-1 overflow-y-auto p-5 sm:p-6 grid grid-cols-1 md:grid-cols-12 gap-6 bg-[#0b0d0e]">
+        <div className="flex-1 overflow-y-auto p-5 sm:p-6 grid grid-cols-1 md:grid-cols-12 gap-6 bg-[#120f0c]">
 
           {/* LEFT COL: STATS */}
           <div className={`md:col-span-3 space-y-5 ${mobileTab === 'OVERVIEW' ? 'block' : 'hidden md:block'}`}>
 
             {/* Mobile Portrait Summary & Status Badges */}
-            <div className="md:hidden flex items-center gap-3 bg-[#16191e] p-3 rounded-xl border border-white/10">
+            <div className="md:hidden flex items-center gap-3 bg-[#241d17] p-3 rounded-xl border border-white/10">
               <div
-                className="relative w-14 h-14 rounded-full border border-white/15 bg-[#0b0d0e] overflow-hidden shrink-0"
+                className="relative w-14 h-14 rounded-full border border-white/15 bg-[#120f0c] overflow-hidden shrink-0"
                 style={portraitGlow ? { boxShadow: `0 0 14px ${portraitGlow}` } : undefined}
               >
                 <img
@@ -265,16 +265,16 @@ export const HeroModal: React.FC<HeroModalProps> = ({
             </div>
 
             {/* Attributes & Reworked Roles */}
-            <div className="bg-[#16191e] p-3.5 rounded-xl border border-white/8 space-y-2.5">
+            <div className="bg-[#241d17] p-3.5 rounded-xl border border-white/8 space-y-2.5">
               <div className="flex items-center justify-between">
                 <h3 className="text-stone-400 text-[10px] font-semibold uppercase tracking-widest">Attributes</h3>
-                <span className="text-[10px] font-mono text-[#d9b664]">1 Action / Turn</span>
+                <span className="text-[10px] font-mono text-[#dfb563]">1 Action / Turn</span>
               </div>
 
               {unspentPoints > 0 && (
                 <div
                   data-testid="hero-unspent-points-banner"
-                  className="px-2.5 py-1.5 rounded-lg bg-[#d9b664]/15 border border-[#d9b664]/45 flex items-center justify-between text-[11px] font-semibold text-[#d9b664]"
+                  className="px-2.5 py-1.5 rounded-lg bg-[#dfb563]/15 border border-[#dfb563]/45 flex items-center justify-between text-[11px] font-semibold text-[#dfb563]"
                 >
                   <span>Stat Points Ready</span>
                   <span className="font-mono">+{unspentPoints}</span>
@@ -295,7 +295,7 @@ export const HeroModal: React.FC<HeroModalProps> = ({
                         type="button"
                         data-testid={`hero-upgrade-${attrKey}`}
                         onClick={() => onUpgradeStat(attrKey)}
-                        className="w-full py-0.5 rounded bg-[#d9b664] hover:bg-[#e5c67a] text-[#0b0d0e] font-mono font-bold text-[10px] flex items-center justify-center gap-0.5 cursor-pointer transition-colors"
+                        className="w-full py-0.5 rounded bg-[#dfb563] hover:bg-[#e5c67a] text-[#120f0c] font-mono font-bold text-[10px] flex items-center justify-center gap-0.5 cursor-pointer transition-colors"
                         title={getStatUpgradePreview(stats, attrKey).join(' · ')}
                       >
                         <Plus size={10} />1
@@ -308,7 +308,7 @@ export const HeroModal: React.FC<HeroModalProps> = ({
                 {STAT_ROLE_SUMMARIES.map((role) => (
                   <div key={role.key} className="text-[10px] leading-tight text-stone-400">
                     <span className="font-mono font-semibold text-stone-200">{role.shortLabel}</span>{' '}
-                    <span className="text-[#d9b664]/90">{role.primaryRole}:</span>{' '}
+                    <span className="text-[#dfb563]/90">{role.primaryRole}:</span>{' '}
                     <span>{role.effectsSummary}</span>
                     {unspentPoints > 0 && (
                       <span className="block font-mono text-[9px] text-emerald-300/90 mt-0.5">
@@ -322,7 +322,7 @@ export const HeroModal: React.FC<HeroModalProps> = ({
 
             {/* Resistances */}
             {(agent.resistances.length > 0 || agent.weaknesses.length > 0) && (
-              <div className="bg-[#16191e] p-4 rounded-xl border border-white/8">
+              <div className="bg-[#241d17] p-4 rounded-xl border border-white/8">
                 <h3 className="text-stone-400 text-[10px] font-semibold uppercase tracking-widest mb-3">Affinities</h3>
                 <div className="flex flex-wrap gap-2">
                   {agent.resistances.map(r => <ResistanceTag key={r} type={r} />)}
@@ -334,12 +334,12 @@ export const HeroModal: React.FC<HeroModalProps> = ({
 
           {/* CENTER COL: PAPER DOLL */}
           <div className={`md:col-span-5 flex flex-col items-center justify-start pt-2 relative ${mobileTab === 'GEAR' ? 'block' : 'hidden md:flex'}`}>
-            <div className="relative w-full max-w-sm aspect-square bg-[#111316] rounded-2xl border border-white/8">
+            <div className="relative w-full max-w-sm aspect-square bg-[#1b1612] rounded-2xl border border-white/8">
               {/* Character Sprite (Center) */}
               <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-0">
                 <div
                   data-testid="hero-modal-portrait-frame"
-                  className={`w-40 h-40 md:w-52 md:h-52 rounded-full border-2 bg-[#0b0d0e] overflow-hidden relative transition-all ${
+                  className={`w-40 h-40 md:w-52 md:h-52 rounded-full border-2 bg-[#120f0c] overflow-hidden relative transition-all ${
                     debuffs.length > 0
                       ? 'border-rose-500/80'
                       : buffs.length > 0
@@ -413,7 +413,7 @@ export const HeroModal: React.FC<HeroModalProps> = ({
                   type="button"
                   data-testid="hero-quick-equip-btn"
                   onClick={handleQuickEquipClick}
-                  className="w-full py-2 px-3 rounded-xl bg-[#16191e] hover:bg-[#1e232a] border border-[#d9b664]/45 text-[#d9b664] text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                  className="w-full py-2 px-3 rounded-xl bg-[#241d17] hover:bg-[#1e232a] border border-[#dfb563]/45 text-[#dfb563] text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
                 >
                   <Sparkles size={13} />
                   <span>Quick Equip Best Gear</span>
@@ -433,7 +433,7 @@ export const HeroModal: React.FC<HeroModalProps> = ({
             {statusIndicators.length > 0 && (
               <div
                 data-testid="hero-portrait-status-bars"
-                className="mt-3 w-full max-w-sm bg-[#16191e] p-3 rounded-xl border border-white/10 space-y-1.5"
+                className="mt-3 w-full max-w-sm bg-[#241d17] p-3 rounded-xl border border-white/10 space-y-1.5"
               >
                 <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-widest text-stone-400 px-0.5">
                   <span>Portrait Conditions</span>
@@ -449,19 +449,19 @@ export const HeroModal: React.FC<HeroModalProps> = ({
 
             {/* Combat Stats Summary */}
             <div className={`${statusIndicators.length > 0 ? 'mt-4' : 'mt-6'} w-full max-w-sm grid grid-cols-3 gap-2.5`}>
-              <div className="flex flex-col items-center bg-[#16191e] border border-white/8 rounded-xl py-2.5">
+              <div className="flex flex-col items-center bg-[#241d17] border border-white/8 rounded-xl py-2.5">
                 <span className="text-[10px] text-stone-500 uppercase tracking-wider font-medium">Armor</span>
                 <div className="flex items-center gap-1.5 text-lg font-mono font-semibold tabular-nums text-stone-200 mt-0.5">
                   <Shield size={16} className="text-stone-400" /> {stats.ac}
                 </div>
               </div>
-              <div className="flex flex-col items-center bg-[#16191e] border border-white/8 rounded-xl py-2.5">
+              <div className="flex flex-col items-center bg-[#241d17] border border-white/8 rounded-xl py-2.5">
                 <span className="text-[10px] text-stone-500 uppercase tracking-wider font-medium">Crit (DEX)</span>
                 <div className="flex items-center gap-1.5 text-lg font-mono font-semibold tabular-nums text-amber-300 mt-0.5">
                   <Crosshair size={15} className="text-amber-400" /> {derived.critChancePct}%
                 </div>
               </div>
-              <div className="flex flex-col items-center bg-[#16191e] border border-white/8 rounded-xl py-2.5">
+              <div className="flex flex-col items-center bg-[#241d17] border border-white/8 rounded-xl py-2.5">
                 <span className="text-[10px] text-stone-500 uppercase tracking-wider font-medium">Fortitude</span>
                 <div className="flex items-center gap-1.5 text-lg font-mono font-semibold tabular-nums text-emerald-300 mt-0.5">
                   <ShieldAlert size={15} className="text-emerald-400" /> -{derived.fortitude}
@@ -469,10 +469,10 @@ export const HeroModal: React.FC<HeroModalProps> = ({
               </div>
             </div>
 
-            <div className="mt-2.5 w-full max-w-sm grid grid-cols-2 sm:grid-cols-4 gap-2 text-center bg-[#16191e] border border-white/8 rounded-xl px-3 py-2">
+            <div className="mt-2.5 w-full max-w-sm grid grid-cols-2 sm:grid-cols-4 gap-2 text-center bg-[#241d17] border border-white/8 rounded-xl px-3 py-2">
               <div>
                 <div className="text-[9px] uppercase tracking-wider text-stone-500">Gather Yield</div>
-                <div className="text-xs font-mono font-semibold text-[#d9b664]">+{derived.gatherBonus}</div>
+                <div className="text-xs font-mono font-semibold text-[#dfb563]">+{derived.gatherBonus}</div>
               </div>
               <div>
                 <div className="text-[9px] uppercase tracking-wider text-stone-500">MP Regen</div>
@@ -494,7 +494,7 @@ export const HeroModal: React.FC<HeroModalProps> = ({
 
             {/* Active Effects */}
             {statusIndicators.length > 0 && (
-              <div className="bg-[#16191e] p-4 rounded-xl border border-white/8">
+              <div className="bg-[#241d17] p-4 rounded-xl border border-white/8">
                 <h3 className="text-stone-400 text-[10px] font-semibold uppercase tracking-widest mb-3 pb-2 border-b border-white/8 flex items-center gap-2">
                   <Flame size={13} className="text-amber-400" /> Active Effects
                 </h3>
@@ -507,9 +507,9 @@ export const HeroModal: React.FC<HeroModalProps> = ({
             )}
 
             {/* Skills List */}
-            <div className="bg-[#16191e] rounded-xl border border-white/8 flex flex-col max-h-[280px]">
+            <div className="bg-[#241d17] rounded-xl border border-white/8 flex flex-col max-h-[280px]">
               <div className="px-4 py-3 border-b border-white/8">
-                <h3 className="text-[#d9b664] text-[10px] font-semibold uppercase tracking-widest flex items-center gap-2">
+                <h3 className="text-[#dfb563] text-[10px] font-semibold uppercase tracking-widest flex items-center gap-2">
                   <Sword size={13} /> Combat Skills
                 </h3>
               </div>
@@ -524,7 +524,7 @@ export const HeroModal: React.FC<HeroModalProps> = ({
 
                     return (
                       <div key={ability.id} className="group flex items-center gap-3 p-2 rounded-lg hover:bg-white/5 transition-colors">
-                        <div className="w-8 h-8 bg-[#0b0d0e] rounded-lg border border-white/8 flex items-center justify-center shrink-0 text-base">
+                        <div className="w-8 h-8 bg-[#120f0c] rounded-lg border border-white/8 flex items-center justify-center shrink-0 text-base">
                           {icon}
                         </div>
                         <div className="flex-1 min-w-0">
@@ -542,7 +542,7 @@ export const HeroModal: React.FC<HeroModalProps> = ({
             </div>
 
             {/* Spell List */}
-            <div className="bg-[#16191e] rounded-xl border border-white/8 flex flex-col max-h-[280px]">
+            <div className="bg-[#241d17] rounded-xl border border-white/8 flex flex-col max-h-[280px]">
               <div className="px-4 py-3 border-b border-white/8">
                 <h3 className="text-[#5b95f9] text-[10px] font-semibold uppercase tracking-widest flex items-center gap-2">
                   <Zap size={13} /> Known Spells
@@ -554,7 +554,7 @@ export const HeroModal: React.FC<HeroModalProps> = ({
                 ) : (
                   agent.knownSpells.map(spell => (
                     <div key={spell.id} className="group flex items-center gap-3 p-2 rounded-lg hover:bg-white/5 transition-colors">
-                      <div className="w-8 h-8 bg-[#0b0d0e] rounded-lg border border-white/8 flex items-center justify-center text-base shrink-0">
+                      <div className="w-8 h-8 bg-[#120f0c] rounded-lg border border-white/8 flex items-center justify-center text-base shrink-0">
                         {spell.icon}
                       </div>
                       <div className="flex-1 min-w-0">

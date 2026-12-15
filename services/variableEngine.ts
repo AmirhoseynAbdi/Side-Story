@@ -11,15 +11,19 @@ import {
   EventOption,
   InlineCinematicPayload,
   InventoryItem,
+  ItemDefinition,
   NpcAttachedOptionPayload,
   NpcVariables,
+  PlayerQuestState,
   QuestEffectDirective,
-  StoryTreeState,
+  SkillTreeConfig,
+  Spell,
   VariableValue,
   WorldNode,
 } from '../types';
 import { ITEM_DEFINITIONS } from '../static/itemData';
 import { SPELLS } from '../static/spellData';
+import { statService } from './statService';
 
 export const CORE_NPC_VAR_KEYS = [
   'relation',
@@ -54,7 +58,8 @@ export interface VariableEvalContext {
   target: Agent;
   player: Agent;
   location: WorldNode;
-  storyTreeState?: StoryTreeState;
+  storyFlags?: string[];
+  questState?: PlayerQuestState;
   factionStandings?: Record<string, number>;
   worldVariables?: Record<string, VariableValue>;
   turnCount?: number;
@@ -71,6 +76,9 @@ export interface UniversalMutationInput {
   worldVariables?: Record<string, VariableValue>;
   storyFlags?: string[];
   turnCount?: number;
+  itemsCatalog?: Record<string, ItemDefinition>;
+  spellsCatalog?: Record<string, Spell>;
+  skillTree?: SkillTreeConfig;
 }
 
 export interface UniversalMutationResult {
@@ -88,8 +96,6 @@ export interface UniversalMutationResult {
   worldVariablesChanged: boolean;
   storyFlagsAdded: string[];
   storyFlagsRemoved: string[];
-  completeStoryNodeId?: string;
-  activateStoryNodeId?: string;
   turnDelta: number;
   turnSet?: number;
   audioDirectives: AudioEffectDirective[];
@@ -257,14 +263,17 @@ export const evaluateComparison = (
       : actual;
 
   if (op === 'CONTAINS') {
+    const targetNeedle = String(normalizedExpected).toLowerCase();
     if (Array.isArray(normalizedActual)) {
-      return normalizedActual.some(
-        (item) => String(item).toLowerCase() === String(normalizedExpected).toLowerCase()
-      );
+      return normalizedActual.some((item) => {
+        if (item && typeof item === 'object') {
+          const candidates = [item.id, item.itemId, item.name].filter(Boolean);
+          return candidates.some((c) => String(c).toLowerCase() === targetNeedle);
+        }
+        return String(item).toLowerCase() === targetNeedle;
+      });
     }
-    return String(normalizedActual)
-      .toLowerCase()
-      .includes(String(normalizedExpected).toLowerCase());
+    return String(normalizedActual).toLowerCase().includes(targetNeedle);
   }
 
   if (op === 'NOT_CONTAINS') {
@@ -310,7 +319,7 @@ export const evaluateCondition = (
   cond: Condition,
   ctx: VariableEvalContext
 ): boolean => {
-  const { target, player, location, storyTreeState, factionStandings, worldVariables, turnCount } =
+  const { target, player, location, storyFlags, questState, factionStandings, worldVariables, turnCount } =
     ctx;
   const targetVars = normalizeAgentVariables(target);
 
@@ -335,15 +344,20 @@ export const evaluateCondition = (
     case 'HAS_ITEM':
       return player.inventory.some((i) => i.itemId === cond.value && i.quantity > 0);
     case 'HAS_QUEST':
-      return Array.isArray(player.questIds) && player.questIds.includes(cond.value);
+      return (
+        (Array.isArray(player.questIds) && player.questIds.includes(cond.value)) ||
+        Boolean(questState?.activeQuests?.[String(cond.value)])
+      );
+    case 'COMPLETED_QUEST':
+      return Boolean(questState?.completedQuestIds?.includes(String(cond.value)));
+    case 'ACTIVE_QUEST': {
+      const prog = questState?.activeQuests?.[String(cond.value)];
+      return Boolean(prog && !prog.isCompleted);
+    }
     case 'IS_UNDER_SIEGE':
       return Boolean(location.isUnderSiege) === Boolean(coerceVariableValue(cond.value));
     case 'HAS_STORY_FLAG':
-      return Boolean(storyTreeState?.storyFlags?.includes(String(cond.value)));
-    case 'COMPLETED_STORY_NODE':
-      return Boolean(storyTreeState?.completedNodeIds?.includes(String(cond.value)));
-    case 'ACTIVE_STORY_NODE':
-      return storyTreeState?.activeNodeId === String(cond.value);
+      return Boolean(storyFlags?.includes(String(cond.value)));
 
     case 'NPC_VAR': {
       const key = (cond.key || 'relation').trim();
@@ -360,9 +374,12 @@ export const evaluateCondition = (
     case 'PLAYER_VAR': {
       const key = (cond.key || 'gold').trim();
       let actual: any;
-      if (key.startsWith('variables.')) {
-        actual = readVariableByPath(player, key);
-      } else if (key.startsWith('stats.')) {
+      if (
+        key.startsWith('variables.') ||
+        key.startsWith('stats.') ||
+        key.startsWith('equipment.') ||
+        key.startsWith('skillTreeRanks.')
+      ) {
         actual = readVariableByPath(player, key);
       } else if (key in player) {
         actual = (player as any)[key];
@@ -372,7 +389,11 @@ export const evaluateCondition = (
         actual = player.variables?.[key];
       }
       const defaultOp: ComparisonOp =
-        typeof coerceVariableValue(cond.value) === 'number' ? '>=' : '==';
+        Array.isArray(actual)
+          ? 'CONTAINS'
+          : typeof coerceVariableValue(cond.value) === 'number'
+            ? '>='
+            : '==';
       return evaluateComparison(actual, cond.op || defaultOp, cond.value);
     }
 
@@ -565,7 +586,17 @@ export const resolveEventOptions = (
 // UNIVERSAL GAME-VARIABLE MUTATION ENGINE
 // ============================================================================
 
-const applyMutationToEntity = (entity: any, effect: ActionEffect): { entity: any; note?: string } => {
+interface MutationCatalogContext {
+  itemsCatalog?: Record<string, ItemDefinition>;
+  spellsCatalog?: Record<string, Spell>;
+  skillTree?: SkillTreeConfig;
+}
+
+const applyMutationToEntity = (
+  entity: any,
+  effect: ActionEffect,
+  catalogs?: MutationCatalogContext
+): { entity: any; note?: string } => {
   if (!entity) return { entity };
   const target = JSON.parse(JSON.stringify(entity));
 
@@ -587,6 +618,44 @@ const applyMutationToEntity = (entity: any, effect: ActionEffect): { entity: any
   }
 
   const isVariablesScope = path[path.length - 1] === 'variables';
+  const isEquipmentScope = path[path.length - 1] === 'equipment';
+  const isSkillTreeRankScope = path[path.length - 1] === 'skillTreeRanks';
+
+  // 0A. EQUIPMENT SLOT MUTATION (e.g. equipment.mainHand = 'sword_steel' or REMOVE)
+  if (isEquipmentScope) {
+    const rawItemId = String(effect.value ?? '').trim();
+    const itemsMap = catalogs?.itemsCatalog || ITEM_DEFINITIONS;
+    if (effect.op === 'REMOVE' || !rawItemId || rawItemId.toUpperCase() === 'NONE') {
+      delete current[lastKey];
+      return { entity: target, note: `unequipped ${lastKey}` };
+    }
+    current[lastKey] = rawItemId;
+    const itemName = itemsMap[rawItemId]?.name || rawItemId;
+    return { entity: target, note: `equipped ${itemName} (${lastKey})` };
+  }
+
+  // 0B. SKILL TREE NODE RANK MUTATION (e.g. skillTreeRanks.node_iron_will ADD 1 / SET 2 / SUB 1)
+  if (isSkillTreeRankScope) {
+    const baseRank = typeof current[lastKey] === 'number' ? current[lastKey] : 0;
+    const numValue = Number(coerceVariableValue(effect.value));
+    const safeNum = Number.isFinite(numValue) ? Math.round(numValue) : 1;
+    const nodeMeta = catalogs?.skillTree?.nodes?.find((n) => n.id === lastKey);
+    const maxRank = nodeMeta?.maxRank ?? 10;
+
+    let nextRank = baseRank;
+    if (effect.op === 'SET') nextRank = safeNum;
+    else if (effect.op === 'ADD' || effect.op === 'PUSH') nextRank = baseRank + safeNum;
+    else if (effect.op === 'SUB' || effect.op === 'REMOVE') nextRank = baseRank - safeNum;
+    nextRank = clamp(nextRank, 0, maxRank);
+
+    if (nextRank <= 0) {
+      delete current[lastKey];
+    } else {
+      current[lastKey] = nextRank;
+    }
+    const label = nodeMeta?.title || lastKey;
+    return { entity: target, note: `skill "${label}" rank ${nextRank}` };
+  }
 
   // Auto-init array fields
   if (
@@ -743,17 +812,25 @@ const applyMutationToEntity = (entity: any, effect: ActionEffect): { entity: any
     return { entity: target };
   }
 
-  // 3. KNOWN SPELLS (accepts spell key or spell ID)
+  // 3. KNOWN SPELLS (accepts spell key, spell ID, or modded spell)
   if (lastKey === 'knownSpells' && Array.isArray(currentVal)) {
     const rawId = String(effect.value || '').trim();
+    const spellsSource = catalogs?.spellsCatalog || SPELLS;
     const spellObj =
-      Object.values(SPELLS).find((s) => s.id === rawId) || (SPELLS as any)[rawId.toUpperCase()];
+      Object.values(spellsSource).find((s) => s.id === rawId) ||
+      (spellsSource as any)[rawId] ||
+      (spellsSource as any)[rawId.toUpperCase()] ||
+      Object.values(SPELLS).find((s) => s.id === rawId) ||
+      (SPELLS as any)[rawId.toUpperCase()];
     if (effect.op === 'PUSH' || effect.op === 'ADD') {
       if (spellObj && !currentVal.some((s: any) => s.id === spellObj.id)) {
         currentVal.push(spellObj);
+        return { entity: target, note: `learned spell "${spellObj.name}"` };
       }
     } else if (effect.op === 'REMOVE') {
-      current[lastKey] = currentVal.filter((s: any) => s.id !== rawId);
+      const targetId = spellObj?.id || rawId;
+      current[lastKey] = currentVal.filter((s: any) => s.id !== targetId && s.id !== rawId);
+      return { entity: target, note: `forgot spell "${spellObj?.name || rawId}"` };
     }
     return { entity: target };
   }
@@ -790,12 +867,20 @@ const applyMutationToEntity = (entity: any, effect: ActionEffect): { entity: any
       return { entity: target };
     }
 
-    const strValue = String(effect.value);
+    const strValue = String(effect.value ?? '').trim();
     if (effect.op === 'PUSH' || effect.op === 'ADD') {
       if (strValue && !currentVal.includes(strValue)) currentVal.push(strValue);
+      return {
+        entity: target,
+        note: lastKey === 'knownAbilities' && strValue ? `learned skill "${strValue}"` : undefined,
+      };
     } else if (effect.op === 'REMOVE') {
       const idx = currentVal.indexOf(strValue);
       if (idx > -1) currentVal.splice(idx, 1);
+      return {
+        entity: target,
+        note: lastKey === 'knownAbilities' && strValue ? `unlearned skill "${strValue}"` : undefined,
+      };
     } else if (effect.op === 'SET') {
       current[lastKey] = Array.isArray(effect.value) ? effect.value : strValue ? [strValue] : [];
     }
@@ -860,28 +945,48 @@ const applyMutationToEntity = (entity: any, effect: ActionEffect): { entity: any
       current[lastKey] = clamp(current[lastKey], 0, 100);
     } else if (lastKey === 'stability') {
       current[lastKey] = clamp(current[lastKey], 0, 100);
-    } else if (['hp', 'mana', 'stamina', 'gold', 'xp', 'level', 'debt', 'timesMet'].includes(lastKey)) {
+    } else if (lastKey === 'level') {
+      current[lastKey] = Math.max(1, Math.round(current[lastKey]));
+      // Keep top-level level and stats.level synchronized
+      target.level = current[lastKey];
+      if (target.stats) {
+        target.stats.level = current[lastKey];
+      }
+    } else if (
+      ['hp', 'mana', 'stamina', 'gold', 'xp', 'debt', 'timesMet', 'skillPoints', 'unspentStatPoints'].includes(
+        lastKey
+      )
+    ) {
       current[lastKey] = Math.max(0, current[lastKey]);
     }
 
     const delta = current[lastKey] - baseNum;
     const sign = delta >= 0 ? `+${delta}` : `${delta}`;
-    return {
-      entity: target,
-      note: isVariablesScope
+    const namedNote =
+      isVariablesScope
         ? effect.op === 'SET'
           ? `${lastKey} = ${current[lastKey]}`
           : `${lastKey} ${sign}`
-        : undefined,
+        : lastKey === 'skillPoints'
+          ? `Skill Points ${effect.op === 'SET' ? `= ${current[lastKey]}` : sign}`
+          : lastKey === 'unspentStatPoints'
+            ? `Stat Points ${effect.op === 'SET' ? `= ${current[lastKey]}` : sign}`
+            : lastKey === 'level'
+              ? `Level ${effect.op === 'SET' ? `= ${current[lastKey]}` : sign}`
+              : undefined;
+    return {
+      entity: target,
+      note: namedNote,
     };
   }
 
-  // 7. STRING / GENERAL SET (e.g. variables.mood, icon PNG, controllingFaction, role, backgroundImage, name, description)
+  // 7. STRING / GENERAL SET (e.g. variables.mood, icon PNG, controllingFaction, role, backgroundImage, name, class, description)
   if (effect.op === 'SET') {
     const rawStrFields = new Set([
       'icon',
       'backgroundImage',
       'name',
+      'class',
       'description',
       'locationId',
       'controllingFaction',
@@ -896,15 +1001,23 @@ const applyMutationToEntity = (entity: any, effect: ActionEffect): { entity: any
         ? effect.value.trim()
         : coercedVal;
     current[lastKey] = finalVal;
+    if (lastKey === 'name') {
+      target.name = String(finalVal);
+      if (target.stats) {
+        target.stats.name = String(finalVal);
+      }
+    }
     const note = isVariablesScope
       ? `${lastKey} = ${String(finalVal)}`
       : lastKey === 'icon'
         ? 'appearance changed'
-        : lastKey === 'backgroundImage' || lastKey === 'environmentTheme'
-          ? `scenery updated`
-          : lastKey === 'name'
-            ? `renamed to "${String(finalVal)}"`
-            : undefined;
+        : lastKey === 'class'
+          ? `class changed to "${String(finalVal)}"`
+          : lastKey === 'backgroundImage' || lastKey === 'environmentTheme'
+            ? `scenery updated`
+            : lastKey === 'name'
+              ? `renamed to "${String(finalVal)}"`
+              : undefined;
     return {
       entity: target,
       note,
@@ -935,8 +1048,6 @@ export const applyUniversalEffects = (
   let worldVariablesChanged = false;
   const storyFlagsAdded: string[] = [];
   const storyFlagsRemoved: string[] = [];
-  let completeStoryNodeId: string | undefined;
-  let activateStoryNodeId: string | undefined;
   let turnDelta = 0;
   let turnSet: number | undefined;
   const audioDirectives: AudioEffectDirective[] = [];
@@ -1036,13 +1147,31 @@ export const applyUniversalEffects = (
     });
   };
 
+  const catalogs: MutationCatalogContext = {
+    itemsCatalog: input.itemsCatalog,
+    spellsCatalog: input.spellsCatalog,
+    skillTree: input.skillTree,
+  };
+  let playerNeedsDerivedRecalc = false;
+
   for (const eff of effects) {
     if (!eff || !eff.target || !eff.field) continue;
 
     if (eff.target === 'PLAYER') {
       const prevLoc = player.locationId;
-      const res = applyMutationToEntity(player, eff);
+      const res = applyMutationToEntity(player, eff, catalogs);
       player = res.entity;
+      if (
+        eff.field === 'level' ||
+        eff.field === 'stats.level' ||
+        eff.field.startsWith('equipment.') ||
+        eff.field.startsWith('skillTreeRanks.') ||
+        ['stats.str', 'stats.dex', 'stats.con', 'stats.int', 'stats.wis', 'stats.cha'].includes(
+          eff.field
+        )
+      ) {
+        playerNeedsDerivedRecalc = true;
+      }
       if (eff.field === 'locationId' && player.locationId && player.locationId !== prevLoc) {
         syncAgentMoveBetweenLocations(player.id, prevLoc, player.locationId);
         playerTeleportLocationId = player.locationId;
@@ -1337,10 +1466,6 @@ export const applyUniversalEffects = (
             storyFlagsAdded.push(flag);
           }
         }
-      } else if (eff.field === 'completeNode') {
-        completeStoryNodeId = String(eff.value || '').trim() || undefined;
-      } else if (eff.field === 'activateNode') {
-        activateStoryNodeId = String(eff.value || '').trim() || undefined;
       }
     } else if (eff.target === 'GAME') {
       if (eff.field === 'turnCount') {
@@ -1366,6 +1491,26 @@ export const applyUniversalEffects = (
     }
   }
 
+  if (playerNeedsDerivedRecalc) {
+    const prevMaxHp = player.stats.maxHp;
+    const prevMaxMana = player.stats.maxMana;
+    const prevMaxSta = player.stats.maxStamina;
+    player = statService.recalculateDerivedStats(
+      player,
+      catalogs.itemsCatalog || ITEM_DEFINITIONS,
+      catalogs.skillTree
+    );
+    if (player.stats.maxHp > prevMaxHp) {
+      player.stats.hp = Math.min(player.stats.maxHp, player.stats.hp + (player.stats.maxHp - prevMaxHp));
+    }
+    if (player.stats.maxMana > prevMaxMana) {
+      player.stats.mana = Math.min(player.stats.maxMana, player.stats.mana + (player.stats.maxMana - prevMaxMana));
+    }
+    if (player.stats.maxStamina > prevMaxSta) {
+      player.stats.stamina = Math.min(player.stats.maxStamina, player.stats.stamina + (player.stats.maxStamina - prevMaxSta));
+    }
+  }
+
   return {
     player,
     target,
@@ -1381,8 +1526,6 @@ export const applyUniversalEffects = (
     worldVariablesChanged,
     storyFlagsAdded,
     storyFlagsRemoved,
-    completeStoryNodeId,
-    activateStoryNodeId,
     turnDelta,
     turnSet,
     audioDirectives,

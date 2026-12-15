@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { motion, AnimatePresence, useMotionValue } from 'framer-motion';
+import { motion, AnimatePresence, useMotionValue, useReducedMotion } from 'framer-motion';
 import {
   LogOut,
   Crosshair,
@@ -51,6 +51,13 @@ export const CombatModal: React.FC<CombatModalProps> = ({
     data: Spell | Ability | AgentAction;
   } | null>(null);
   const [showFullLog, setShowFullLog] = useState(false);
+  const prefersReducedMotion = useReducedMotion();
+  const [phaseBanner, setPhaseBanner] = useState<{
+    key: string;
+    kicker: string;
+    headline: string;
+    isPlayer: boolean;
+  } | null>(null);
 
   // Per-unit choreographed animation states & direct impact VFX
   const [unitAnims, setUnitAnims] = useState<Record<string, UnitAnimState>>({});
@@ -112,6 +119,34 @@ export const CombatModal: React.FC<CombatModalProps> = ({
       setPendingAction(null);
     }
   }, [isPlayerTurn]);
+
+  // Brief non-blocking Turn Phase banner on round start and turn handover
+  useEffect(() => {
+    if (!isOpen || isCombatOver || !currentAgentId || combatState.victoryData) {
+      setPhaseBanner(null);
+      return;
+    }
+    const actingAgent = state.agents[currentAgentId];
+    const headline = isPlayerTurn
+      ? 'Your Turn'
+      : actingAgent?.name
+        ? `${actingAgent.name}'s Turn`
+        : 'Enemy Phase';
+    const kicker = `Round ${combatState.turnCount}`;
+    const bannerKey = `${combatState.turnCount}-${currentAgentId}-${isPlayerTurn ? 'P' : 'E'}`;
+    setPhaseBanner({ key: bannerKey, kicker, headline, isPlayer: isPlayerTurn });
+    const timer = window.setTimeout(() => {
+      setPhaseBanner((prev) => (prev?.key === bannerKey ? null : prev));
+    }, 950);
+    return () => window.clearTimeout(timer);
+  }, [
+    isOpen,
+    isCombatOver,
+    combatState.turnCount,
+    combatState.victoryData,
+    currentAgentId,
+    isPlayerTurn,
+  ]);
 
   // Precomputed tactical command summary
   const commandSummary = useMemo(
@@ -485,8 +520,11 @@ export const CombatModal: React.FC<CombatModalProps> = ({
     selectionMode !== 'NONE' && actionIntent === 'help';
 
   return (
-    <div
+    <motion.div
       data-testid="combat-arena-modal"
+      initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.985 }}
+      animate={{ opacity: 1, scale: 1 }}
+      transition={{ duration: prefersReducedMotion ? 0 : 0.2, ease: [0.22, 1, 0.36, 1] }}
       className={`fixed inset-0 z-[150] flex flex-col font-sans text-[#f4ead5] bg-[#120f0c] overflow-hidden ${
         combatState.screenShake ? 'animate-shake' : ''
       }`}
@@ -677,6 +715,39 @@ export const CombatModal: React.FC<CombatModalProps> = ({
 
       {/* MAIN EXPEDITION 33 COMBAT THEATER */}
       <main className="relative z-[60] flex-1 min-h-0 flex flex-col justify-between overflow-y-auto overflow-x-hidden px-3.5 sm:px-6 lg:px-10 pt-2 pb-3.5 sm:pb-5">
+        {/* Non-blocking Round & Turn Phase Banner */}
+        <AnimatePresence>
+          {phaseBanner && (
+            <motion.div
+              key={phaseBanner.key}
+              data-testid="combat-phase-banner"
+              initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -8, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
+              transition={{ duration: prefersReducedMotion ? 0.1 : 0.22, ease: [0.22, 1, 0.36, 1] }}
+              className="pointer-events-none fixed top-[74px] sm:top-[82px] left-1/2 -translate-x-1/2 z-[105] flex flex-col items-center text-center px-6 py-2 bg-[#120f0c]/88 backdrop-blur-sm border-y border-[#e8ce9e]/22 shadow-2xl"
+            >
+              <span
+                className={`text-[10px] font-mono uppercase tracking-[0.24em] ${
+                  phaseBanner.isPlayer ? 'text-[#dfb563]' : 'text-[#ef736b]'
+                }`}
+              >
+                {phaseBanner.kicker}
+              </span>
+              <span className="font-serif font-semibold text-sm sm:text-base text-[#f7eedb] tracking-wide">
+                {phaseBanner.headline}
+              </span>
+              <motion.div
+                initial={prefersReducedMotion ? false : { scaleX: 0 }}
+                animate={{ scaleX: 1 }}
+                transition={{ duration: prefersReducedMotion ? 0 : 0.32, ease: [0.22, 1, 0.36, 1] }}
+                className={`mt-1 h-px w-32 origin-center bg-gradient-to-r from-transparent ${
+                  phaseBanner.isPlayer ? 'via-[#dfb563]/70' : 'via-[#cf564e]/75'
+                } to-transparent`}
+              />
+            </motion.div>
+          )}
+        </AnimatePresence>
         {/* Manual Target Aim Banner */}
         <AnimatePresence>
           {selectionMode !== 'NONE' && (
@@ -797,6 +868,6 @@ export const CombatModal: React.FC<CombatModalProps> = ({
           />
         </section>
       </main>
-    </div>
+    </motion.div>
   );
 };

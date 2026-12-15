@@ -1,22 +1,29 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import { WorldMap } from './WorldMap';
-import { WorldNode, Agent, StoryTreeNode, StoryTreeState } from '../types';
+import { WorldNode, Agent, QuestDefinition, PlayerQuestState } from '../types';
 import { mapService } from '../services/mapService';
 import { audioService } from '../services/audioService';
 import { assetService } from '../services/assetService';
 import { getPackMapTitle } from '../services/packContentService';
-import { getStoryLocationMarkers } from '../services/storyTreeService';
+import { getQuestLocationMarkers } from '../services/questService';
+import { PrologueProgressSummary } from '../services/prologueService';
+import { Lock, FastForward } from 'lucide-react';
 
 interface MapModalProps {
   isOpen: boolean;
   onClose: () => void;
   nodes: Record<string, WorldNode>;
   playerAgent?: Agent;
-  storyNodes?: StoryTreeNode[];
-  storyTreeState?: StoryTreeState;
+  quests?: QuestDefinition[];
+  questState?: PlayerQuestState;
+  agentsMap?: Record<string, Agent>;
+  deadAgentIds?: string[];
   initialFocusedLocationId?: string | null;
+  prologueSummary?: PrologueProgressSummary;
+  onSkipPrologue?: () => void;
   onTravel?: (toNodeId: string) => void;
-  onChooseStoryNode?: (nodeId: string) => void;
+  onFocusQuest?: (questId: string) => void;
 }
 
 function formatFactionName(raw?: string): string {
@@ -34,14 +41,19 @@ export const MapModal: React.FC<MapModalProps> = ({
   onClose,
   nodes,
   playerAgent,
-  storyNodes = [],
-  storyTreeState,
+  quests = [],
+  questState,
+  agentsMap = {},
+  deadAgentIds = [],
   initialFocusedLocationId,
+  prologueSummary,
+  onSkipPrologue,
   onTravel,
-  onChooseStoryNode,
+  onFocusQuest,
 }) => {
   const [selectedNodeId, setSelectedNodeId] = useState<string | undefined>(undefined);
   const wasOpenRef = useRef(false);
+  const prefersReducedMotion = useReducedMotion();
 
   // Only initialize selection when the modal opens or when an explicit focused location changes.
   // Never reset the user's clicked pin just because playerAgent or nodes re-render.
@@ -71,10 +83,10 @@ export const MapModal: React.FC<MapModalProps> = ({
     }
   }, [isOpen, initialFocusedLocationId, playerAgent?.locationId, nodes, selectedNodeId]);
 
-  const storyLocationMarkers = useMemo(() => {
-    if (!storyTreeState || storyNodes.length === 0) return {};
-    return getStoryLocationMarkers(storyNodes, storyTreeState, playerAgent);
-  }, [storyNodes, storyTreeState, playerAgent]);
+  const questLocationMarkers = useMemo(() => {
+    if (!questState || quests.length === 0) return {};
+    return getQuestLocationMarkers(quests, questState, nodes, agentsMap, playerAgent, deadAgentIds);
+  }, [quests, questState, nodes, agentsMap, playerAgent, deadAgentIds]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -115,9 +127,10 @@ export const MapModal: React.FC<MapModalProps> = ({
     travelCheck = mapService.canTravel(playerAgent, selectedNodeId, nodes);
   }
 
-  // Sort reachable destinations first, then current location, then remaining locations
+  // Sort reachable destinations first, then current location, then unlocked, then sealed/locked
   const sortedNodes: WorldNode[] = (Object.values(nodes) as WorldNode[]).sort((a, b) => {
     const rank = (n: WorldNode) => {
+      if (n.isLocked) return 3;
       if (reachableNodeIds.includes(n.id)) return 0;
       if (n.id === currentLocationId) return 1;
       return 2;
@@ -130,22 +143,28 @@ export const MapModal: React.FC<MapModalProps> = ({
   const mapTitle = getPackMapTitle(assetService.getPackAssetTheme());
 
   return (
-    <div
+    <motion.div
+      initial={prefersReducedMotion ? false : { opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: prefersReducedMotion ? 0 : 0.16, ease: [0.22, 1, 0.36, 1] }}
       onClick={onClose}
-      className="fixed inset-0 z-[100] flex items-center justify-center p-2.5 sm:p-4 bg-[#090706]/85 backdrop-blur-md"
+      className="fixed inset-0 z-[100] flex items-center justify-center p-0 sm:p-4 bg-[#090705]/90"
     >
-      <div
+      <motion.div
         data-testid="map-hub-modal"
+        initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.975, y: 8 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={{ duration: prefersReducedMotion ? 0 : 0.18, ease: [0.22, 1, 0.36, 1] }}
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-5xl bg-[#14100d] rounded-2xl shadow-[0_24px_64px_rgba(0,0,0,0.75)] flex flex-col max-h-[92vh] overflow-hidden"
+        className="relative w-full max-w-5xl rpg-modal-frame flex flex-col h-[100dvh] sm:h-auto sm:max-h-[92vh] overflow-hidden"
       >
-        {/* Borderless Header */}
-        <div className="flex justify-between items-center px-4 sm:px-6 py-3.5 bg-[#1d1712] shrink-0">
-          <div>
-            <h2 className="text-base sm:text-lg font-serif text-[#f4ead5] font-semibold tracking-tight">
+        {/* Header */}
+        <div className="flex justify-between items-center gap-2 px-4 sm:px-6 py-3 sm:py-3.5 rpg-modal-header shrink-0">
+          <div className="min-w-0">
+            <h2 className="text-base sm:text-lg font-serif text-[#f4ead5] font-semibold tracking-tight truncate">
               {mapTitle}
             </h2>
-            <p className="text-[11px] text-[#b6a68d]">
+            <p className="hidden sm:block text-[11px] text-[#b6a68d]">
               Click any pin on the map or pick a neighboring destination to travel
             </p>
           </div>
@@ -154,7 +173,7 @@ export const MapModal: React.FC<MapModalProps> = ({
             data-testid="close-map-btn"
             onClick={onClose}
             aria-label="Close World Map"
-            className="text-[#b6a68d] hover:text-[#f4ead5] p-1.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] transition-colors cursor-pointer"
+            className="text-[#b6a68d] hover:text-[#f4ead5] min-w-[36px] min-h-[36px] p-1.5 rpg-btn-iron transition-colors cursor-pointer inline-flex items-center justify-center shrink-0"
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -168,6 +187,37 @@ export const MapModal: React.FC<MapModalProps> = ({
           </button>
         </div>
 
+        {/* Playable Prologue Frontier Banner inside Map */}
+        {prologueSummary?.isActive && (
+          <div
+            data-testid="map-prologue-banner"
+            className="px-3.5 sm:px-6 py-2 bg-[#231b12] border-y border-[#dfb563]/30 flex flex-wrap items-center justify-between gap-2 shrink-0"
+          >
+            <div className="flex items-start sm:items-center gap-2 min-w-0 flex-1">
+              <Lock size={13} className="text-[#dfb563] shrink-0 mt-0.5 sm:mt-0" />
+              <div className="min-w-0 text-xs text-[#e5d7be] leading-snug">
+                <span className="text-[11px] font-mono uppercase tracking-wider text-[#dfb563] font-semibold mr-2">
+                  {prologueSummary.unlockedCount}/{prologueSummary.totalCount} Regions Open
+                </span>
+                <span>
+                  Break the blockade at Southgate Watch to unlock the full realm map and all factions.
+                </span>
+              </div>
+            </div>
+            {onSkipPrologue && (
+              <button
+                type="button"
+                data-testid="map-skip-prologue-btn"
+                onClick={onSkipPrologue}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[#dfb563]/15 hover:bg-[#dfb563]/28 border border-[#dfb563]/40 text-[11px] font-medium text-[#f4ead5] transition-colors cursor-pointer shrink-0"
+              >
+                <FastForward size={11} className="text-[#dfb563]" />
+                <span>Unlock Whole Realm Now</span>
+              </button>
+            )}
+          </div>
+        )}
+
         {/* Responsive 2-Column Body on Desktop, Stacked Scroll on Mobile */}
         <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden bg-[#120f0c]">
           {/* Left Pane: Full Interactive World Map */}
@@ -178,7 +228,7 @@ export const MapModal: React.FC<MapModalProps> = ({
                 activeNodeId={currentLocationId}
                 selectedNodeId={selectedNodeId}
                 reachableNodeIds={reachableNodeIds}
-                storyLocationMarkers={storyLocationMarkers}
+                questLocationMarkers={questLocationMarkers}
                 onNodeClick={handleNodeClick}
               />
             </div>
@@ -195,54 +245,95 @@ export const MapModal: React.FC<MapModalProps> = ({
                       <h3 className="text-sm sm:text-base font-serif font-semibold text-[#f4ead5] truncate">
                         {selectedNode.name}
                       </h3>
-                      <p className="text-[11px] text-[#dfb563]">
-                        {selectedNode.type} ·{' '}
-                        {assetService.resolveStageBackground(
-                          selectedNode.backgroundImage,
-                          `${selectedNode.name} ${selectedNode.type}`,
-                          undefined,
-                          selectedNode.environmentTheme
-                        ).label}
+                      <p
+                        className={`text-[11px] ${
+                          selectedNode.isDestroyed ? 'text-[#ef6a63] font-mono uppercase' : 'text-[#dfb563]'
+                        }`}
+                      >
+                        {selectedNode.isDestroyed
+                          ? 'SCORCHED RUINS · Survivors & Scavengers'
+                          : `${selectedNode.type} · ${
+                              assetService.resolveStageBackground(
+                                selectedNode.backgroundImage,
+                                `${selectedNode.name} ${selectedNode.type}`,
+                                undefined,
+                                selectedNode.environmentTheme
+                              ).label
+                            }`}
                       </p>
                     </div>
                     <div className="text-right shrink-0">
                       <div className="text-[11px] text-[#b6a68d]">
-                        {formatFactionName(selectedNode.controllingFaction)}
+                        {selectedNode.isDestroyed
+                          ? 'Unclaimed Ruins'
+                          : formatFactionName(selectedNode.controllingFaction)}
                       </div>
-                      <div className="text-[11px] font-mono tabular-nums text-[#f4ead5]">
+                      <div
+                        className={`text-[11px] font-mono tabular-nums ${
+                          selectedNode.isDestroyed ? 'text-[#ef6a63] font-semibold' : 'text-[#f4ead5]'
+                        }`}
+                      >
                         Stability {selectedNode.stability}%
                       </div>
                     </div>
                   </div>
 
                   <p className="text-xs text-[#b6a68d] leading-relaxed">{selectedNode.description}</p>
+                  {selectedNode.isLocked && (
+                    <div
+                      data-testid="map-selected-locked-notice"
+                      className="px-2.5 py-2 rounded-lg bg-[#211a12] border border-[#dfb563]/35 text-[11px] text-[#e5d7be] leading-snug flex items-start gap-2"
+                    >
+                      <Lock size={13} className="text-[#dfb563] shrink-0 mt-0.5" />
+                      <span>
+                        {selectedNode.lockReason ||
+                          'Sealed behind the border blockade until you finish the prologue.'}
+                      </span>
+                    </div>
+                  )}
+                  {selectedNode.isDestroyed && selectedNode.destroyedSummary && (
+                    <div className="px-2.5 py-2 rounded-lg bg-[#241110] border border-[#cf564e]/40 text-[11px] text-[#f3a6a1] leading-snug">
+                      {selectedNode.destroyedSummary}
+                    </div>
+                  )}
 
-                  {/* Story Focus Hook on Selected Location */}
+                  {/* Quest Hook on Selected Location */}
                   {(() => {
-                    const marker = storyLocationMarkers[selectedNode.id];
-                    const linkedFocus = marker?.activeNode || marker?.availableNodes?.[0];
-                    if (!linkedFocus) return null;
+                    const marker = questLocationMarkers[selectedNode.id];
+                    const activeEntry = marker?.activeSteps?.[0];
+                    const availableQuest = marker?.availableQuests?.[0];
+                    if (!activeEntry && !availableQuest) return null;
+                    const isHere = selectedNode.id === currentLocationId;
                     return (
                       <div className="mt-0.5 p-2.5 rounded-lg bg-[#120f0c] ring-1 ring-[#dfb563]/35 flex flex-wrap items-center justify-between gap-2">
                         <div className="min-w-0">
                           <div className="text-[10px] font-mono uppercase text-[#dfb563]">
-                            {marker?.activeNode ? '★ Active Story Focus' : '★ Story Focus Available'}
+                            {activeEntry
+                              ? '★ Active Quest Chapter in Deck'
+                              : '! New Quest Available in Deck'}
                           </div>
                           <div className="text-xs font-serif font-semibold text-[#f4ead5] truncate">
-                            {linkedFocus.title}
+                            {activeEntry
+                              ? `${activeEntry.quest.title} — ${activeEntry.step.title}`
+                              : availableQuest!.title}
                           </div>
+                          {activeEntry?.step.objective && (
+                            <div className="text-[11px] text-[#b6a68d] truncate mt-0.5">
+                              {activeEntry.step.objective}
+                            </div>
+                          )}
                         </div>
-                        {onChooseStoryNode && (
+                        {activeEntry && isHere && onFocusQuest && (
                           <button
                             type="button"
-                            data-testid={`map-trigger-story-${linkedFocus.id}`}
+                            data-testid={`map-focus-quest-${activeEntry.quest.id}`}
                             onClick={() => {
                               onClose();
-                              onChooseStoryNode(linkedFocus.id);
+                              onFocusQuest(activeEntry.quest.id);
                             }}
                             className="px-3 py-1.5 rounded-lg bg-[#dfb563] hover:bg-[#ecc981] text-[#120f0c] font-semibold text-[11px] uppercase tracking-wider cursor-pointer transition-colors shrink-0 whitespace-nowrap"
                           >
-                            Trigger Event
+                            Open in Deck
                           </button>
                         )}
                       </div>
@@ -278,7 +369,7 @@ export const MapModal: React.FC<MapModalProps> = ({
                             disabled
                             className="px-3 py-1.5 bg-white/[0.04] text-[#b6a68d]/60 font-semibold uppercase tracking-wider text-xs rounded-lg cursor-not-allowed whitespace-nowrap shrink-0"
                           >
-                            Distant
+                            {selectedNode.isLocked ? 'Sealed' : 'Distant'}
                           </button>
                         </div>
                       )}
@@ -349,21 +440,43 @@ export const MapModal: React.FC<MapModalProps> = ({
                           </span>
                         </div>
                         <div className="text-[10px] text-[#b6a68d]/85 truncate mt-0.5">
-                          {stageBg.label} ·{' '}
-                          {isCurrent ? 'You are here' : isReachable ? '1 Turn Travel' : 'Via neighboring route'}
-                          {storyLocationMarkers[node.id]?.activeNode ? (
-                            <span className="text-[#dfb563] font-medium">
-                              {' '}· ★ {storyLocationMarkers[node.id].activeNode!.title}
+                          {node.isLocked ? (
+                            <span className="text-[#dfb563]/85 font-mono uppercase font-semibold">
+                              Sealed
                             </span>
-                          ) : (storyLocationMarkers[node.id]?.availableNodes?.length || 0) > 0 ? (
+                          ) : node.isDestroyed ? (
+                            <span className="text-[#ef6a63] font-mono uppercase font-semibold">
+                              Ruined
+                            </span>
+                          ) : (
+                            stageBg.label
+                          )}{' '}
+                          ·{' '}
+                          {node.isLocked
+                            ? 'Unlocks after Prologue'
+                            : isCurrent
+                              ? 'You are here'
+                              : isReachable
+                                ? '1 Turn Travel'
+                                : 'Via neighboring route'}
+                          {!node.isLocked && questLocationMarkers[node.id]?.activeSteps?.[0] ? (
+                            <span className="text-[#dfb563] font-medium">
+                              {' '}· ★ {questLocationMarkers[node.id].activeSteps[0].quest.title}
+                            </span>
+                          ) : !node.isLocked && questLocationMarkers[node.id]?.availableQuests?.[0] ? (
                             <span className="text-[#ecc981]">
-                              {' '}· ★ {storyLocationMarkers[node.id].availableNodes[0].title}
+                              {' '}· ! {questLocationMarkers[node.id].availableQuests[0].title}
                             </span>
                           ) : null}
                         </div>
                       </div>
 
-                      {isCurrent ? (
+                      {node.isLocked ? (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-mono uppercase tracking-wider text-[#9d8e77] shrink-0 whitespace-nowrap">
+                          <Lock size={10} />
+                          Sealed
+                        </span>
+                      ) : isCurrent ? (
                         <span className="text-[10px] font-mono font-semibold uppercase tracking-wider text-[#6c9be8] shrink-0 whitespace-nowrap">
                           Current
                         </span>
@@ -387,7 +500,7 @@ export const MapModal: React.FC<MapModalProps> = ({
             </div>
           </div>
         </div>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 };

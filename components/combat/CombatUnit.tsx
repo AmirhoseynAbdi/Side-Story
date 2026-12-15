@@ -362,8 +362,8 @@ export const CombatUnit: React.FC<CombatUnitProps> = ({
 
   // Frame styling based on turn, target lock, and enemy intent
   let frameBorder = isEnemy
-    ? 'border-rose-500/30 bg-[#111316]'
-    : 'border-white/15 bg-[#111316]';
+    ? 'border-rose-500/30 bg-[#1b1612]'
+    : 'border-white/15 bg-[#1b1612]';
 
   if (isTargetedByEnemy) {
     frameBorder =
@@ -380,7 +380,7 @@ export const CombatUnit: React.FC<CombatUnitProps> = ({
       'border-rose-400 ring-1 ring-rose-500/50 shadow-xl';
   } else if (isActive) {
     frameBorder =
-      'border-[#d9b664] ring-1 ring-[#d9b664]/50 shadow-xl';
+      'border-[#dfb563] ring-1 ring-[#dfb563]/50 shadow-xl';
   }
 
   const acColor =
@@ -488,7 +488,7 @@ export const CombatUnit: React.FC<CombatUnitProps> = ({
               initial={{ opacity: 0, y: 4 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
-              className="flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#111316]/90 border border-rose-500/40 text-rose-300 text-[10px] font-medium"
+              className="flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#1b1612]/90 border border-rose-500/40 text-rose-300 text-[10px] font-medium"
             >
               <Crosshair size={10} />
               <span>Targeted</span>
@@ -499,7 +499,7 @@ export const CombatUnit: React.FC<CombatUnitProps> = ({
               initial={{ opacity: 0, y: 4 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
-              className="flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#111316]/90 border border-[#d9b664]/40 text-[#d9b664] text-[10px] font-medium"
+              className="flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#1b1612]/90 border border-[#dfb563]/40 text-[#dfb563] text-[10px] font-medium"
             >
               <span>Active</span>
             </motion.div>
@@ -520,7 +520,7 @@ export const CombatUnit: React.FC<CombatUnitProps> = ({
             }}
             transition={{ duration: 1.0, ease: 'easeOut' }}
             onAnimationComplete={() => removeText(ft.id)}
-            className={`absolute top-1/3 left-1/2 -translate-x-1/2 z-[120] pointer-events-none whitespace-nowrap px-2.5 py-0.5 rounded-lg bg-[#0b0d0e]/90 border border-white/15 font-mono font-bold text-sm sm:text-base shadow-lg ${ft.color}`}
+            className={`absolute top-1/3 left-1/2 -translate-x-1/2 z-[120] pointer-events-none whitespace-nowrap px-2.5 py-0.5 rounded-lg bg-[#120f0c]/90 border border-white/15 font-mono font-bold text-sm sm:text-base shadow-lg ${ft.color}`}
           >
             {ft.text}
           </motion.div>
@@ -555,7 +555,7 @@ export const CombatUnit: React.FC<CombatUnitProps> = ({
             <span
               title={agent.stats.concentration > 0 ? '1 Action Ready' : 'Action Spent'}
               className={`inline-block w-1.5 h-1.5 rounded-full ${
-                agent.stats.concentration > 0 ? 'bg-[#d9b664]' : 'bg-white/15'
+                agent.stats.concentration > 0 ? 'bg-[#dfb563]' : 'bg-white/15'
               }`}
             />
           </div>
@@ -570,14 +570,14 @@ export const CombatUnit: React.FC<CombatUnitProps> = ({
         </div>
 
         {/* CHARACTER PORTRAIT STAGE */}
-        <div className="relative h-[112px] sm:h-[140px] md:h-[160px] w-full bg-[#0b0d0e] overflow-hidden">
+        <div className="relative h-[112px] sm:h-[140px] md:h-[160px] w-full bg-[#120f0c] overflow-hidden">
           <img
             src={assetService.getAvatarUrl(agent.icon)}
             alt={agent.name}
             className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-300"
             draggable={false}
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#111316] via-transparent to-black/15 pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#1b1612] via-transparent to-black/15 pointer-events-none" />
 
           {/* Active Condition Aura Ring inside Portrait Frame */}
           {primaryGlow && (
@@ -626,7 +626,7 @@ export const CombatUnit: React.FC<CombatUnitProps> = ({
         </div>
 
         {/* BOTTOM VITAL PLATE */}
-        <div className="relative z-20 p-2.5 bg-[#111316] border-t border-white/[0.07] space-y-2">
+        <div className="relative z-20 p-2.5 bg-[#1b1612] border-t border-white/[0.07] space-y-2">
           <div className="flex items-center justify-between gap-1">
             <span
               className={`text-xs sm:text-sm font-serif font-semibold truncate ${

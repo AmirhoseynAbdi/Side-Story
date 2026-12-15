@@ -19,7 +19,6 @@ import { INITIAL_WORLD_NODES } from '../static/worldData';
 import { INITIAL_AGENTS } from '../static/agentData';
 import { MOB_TEMPLATES } from '../static/mobData';
 import { INITIAL_QUESTS } from '../static/questData';
-import { STORY_TREE_NODES } from '../static/storyTreeData';
 import { INITIAL_FACTIONS } from '../static/factionData';
 import { INITIAL_NARRATIVES } from '../static/narrativeData';
 import { EVENT_DEFINITIONS } from '../static/eventData';
@@ -138,7 +137,6 @@ export function buildBlankStoryPackData(manifest: StoryPackManifest): ModStorage
   const deletedAgents = Object.keys(INITIAL_AGENTS).filter((id) => id !== 'player');
   const deletedMobs = Object.keys(MOB_TEMPLATES);
   const deletedQuests = INITIAL_QUESTS.map((q) => q.id);
-  const deletedStoryNodes = STORY_TREE_NODES.map((n) => n.id);
   const deletedFactions = INITIAL_FACTIONS.map((f) => f.id);
   const deletedNarratives = INITIAL_NARRATIVES.map((n) => n.id);
   const deletedEvents = EVENT_DEFINITIONS.map((e) => e.id);
@@ -152,7 +150,6 @@ export function buildBlankStoryPackData(manifest: StoryPackManifest): ModStorage
     mobs: {},
     spawnTable: {},
     quests: [],
-    storyNodes: [],
     factions: [],
     narratives: [],
     events: [],
@@ -161,7 +158,6 @@ export function buildBlankStoryPackData(manifest: StoryPackManifest): ModStorage
       agents: deletedAgents,
       mobs: deletedMobs,
       quests: deletedQuests,
-      storyNodes: deletedStoryNodes,
       factions: deletedFactions,
       narratives: deletedNarratives,
       events: deletedEvents,

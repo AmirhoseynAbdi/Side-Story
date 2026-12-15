@@ -10,7 +10,6 @@ import {
   NarrativeScene,
   QuestDefinition,
   SkillCheckAltMode,
-  StoryTreeNode,
   WorldNode,
 } from '../../types';
 import {
@@ -33,6 +32,7 @@ import {
 } from 'lucide-react';
 import { modService } from '../../services/modService';
 import { hasConfiguredOutcome } from '../../services/actionService';
+import { SYSTEM_TRIGGER_CATALOG } from '../../services/moduleTriggerService';
 import { renameRecordKey } from '../../services/editorInputService';
 import { useGame } from '../../context/GameContext';
 import { EffectListEditor } from './shared/VariableRuleBuilder';
@@ -57,7 +57,6 @@ interface OutcomeEditorProps {
   worldNodesMap: Record<string, WorldNode>;
   factionsList: FactionDefinition[];
   itemsMap: Record<string, ItemDefinition>;
-  storyNodesList: StoryTreeNode[];
   actionsMap: Record<string, ActionDefinition>;
   narrativesList: NarrativeScene[];
   questsList: QuestDefinition[];
@@ -74,7 +73,6 @@ const OutcomeEditor: React.FC<OutcomeEditorProps> = ({
   worldNodesMap,
   factionsList,
   itemsMap,
-  storyNodesList,
   actionsMap,
   narrativesList,
   questsList,
@@ -98,7 +96,7 @@ const OutcomeEditor: React.FC<OutcomeEditorProps> = ({
 
         <div className="md:col-span-4">
           <label className="block text-[10px] uppercase font-bold text-stone-500 mb-1">
-            Trigger UI
+            Trigger Module / UI
           </label>
           <select
             data-testid={`${testIdPrefix}-trigger`}
@@ -116,14 +114,11 @@ const OutcomeEditor: React.FC<OutcomeEditorProps> = ({
             className="w-full bg-stone-900 border border-stone-800 rounded p-2 text-xs text-blue-300 font-bold"
           >
             <option value="">None (Just Logic)</option>
-            <option value="CLOSE">Close Event (Show Outcome Card)</option>
-            <option value="CUTSCENE">Trigger Cutscene</option>
-            <option value="COMBAT">Start Combat</option>
-            <option value="TRADE">Open Trade</option>
-            <option value="SIEGE">Start Siege</option>
-            <option value="DEFEND">Defend Settlement (Combat)</option>
-            <option value="ALCHEMY">Open Alchemy</option>
-            <option value="MAP">Open Map</option>
+            {SYSTEM_TRIGGER_CATALOG.map((item) => (
+              <option key={item.value} value={item.value}>
+                {item.label}
+              </option>
+            ))}
           </select>
         </div>
 
@@ -146,6 +141,82 @@ const OutcomeEditor: React.FC<OutcomeEditorProps> = ({
           </select>
         </div>
       </div>
+
+      {outcome.trigger === 'TRADE' && (
+        <div className="p-3 rounded-lg bg-stone-950/80 border border-amber-800/40 space-y-1.5">
+          <label className="block text-[10px] uppercase font-bold text-amber-300">
+            Trade Partner Override (Optional — defaults to current card NPC)
+          </label>
+          <select
+            data-testid={`${testIdPrefix}-trade-partner`}
+            value={outcome.tradePartnerId || ''}
+            onChange={(e) => onChange({ ...outcome, tradePartnerId: e.target.value || undefined })}
+            className="w-full bg-stone-900 border border-stone-800 rounded p-2 text-xs text-amber-100"
+          >
+            <option value="">Use Current Encounter NPC</option>
+            {(Object.values(agentsMap) as Agent[])
+              .filter((a) => a.id !== 'player')
+              .map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name} ({a.role || a.id})
+                </option>
+              ))}
+          </select>
+        </div>
+      )}
+
+      {outcome.trigger === 'LORE' && (
+        <div className="p-3 rounded-lg bg-stone-950/80 border border-amber-700/45 space-y-2.5">
+          <div className="text-[10px] uppercase font-bold text-amber-300 tracking-wider">
+            Lore Tome / Scroll Reader Settings
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            <div>
+              <label className="block text-[10px] uppercase font-bold text-stone-400 mb-1">
+                Lore Item (Optional)
+              </label>
+              <select
+                data-testid={`${testIdPrefix}-lore-item`}
+                value={outcome.loreItemId || ''}
+                onChange={(e) => onChange({ ...outcome, loreItemId: e.target.value || undefined })}
+                className="w-full bg-stone-900 border border-stone-800 rounded p-2 text-xs text-amber-100"
+              >
+                <option value="">Inline Custom Lore Passage</option>
+                {(Object.values(itemsMap) as ItemDefinition[]).map((it) => (
+                  <option key={it.id} value={it.id}>
+                    {it.name} ({it.id})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-[10px] uppercase font-bold text-stone-400 mb-1">
+                Custom Lore Title
+              </label>
+              <input
+                data-testid={`${testIdPrefix}-lore-title`}
+                value={outcome.loreTitle || ''}
+                onChange={(e) => onChange({ ...outcome, loreTitle: e.target.value || undefined })}
+                placeholder="e.g. Chronicle of the Ash Crown"
+                className="w-full bg-stone-900 border border-stone-800 rounded p-2 text-xs text-amber-100"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="block text-[10px] uppercase font-bold text-stone-400 mb-1">
+              Inline Lore Text
+            </label>
+            <textarea
+              data-testid={`${testIdPrefix}-lore-text`}
+              rows={3}
+              value={outcome.loreText || ''}
+              onChange={(e) => onChange({ ...outcome, loreText: e.target.value || undefined })}
+              placeholder="Write the scroll, inscription, or letter the player reads..."
+              className="w-full bg-stone-900 border border-stone-800 rounded p-2 text-xs text-stone-100 font-serif"
+            />
+          </div>
+        </div>
+      )}
 
       <div>
         <label className="block text-[10px] uppercase font-bold text-stone-500 mb-1">
@@ -245,7 +316,6 @@ const OutcomeEditor: React.FC<OutcomeEditorProps> = ({
           worldNodes={worldNodesMap}
           factions={factionsList}
           items={itemsMap}
-          storyNodes={storyNodesList}
           actionsMap={actionsMap}
           narratives={narrativesList}
           quests={questsList}
@@ -266,7 +336,6 @@ const OutcomeEditor: React.FC<OutcomeEditorProps> = ({
             worldNodes={worldNodesMap}
             factions={factionsList}
             items={itemsMap}
-            storyNodes={storyNodesList}
             actionsMap={actionsMap}
             narratives={narrativesList}
             quests={questsList}
@@ -287,7 +356,6 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({ onBack, initialSelec
   const [worldNodesMap, setWorldNodesMap] = useState<Record<string, WorldNode>>({});
   const [factionsList, setFactionsList] = useState<FactionDefinition[]>([]);
   const [itemsMap, setItemsMap] = useState<Record<string, ItemDefinition>>({});
-  const [storyNodesList, setStoryNodesList] = useState<StoryTreeNode[]>([]);
   const [narrativesList, setNarrativesList] = useState<NarrativeScene[]>([]);
   const [questsList, setQuestsList] = useState<QuestDefinition[]>([]);
   const [customAudioList, setCustomAudioList] = useState<CustomAudioAsset[]>([]);
@@ -317,7 +385,6 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({ onBack, initialSelec
     setWorldNodesMap(modService.getMergedWorldNodes(mods));
     setFactionsList(modService.getMergedFactions(mods));
     setItemsMap(modService.getMergedItems(mods));
-    setStoryNodesList(modService.getMergedStoryNodes(mods));
     setNarrativesList(modService.getMergedNarratives(mods));
     setQuestsList(modService.getMergedQuests(mods));
     setCustomAudioList(modService.getCustomAudioAssets(mods));
@@ -812,7 +879,6 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({ onBack, initialSelec
                     worldNodesMap={worldNodesMap}
                     factionsList={factionsList}
                     itemsMap={itemsMap}
-                    storyNodesList={storyNodesList}
                     actionsMap={templates}
                     narrativesList={narrativesList}
                     questsList={questsList}
@@ -907,7 +973,6 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({ onBack, initialSelec
                         worldNodesMap={worldNodesMap}
                         factionsList={factionsList}
                         itemsMap={itemsMap}
-                        storyNodesList={storyNodesList}
                         actionsMap={templates}
                         narrativesList={narrativesList}
                         questsList={questsList}
@@ -933,7 +998,6 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({ onBack, initialSelec
                     worldNodesMap={worldNodesMap}
                     factionsList={factionsList}
                     itemsMap={itemsMap}
-                    storyNodesList={storyNodesList}
                     actionsMap={templates}
                     narrativesList={narrativesList}
                     questsList={questsList}
@@ -1028,7 +1092,6 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({ onBack, initialSelec
                         worldNodesMap={worldNodesMap}
                         factionsList={factionsList}
                         itemsMap={itemsMap}
-                        storyNodesList={storyNodesList}
                         actionsMap={templates}
                         narrativesList={narrativesList}
                         questsList={questsList}

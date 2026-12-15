@@ -7,7 +7,6 @@ import {
   ItemDefinition,
   NarrativeScene,
   QuestDefinition,
-  StoryTreeNode,
   WorldNode,
 } from '../types';
 import { PackAssetThemeId } from './gothamAssetPack';
@@ -21,7 +20,6 @@ import {
   GOTHAM_NARRATIVES_EXTENDED,
   GOTHAM_QUESTS,
   GOTHAM_SPAWN_TABLE_V2,
-  GOTHAM_STORY_NODES,
   GOTHAM_WORLD_NODE_OVERRIDES_V2,
 } from './gothamStoryData';
 import {
@@ -3177,6 +3175,9 @@ export function applyPackEventOverlay(
 // --- PACK-SCOPED WORLD MAP OVERLAYS ---
 
 export const STOCK_TYMERIA_WORLD_NODE_NAMES: Record<string, string> = {
+  prologue_camp: 'Ashwood Waystation',
+  prologue_grove: 'Milestone Grove',
+  prologue_watchtower: 'Southgate Watch',
   crossroads: 'The Crossroads',
   oakhaven_town: 'Oakhaven Market Town',
   millbrook_town: 'Millbrook River Town',
@@ -4008,35 +4009,6 @@ export function applyPackQuestOverlay(
   ).map((q) => clone(q));
 
   return [...injected, ...keptCustom.map((q) => clone(q))];
-}
-
-export function applyPackStoryNodeOverlay(
-  mergedNodes: StoryTreeNode[],
-  baseNodes: StoryTreeNode[],
-  theme: PackAssetThemeId,
-  deletedIds: string[] = []
-): StoryTreeNode[] {
-  if (theme !== 'gotham' && theme !== 'mario') return mergedNodes;
-  const deletedSet = new Set(deletedIds);
-  const stockById = new Map(baseNodes.map((n) => [n.id, n]));
-
-  const keptCustom = mergedNodes.filter((n) => {
-    const stock = stockById.get(n.id);
-    return !stock || n.title !== stock.title;
-  });
-
-  if (theme === 'mario') {
-    return keptCustom.map((n) => clone(n)).sort((a, b) => a.tier - b.tier || a.col - b.col);
-  }
-
-  const existingIds = new Set(keptCustom.map((n) => n.id));
-  const injected = GOTHAM_STORY_NODES.filter(
-    (n) => !deletedSet.has(n.id) && !existingIds.has(n.id)
-  ).map((n) => clone(n));
-
-  return [...injected, ...keptCustom.map((n) => clone(n))].sort(
-    (a, b) => a.tier - b.tier || a.col - b.col
-  );
 }
 
 export function applyPackActionOverlay(

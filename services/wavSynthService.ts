@@ -18,6 +18,17 @@ export const BUILTIN_SFX_DESCRIPTORS: ReadonlyArray<BuiltinSoundDescriptor> = [
   { key: 'clash', label: 'Blade Clash', kind: 'sfx' },
   { key: 'hurt', label: 'Damage Impact', kind: 'sfx' },
   { key: 'miss', label: 'Blade Whoosh (Miss)', kind: 'sfx' },
+  { key: 'card_swipe', label: 'Card Swipe Flick', kind: 'sfx' },
+  { key: 'coin', label: 'Gold Coin Clink', kind: 'sfx' },
+  { key: 'dice', label: 'Tabletop Dice Roll', kind: 'sfx' },
+  { key: 'page_turn', label: 'Parchment Page Turn', kind: 'sfx' },
+  { key: 'quest_accept', label: 'Stinger: Quest Accepted', kind: 'sfx' },
+  { key: 'quest_complete', label: 'Stinger: Quest Completed', kind: 'sfx' },
+  { key: 'level_up', label: 'Stinger: Level Up', kind: 'sfx' },
+  { key: 'catastrophe', label: 'Stinger: Realm Catastrophe', kind: 'sfx' },
+  { key: 'discovery', label: 'Stinger: Landmark Discovery', kind: 'sfx' },
+  { key: 'victory', label: 'Stinger: Battle Victory', kind: 'sfx' },
+  { key: 'defeat', label: 'Stinger: Defeat Elegy', kind: 'sfx' },
   { key: 'fire', label: 'Spell: Fire', kind: 'sfx' },
   { key: 'ice', label: 'Spell: Frost', kind: 'sfx' },
   { key: 'lightning', label: 'Spell: Lightning', kind: 'sfx' },
@@ -186,44 +197,134 @@ export function synthesizeBuiltInSoundWav(
 ): { bytes: Uint8Array; mimeType: 'audio/wav'; durationSec: number } {
   const rand = createSeededRandom(`dungeon_agent_sound_${key}`);
   const isAmbient = BUILTIN_AMBIENT_DESCRIPTORS.some((d) => d.key === key);
-  const durationSec = isAmbient ? 2.4 : key === 'click' ? 0.12 : key === 'success' || key === 'heal' ? 0.65 : 0.48;
+  const isLongStinger =
+    key === 'catastrophe' ||
+    key === 'level_up' ||
+    key === 'quest_complete' ||
+    key === 'victory' ||
+    key === 'defeat';
+  const durationSec = isAmbient
+    ? 2.4
+    : isLongStinger
+    ? 1.35
+    : key === 'click'
+    ? 0.1
+    : key === 'success' || key === 'heal' || key === 'quest_accept' || key === 'discovery'
+    ? 0.72
+    : 0.48;
   const buf = new Float32Array(Math.floor(sampleRate * durationSec));
 
   switch (key) {
     case 'click':
-      addFilteredNoise(buf, sampleRate, { startSec: 0, durationSec: 0.03, gain: 0.4, smoothing: 0.35, rand });
-      addTone(buf, sampleRate, { startSec: 0, durationSec: 0.05, startFreq: 540, endFreq: 260, gain: 0.32, wave: 'triangle' });
+      // Warm carved-wood & parchment tap
+      addFilteredNoise(buf, sampleRate, { startSec: 0, durationSec: 0.022, gain: 0.34, smoothing: 0.42, rand });
+      addTone(buf, sampleRate, { startSec: 0, durationSec: 0.042, startFreq: 620, endFreq: 290, gain: 0.28, wave: 'triangle', attackSec: 0.002 });
+      addTone(buf, sampleRate, { startSec: 0.004, durationSec: 0.035, startFreq: 1240, endFreq: 860, gain: 0.11, attackSec: 0.002 });
       break;
     case 'success':
-      [523.25, 659.25, 783.99].forEach((freq, i) =>
-        addTone(buf, sampleRate, { startSec: i * 0.07, durationSec: 0.32, startFreq: freq, endFreq: freq * 1.01, gain: 0.28, wave: 'triangle' })
-      );
+      // Warm harp + brass triad bloom (D major)
+      [587.33, 739.99, 880.0, 1174.66].forEach((freq, i) => {
+        addTone(buf, sampleRate, { startSec: i * 0.062, durationSec: 0.42, startFreq: freq, endFreq: freq * 1.003, gain: 0.24 - i * 0.02, wave: 'triangle', attackSec: 0.008 });
+        addTone(buf, sampleRate, { startSec: i * 0.062, durationSec: 0.3, startFreq: freq * 2, gain: 0.06, attackSec: 0.006 });
+      });
       break;
     case 'error':
-      addTone(buf, sampleRate, { startSec: 0, durationSec: 0.14, startFreq: 185, endFreq: 135, gain: 0.38, wave: 'triangle' });
-      addTone(buf, sampleRate, { startSec: 0.1, durationSec: 0.18, startFreq: 140, endFreq: 95, gain: 0.34, wave: 'triangle' });
+      // Muted hollow wooden knock (two descending thuds, never harsh buzzer)
+      addFilteredNoise(buf, sampleRate, { startSec: 0, durationSec: 0.035, gain: 0.25, smoothing: 0.78, rand });
+      addTone(buf, sampleRate, { startSec: 0, durationSec: 0.13, startFreq: 196, endFreq: 138, gain: 0.34, wave: 'triangle' });
+      addTone(buf, sampleRate, { startSec: 0.095, durationSec: 0.18, startFreq: 146.83, endFreq: 98, gain: 0.32, wave: 'triangle' });
       break;
     case 'reset':
-      [0, 0.05, 0.1].forEach((t) =>
-        addFilteredNoise(buf, sampleRate, { startSec: t, durationSec: 0.07, gain: 0.42, smoothing: 0.45, rand })
-      );
+      // Crisp 4-card deck riffle shuffle
+      [0, 0.042, 0.084, 0.128].forEach((t, idx) => {
+        addFilteredNoise(buf, sampleRate, { startSec: t, durationSec: 0.055, gain: 0.34 + idx * 0.03, smoothing: 0.48, rand });
+        addTone(buf, sampleRate, { startSec: t, durationSec: 0.03, startFreq: 380 + idx * 65, endFreq: 240, gain: 0.12, wave: 'triangle' });
+      });
       break;
     case 'equip':
-      addFilteredNoise(buf, sampleRate, { startSec: 0, durationSec: 0.08, gain: 0.48, smoothing: 0.82, rand });
-      addTone(buf, sampleRate, { startSec: 0.02, durationSec: 0.12, startFreq: 880, endFreq: 740, gain: 0.25, wave: 'triangle' });
-      addTone(buf, sampleRate, { startSec: 0.04, durationSec: 0.16, startFreq: 1320, gain: 0.18 });
+      // Leather strap cinch + forged iron clasp ring
+      addFilteredNoise(buf, sampleRate, { startSec: 0, durationSec: 0.075, gain: 0.42, smoothing: 0.82, rand });
+      addTone(buf, sampleRate, { startSec: 0.025, durationSec: 0.14, startFreq: 980, endFreq: 840, gain: 0.22, wave: 'triangle' });
+      addTone(buf, sampleRate, { startSec: 0.045, durationSec: 0.22, startFreq: 1480, endFreq: 1440, gain: 0.16 });
+      addTone(buf, sampleRate, { startSec: 0.05, durationSec: 0.18, startFreq: 2210, gain: 0.09 });
       break;
     case 'clash':
-      addFilteredNoise(buf, sampleRate, { startSec: 0, durationSec: 0.13, gain: 0.55, smoothing: 0.25, rand });
-      addTone(buf, sampleRate, { startSec: 0, durationSec: 0.16, startFreq: 1040, endFreq: 780, gain: 0.24, wave: 'triangle' });
-      addTone(buf, sampleRate, { startSec: 0, durationSec: 0.2, startFreq: 145, endFreq: 48, gain: 0.52 });
+      // Forged steel partials + weighty low impact thump
+      addFilteredNoise(buf, sampleRate, { startSec: 0, durationSec: 0.11, gain: 0.48, smoothing: 0.24, rand });
+      addTone(buf, sampleRate, { startSec: 0, durationSec: 0.22, startFreq: 148, endFreq: 46, gain: 0.54 });
+      addTone(buf, sampleRate, { startSec: 0.005, durationSec: 0.22, startFreq: 1180, endFreq: 1090, gain: 0.22, wave: 'triangle' });
+      addTone(buf, sampleRate, { startSec: 0.005, durationSec: 0.26, startFreq: 1735, endFreq: 1690, gain: 0.16 });
+      addTone(buf, sampleRate, { startSec: 0.008, durationSec: 0.19, startFreq: 2640, gain: 0.1 });
       break;
     case 'hurt':
-      addTone(buf, sampleRate, { startSec: 0, durationSec: 0.22, startFreq: 120, endFreq: 38, gain: 0.62 });
-      addFilteredNoise(buf, sampleRate, { startSec: 0, durationSec: 0.18, gain: 0.5, smoothing: 0.85, rand });
+      // Deep visceral body thud + leather/mail crunch
+      addTone(buf, sampleRate, { startSec: 0, durationSec: 0.24, startFreq: 128, endFreq: 36, gain: 0.64 });
+      addTone(buf, sampleRate, { startSec: 0.015, durationSec: 0.16, startFreq: 240, endFreq: 84, gain: 0.26, wave: 'triangle' });
+      addFilteredNoise(buf, sampleRate, { startSec: 0, durationSec: 0.19, gain: 0.48, smoothing: 0.84, rand });
       break;
     case 'miss':
-      addFilteredNoise(buf, sampleRate, { startSec: 0, durationSec: 0.24, gain: 0.46, smoothing: 0.55, bellEnvelope: true, rand });
+      // Formant sweeping blade air whoosh
+      addFilteredNoise(buf, sampleRate, { startSec: 0, durationSec: 0.24, gain: 0.44, smoothing: 0.58, bellEnvelope: true, rand });
+      addTone(buf, sampleRate, { startSec: 0.03, durationSec: 0.18, startFreq: 420, endFreq: 185, gain: 0.14 });
+      break;
+    case 'card_swipe':
+      addFilteredNoise(buf, sampleRate, { startSec: 0, durationSec: 0.13, gain: 0.36, smoothing: 0.44, bellEnvelope: true, rand });
+      addTone(buf, sampleRate, { startSec: 0.01, durationSec: 0.09, startFreq: 460, endFreq: 280, gain: 0.14, wave: 'triangle' });
+      break;
+    case 'coin':
+      [0, 0.065].forEach((t, i) => {
+        addTone(buf, sampleRate, { startSec: t, durationSec: 0.22, startFreq: i === 0 ? 2349 : 2793, gain: 0.22 });
+        addTone(buf, sampleRate, { startSec: t, durationSec: 0.18, startFreq: i === 0 ? 3520 : 4186, gain: 0.12 });
+      });
+      break;
+    case 'dice':
+      [0, 0.055, 0.115, 0.19, 0.28].forEach((t, i) => {
+        const dec = 1 - i * 0.14;
+        addFilteredNoise(buf, sampleRate, { startSec: t, durationSec: 0.03, gain: 0.34 * dec, smoothing: 0.38, rand });
+        addTone(buf, sampleRate, { startSec: t, durationSec: 0.04, startFreq: 520 + (i % 3) * 110, endFreq: 260, gain: 0.22 * dec, wave: 'triangle' });
+      });
+      break;
+    case 'page_turn':
+      addFilteredNoise(buf, sampleRate, { startSec: 0, durationSec: 0.18, gain: 0.32, smoothing: 0.52, bellEnvelope: true, rand });
+      break;
+    case 'quest_accept':
+      addFilteredNoise(buf, sampleRate, { startSec: 0, durationSec: 0.11, gain: 0.22, smoothing: 0.56, bellEnvelope: true, rand });
+      [293.66, 440.0, 587.33].forEach((freq, i) =>
+        addTone(buf, sampleRate, { startSec: 0.04 + i * 0.07, durationSec: 0.48, startFreq: freq, gain: 0.24, wave: 'triangle', attackSec: 0.025 })
+      );
+      break;
+    case 'quest_complete':
+      [293.66, 369.99, 440.0, 587.33, 739.99].forEach((freq, i) =>
+        addTone(buf, sampleRate, { startSec: i * 0.075, durationSec: 0.78, startFreq: freq, gain: 0.22, wave: 'triangle', attackSec: 0.02 })
+      );
+      break;
+    case 'level_up':
+      [293.66, 369.99, 440.0, 587.33, 880.0, 1174.66].forEach((freq, i) => {
+        addTone(buf, sampleRate, { startSec: i * 0.08, durationSec: 0.65, startFreq: freq, gain: 0.22, wave: 'triangle', attackSec: 0.015 });
+        addTone(buf, sampleRate, { startSec: i * 0.08, durationSec: 0.45, startFreq: freq * 2, gain: 0.07 });
+      });
+      break;
+    case 'catastrophe':
+      // Deep funeral iron bell + low brass war-horn + ash rumble
+      addFilteredNoise(buf, sampleRate, { startSec: 0, durationSec: 1.25, gain: 0.42, smoothing: 0.94, bellEnvelope: true, rand });
+      addTone(buf, sampleRate, { startSec: 0, durationSec: 1.2, startFreq: 98.0, endFreq: 73.42, gain: 0.42, wave: 'triangle', attackSec: 0.04 });
+      addTone(buf, sampleRate, { startSec: 0.02, durationSec: 1.15, startFreq: 196.0, endFreq: 194.5, gain: 0.24, attackSec: 0.01 });
+      addTone(buf, sampleRate, { startSec: 0.02, durationSec: 0.95, startFreq: 233.08, endFreq: 230.0, gain: 0.18, attackSec: 0.015 });
+      break;
+    case 'discovery':
+      [440.0, 587.33, 659.25, 880.0].forEach((freq, i) =>
+        addTone(buf, sampleRate, { startSec: i * 0.055, durationSec: 0.46, startFreq: freq, gain: 0.2, attackSec: 0.012 })
+      );
+      break;
+    case 'victory':
+      [293.66, 440.0, 587.33, 739.99, 880.0].forEach((freq, i) =>
+        addTone(buf, sampleRate, { startSec: i * 0.09, durationSec: 0.85, startFreq: freq, gain: 0.23, wave: 'triangle', attackSec: 0.02 })
+      );
+      break;
+    case 'defeat':
+      [293.66, 261.63, 220.0, 174.61].forEach((freq, i) =>
+        addTone(buf, sampleRate, { startSec: i * 0.18, durationSec: 0.65, startFreq: freq, endFreq: freq * 0.985, gain: 0.25, wave: 'triangle', attackSec: 0.03 })
+      );
       break;
     case 'fire':
       addFilteredNoise(buf, sampleRate, { startSec: 0, durationSec: 0.44, gain: 0.65, smoothing: 0.84, bellEnvelope: true, rand });

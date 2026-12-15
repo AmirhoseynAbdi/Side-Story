@@ -10,13 +10,12 @@ import {
   CombatState,
   GameEvent,
   EventOption,
+  ItemDefinition,
   Spell,
   AgentAction,
   QuestDefinition,
   PlayerQuestState,
   QuestStepOption,
-  StoryTreeNode,
-  StoryTreeState,
   StoryWorldChange,
   FactionDefinition,
   RealmChronicleEntry,
@@ -27,10 +26,13 @@ import {
   VariableValue,
   NarrativeScene,
   NarrativeTriggerType,
+  SkillTreeConfig,
+  SkillUpgradePaymentMethod,
   StoryPackManifest,
 } from '../types';
 import { normalizeAgentVariables } from '../services/variableEngine';
 import { hasConfiguredOutcome } from '../services/actionService';
+import { resolveModuleTrigger } from '../services/moduleTriggerService';
 import { INITIAL_PLAYER } from '../static/agentData';
 import { INITIAL_WORLD_NODES } from '../static/worldData';
 import { ENVIRONMENT_THEMES } from '../static/backgroundData';
@@ -48,6 +50,12 @@ import { assetService } from '../services/assetService';
 import { applyPackWorldNodeOverlay } from '../services/packContentService';
 import { storyPackLibraryService } from '../services/storyPackLibraryService';
 import { ITEM_DEFINITIONS } from '../static/itemData';
+import { SPELLS } from '../static/spellData';
+import { ABILITIES } from '../static/abilityData';
+import {
+  SkillUpgradeResult,
+  applySkillNodeUpgrade,
+} from '../services/skillTreeService';
 import {
   IntroConsumableGrant,
   IntroGearGrant,
@@ -56,23 +64,24 @@ import {
   applyIntroGearGrantsToAgent,
   collectAllIntroGearGrants,
 } from '../services/introSequenceService';
-import type { IntroCompletionPayload } from '../components/IntroSequenceModal';
+type IntroCompletionPayload = {
+  mode?: IntroMode;
+  claimedGearIds?: string[];
+  consumablesClaimed?: boolean;
+  chronicleEntry?: string;
+};
 import { populateAgentInventoryWithChance } from '../services/spawnService';
 import {
   resolveCurrentQuestStep,
   resolveNextQuestStep,
+  resolveQuestStepLocationId,
 } from '../services/questService';
-import {
-  activateStoryNode,
-  buildEventForStoryNode,
-  createInitialStoryTreeState,
-  normalizeStoryTreeState,
-} from '../services/storyTreeService';
 import {
   appendChronicleEntry,
   applyFactionChangesFromWorldChanges,
   applyFactionStandingDelta,
   applyQuestWorldImpact,
+  applyStoryWorldChanges,
   createInitialFactionStandings,
   createInitialRealmChronicle,
   normalizeFactionStandings,
@@ -82,6 +91,19 @@ import {
   EncounterOutcomeReport,
   buildEncounterOutcomeReport,
 } from '../services/encounterOutcomeService';
+import {
+  SceneTransitionPayload,
+  buildCampRestTransition,
+  buildCampaignEntryTransition,
+  buildCombatAftermathTransition,
+  buildCombatStartTransition,
+  buildQuestChapterTransition,
+  buildQuestCompleteTransition,
+  buildQuestStartTransition,
+  buildRealmUnlockTransition,
+  buildTravelTransition,
+  buildTurnPassTransition,
+} from '../services/transitionService';
 import {
   CharacterDraft,
   applyOriginWorldImpacts,
@@ -96,6 +118,15 @@ import { useCombatLogic } from './hooks/useCombatLogic';
 import { useInventoryLogic } from './hooks/useInventoryLogic';
 import { useInteractionLogic } from './hooks/useInteractionLogic';
 import { useEnvironmentAmbientAudio } from './hooks/useEnvironmentAmbientAudio';
+import { MusicThemeId } from '../services/musicEngine';
+import {
+  PROLOGUE_QUEST_ID,
+  PROLOGUE_START_LOCATION_ID,
+  PrologueProgressSummary,
+  applyPrologueWorldSetup,
+  getPrologueProgressSummary,
+  unlockEntireRealm,
+} from '../services/prologueService';
 
 interface GameState {
   agents: Record<string, Agent>;
@@ -104,21 +135,24 @@ interface GameState {
   customBackgrounds: CustomBackgroundAsset[];
   quests: QuestDefinition[];
   questState: PlayerQuestState;
-  storyNodes: StoryTreeNode[];
-  storyTreeState: StoryTreeState;
+  storyFlags: string[];
   factions: FactionDefinition[];
   factionStandings: Record<string, number>;
+  deadAgentIds: string[];
+  destroyedFactionIds: string[];
   worldVariables: Record<string, VariableValue>;
   realmChronicle: RealmChronicleEntry[];
   narratives: NarrativeScene[];
   seenNarrativeIds: string[];
   activeNarrative: NarrativeScene | null;
+  activeLoreItem: ItemDefinition | null;
   focusedMapLocationId: string | null;
   logs: GameLogEntry[];
   isLoading: boolean;
   playerAgentId: string;
   activeEvent: GameEvent | null;
   activeEncounterOutcome: EncounterOutcomeReport | null;
+  activeTransition: SceneTransitionPayload | null;
   activeTradePartnerId: string | null;
   combatState: CombatState;
   currentVfx: any | null;
@@ -128,6 +162,7 @@ interface GameState {
     isMapOpen: boolean;
     isInventoryOpen: boolean;
     isHeroOpen: boolean;
+    isSkillTreeOpen: boolean;
     isSettingsOpen: boolean;
     isSpellBookOpen: boolean;
     isTradeOpen: boolean;
@@ -148,11 +183,15 @@ interface GameState {
   activeAmbientLabel: string;
   activeAmbientState: AmbientGameState;
   activeAmbientLoopLabel: string;
+  activeMusicTheme: MusicThemeId;
+  activeMusicLabel: string;
   activeProfileId: SaveProfileId;
   activeStoryPack: StoryPackManifest;
   packVersion: number;
   introConfig: IntroSequenceConfig;
   introMode: IntroMode;
+  prologueSummary: PrologueProgressSummary;
+  skillTree: SkillTreeConfig;
 }
 
 interface GameContextType {
@@ -192,25 +231,28 @@ interface GameContextType {
     handleRevive: () => void;
     acceptQuest: (questId: string) => void;
     refuseQuest: (questId: string) => void;
-    openQuestTheater: (questId: string) => void;
-    closeQuestTheater: () => void;
+    focusQuestInDeck: (questId: string) => void;
     handleQuestStepOption: (questId: string, option: QuestStepOption) => void;
-    chooseStoryNode: (nodeId: string) => void;
     openMapAtLocation: (locationId: string) => void;
     clearFocusedMapLocation: () => void;
     handleUpgradeStat: (attribute: Attribute) => void;
+    handleUpgradeSkillNode: (nodeId: string, paymentMethod: SkillUpgradePaymentMethod) => SkillUpgradeResult;
     claimIntroGear: (gear: IntroGearGrant, bonusConsumables?: IntroConsumableGrant[]) => void;
     openIntroReplay: () => void;
     completeIntro: (payload?: IntroCompletionPayload) => void;
+    skipPrologueAndUnlockRealm: () => void;
     openNarrative: (sceneOrId: NarrativeScene | string) => void;
     closeNarrative: () => void;
+    openLoreItem: (item: ItemDefinition) => void;
+    closeLoreItem: () => void;
+    dismissTransition: () => void;
   };
 }
 
 const DEFAULT_QUEST_STATE: PlayerQuestState = {
   activeQuests: {},
   completedQuestIds: [],
-  activeTheaterQuestId: null,
+  focusedQuestId: null,
   refusedQuestIdsThisTurn: [],
 };
 
@@ -249,19 +291,22 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [customBackgrounds, setCustomBackgrounds] = useState<CustomBackgroundAsset[]>(() => modService.getCustomBackgrounds());
   const [quests, setQuests] = useState<QuestDefinition[]>(() => modService.getMergedQuests());
   const [questState, setQuestState] = useState<PlayerQuestState>(() => ({ ...DEFAULT_QUEST_STATE }));
-  const [storyNodes, setStoryNodes] = useState<StoryTreeNode[]>(() => modService.getMergedStoryNodes());
-  const [storyTreeState, setStoryTreeState] = useState<StoryTreeState>(() => createInitialStoryTreeState());
+  const [storyFlags, setStoryFlags] = useState<string[]>([]);
   const [factions, setFactions] = useState<FactionDefinition[]>(() => modService.getMergedFactions());
   const [factionStandings, setFactionStandings] = useState<Record<string, number>>(() =>
     createInitialFactionStandings(modService.getMergedFactions())
   );
+  const [deadAgentIds, setDeadAgentIds] = useState<string[]>([]);
+  const [destroyedFactionIds, setDestroyedFactionIds] = useState<string[]>([]);
   const [worldVariables, setWorldVariables] = useState<Record<string, VariableValue>>({});
+  const [skillTree, setSkillTree] = useState<SkillTreeConfig>(() => modService.getMergedSkillTree());
   const [realmChronicle, setRealmChronicle] = useState<RealmChronicleEntry[]>(() =>
     createInitialRealmChronicle()
   );
   const [narratives, setNarratives] = useState<NarrativeScene[]>(() => modService.getMergedNarratives());
   const [seenNarrativeIds, setSeenNarrativeIds] = useState<string[]>([]);
   const [activeNarrative, setActiveNarrative] = useState<NarrativeScene | null>(null);
+  const [activeLoreItem, setActiveLoreItem] = useState<ItemDefinition | null>(null);
   const [focusedMapLocationId, setFocusedMapLocationId] = useState<string | null>(null);
   const [logs, setLogs] = useState<GameLogEntry[]>(() => [
     { id: 'init_welcome', timestamp: Date.now(), message: 'Welcome to Side Story. Swipe or click cards to explore.', type: 'system' }
@@ -270,6 +315,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [playerAgentId, setPlayerAgentId] = useState<string>(INITIAL_PLAYER.id);
   const [activeEvent, setActiveEvent] = useState<GameEvent | null>(null);
   const [activeEncounterOutcome, setActiveEncounterOutcome] = useState<EncounterOutcomeReport | null>(null);
+  const [activeTransition, setActiveTransition] = useState<SceneTransitionPayload | null>(null);
   const [activeTradePartnerId, setActiveTradePartnerId] = useState<string | null>(() => {
     if (typeof window !== 'undefined') {
       const p = new URLSearchParams(window.location.search).get('trade');
@@ -290,8 +336,10 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     isMuted: false,
     masterVolume: 85,
     sfxVolume: 80,
+    musicVolume: 72,
     ambientVolume: 70,
     isSfxMuted: false,
+    isMusicMuted: false,
     isAmbientMuted: false,
     ambientEnvironmentsEnabled: true,
     ambientCadence: 'auto',
@@ -307,6 +355,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       isMapOpen: false,
       isInventoryOpen: false,
       isHeroOpen: false,
+      isSkillTreeOpen: false,
       isSettingsOpen: false,
       isSpellBookOpen: false,
       isTradeOpen: hasTradeParam,
@@ -350,9 +399,11 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const turnCountRef = useRef(turnCount);
   const resourceNpcLastGatheredTurnRef = useRef(resourceNpcLastGatheredTurn);
   const questStateRef = useRef(questState);
-  const storyTreeStateRef = useRef(storyTreeState);
+  const storyFlagsRef = useRef(storyFlags);
   const factionsRef = useRef(factions);
   const factionStandingsRef = useRef(factionStandings);
+  const deadAgentIdsRef = useRef(deadAgentIds);
+  const destroyedFactionIdsRef = useRef(destroyedFactionIds);
   const worldVariablesRef = useRef(worldVariables);
   const realmChronicleRef = useRef(realmChronicle);
   const narrativesRef = useRef(narratives);
@@ -369,9 +420,11 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => { turnCountRef.current = turnCount; }, [turnCount]);
   useEffect(() => { resourceNpcLastGatheredTurnRef.current = resourceNpcLastGatheredTurn; }, [resourceNpcLastGatheredTurn]);
   useEffect(() => { questStateRef.current = questState; }, [questState]);
-  useEffect(() => { storyTreeStateRef.current = storyTreeState; }, [storyTreeState]);
+  useEffect(() => { storyFlagsRef.current = storyFlags; }, [storyFlags]);
   useEffect(() => { factionsRef.current = factions; }, [factions]);
   useEffect(() => { factionStandingsRef.current = factionStandings; }, [factionStandings]);
+  useEffect(() => { deadAgentIdsRef.current = deadAgentIds; }, [deadAgentIds]);
+  useEffect(() => { destroyedFactionIdsRef.current = destroyedFactionIds; }, [destroyedFactionIds]);
   useEffect(() => { worldVariablesRef.current = worldVariables; }, [worldVariables]);
   useEffect(() => { realmChronicleRef.current = realmChronicle; }, [realmChronicle]);
   useEffect(() => { narrativesRef.current = narratives; }, [narratives]);
@@ -403,7 +456,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     nextQuestState?: PlayerQuestState,
     nextTurnCount?: number,
     nextLastGatheredMap?: Record<string, number>,
-    nextStoryTreeState?: StoryTreeState,
+    nextStoryFlags?: string[],
     nextFactionStandings?: Record<string, number>,
     nextChronicle?: RealmChronicleEntry[],
     nextWorldVariables?: Record<string, VariableValue>,
@@ -421,9 +474,9 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (nextQuestState) {
       questStateRef.current = nextQuestState;
     }
-    const resolvedStoryTreeState = nextStoryTreeState || storyTreeStateRef.current;
-    if (nextStoryTreeState) {
-      storyTreeStateRef.current = nextStoryTreeState;
+    const resolvedStoryFlags = nextStoryFlags || storyFlagsRef.current;
+    if (nextStoryFlags) {
+      storyFlagsRef.current = nextStoryFlags;
     }
     const resolvedStandings = nextFactionStandings || factionStandingsRef.current;
     if (nextFactionStandings) {
@@ -453,12 +506,14 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       turnCount: resolvedTurnCount,
       timestamp: Date.now(),
       questState: resolvedQuestState,
-      storyTreeState: resolvedStoryTreeState,
+      storyFlags: resolvedStoryFlags,
       factionStandings: resolvedStandings,
       worldVariables: resolvedWorldVariables,
       seenNarrativeIds: resolvedSeenNarratives,
       realmChronicle: resolvedChronicle,
       resourceNpcLastGatheredTurn: resolvedLastGathered,
+      deadAgentIds: deadAgentIdsRef.current,
+      destroyedFactionIds: destroyedFactionIdsRef.current,
       hasSeenIntro: hasSeenIntroRef.current,
     };
     storageService.saveGame(saveData, targetProfileId);
@@ -581,7 +636,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [addLog]);
 
   const handleStoryWorldShift = useCallback((payload: {
-    completedNode?: StoryTreeNode;
     worldChanges: StoryWorldChange[];
     outcomeNote?: string;
     locationId?: string;
@@ -604,30 +658,23 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       ])
     );
 
-    if (payload.completedNode || impactNotes.length > 0) {
+    if (impactNotes.length > 0) {
       const nextChronicle = appendChronicleEntry(realmChronicleRef.current, {
         turn: turnCountRef.current,
-        category: payload.completedNode ? 'STORY' : 'FACTION',
-        title: payload.completedNode
-          ? `Focus Completed: ${payload.completedNode.title}`
-          : 'Realm Alignment Shift',
+        category: 'FACTION',
+        title: 'Realm Alignment Shift',
         summary:
           payload.outcomeNote ||
-          payload.completedNode?.summary ||
           'Decisions across the realm altered local stability and faction loyalties.',
-        locationId: payload.locationId || payload.completedNode?.locationId,
-        impactNotes: impactNotes.length > 0 ? impactNotes : ['Realm chronicle updated'],
+        locationId: payload.locationId,
+        impactNotes,
       });
       realmChronicleRef.current = nextChronicle;
       setRealmChronicle(nextChronicle);
     }
 
-    if (payload.completedNode) {
-      triggerNarrativeIfMatching('ON_STORY_NODE_COMPLETE', payload.completedNode.id);
-    }
-
     return factionRes.logs;
-  }, [triggerNarrativeIfMatching]);
+  }, []);
 
   // --- MODULAR HOOKS ---
 
@@ -653,6 +700,44 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     | null
   >(null);
 
+  const handleCombatEndedTransition = useCallback(
+    (summary: {
+      outcome: 'VICTORY' | 'FLEE';
+      enemyIds: string[];
+      xpGained: number;
+      goldGained: number;
+      itemIds: string[];
+      hasPendingLevelUp: boolean;
+      hasPendingCinematic: boolean;
+    }) => {
+      if (summary.hasPendingLevelUp || summary.hasPendingCinematic) return;
+      const player = agentsRef.current[playerAgentId];
+      if (!player || player.stats.hp <= 0) return;
+      const loc = worldNodesRef.current[player.locationId] || currentLocation;
+      if (!loc) return;
+      const enemies = summary.enemyIds
+        .map((id) => agentsRef.current[id])
+        .filter((a): a is Agent => Boolean(a));
+      const itemsCatalog = modService.getMergedItems();
+      const lootNames = summary.itemIds
+        .map((id) => itemsCatalog[id]?.name || id)
+        .filter(Boolean);
+      setActiveTransition(
+        buildCombatAftermathTransition({
+          outcome: summary.outcome,
+          enemies,
+          location: loc,
+          player,
+          xpGained: summary.xpGained,
+          goldGained: summary.goldGained,
+          lootNames,
+          speed: gameSettingsRef.current.diceSpeed || 'normal',
+        })
+      );
+    },
+    [playerAgentId, currentLocation]
+  );
+
   const combatLogic = useCombatLogic({
       agents, playerAgentId, combatState, gameSettings,
       setAgents, setCombatState, setUiState, setCurrentVfx, setDiceRollRequest, addLog,
@@ -661,17 +746,49 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       onResolveCombatOutcome: (kind, outcome, targetId, locationId) =>
         executeCombatOutcomeRef.current?.(kind, outcome, targetId, locationId),
       onPlayNarrativeScene: markNarrativeSeenAndOpen,
+      onCombatEnded: handleCombatEndedTransition,
       onSaveProgress: (nextAgents, nextNodes) => autoSave(nextAgents, nextNodes)
   });
+
+  const startCombatWithTransition = useCallback(
+    (...args: Parameters<typeof combatLogic.startCombat>) => {
+      const [enemyIds] = args;
+      const enemies = (enemyIds || [])
+        .map((id) => agentsRef.current[id])
+        .filter((a): a is Agent => Boolean(a));
+      const player = agentsRef.current[playerAgentId];
+      const loc =
+        (player && worldNodesRef.current[player.locationId]) || currentLocation;
+      combatLogic.startCombat(...args);
+      if (enemies.length > 0 && loc) {
+        setActiveTransition(
+          buildCombatStartTransition({
+            enemies,
+            location: loc,
+            player,
+            speed: gameSettingsRef.current.diceSpeed || 'normal',
+          })
+        );
+      }
+    },
+    [combatLogic, playerAgentId, currentLocation]
+  );
+
+  const handleCampRestRef = useRef<(() => void) | null>(null);
+  const openLoreItem = useCallback((item: ItemDefinition) => {
+    setActiveLoreItem(item);
+  }, []);
+  const closeLoreItem = useCallback(() => {
+    setActiveLoreItem(null);
+  }, []);
 
   const interactionLogic = useInteractionLogic({
       agents, worldNodes, playerAgentId, currentLocation,
       currentTurn: turnCount,
       resourceNpcLastGatheredTurn,
       setResourceNpcLastGatheredTurn,
-      storyNodes,
-      storyTreeState,
-      setStoryTreeState,
+      storyFlags,
+      setStoryFlags,
       quests,
       questState,
       setQuestState,
@@ -682,11 +799,13 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setTurnCount,
       narratives,
       onPlayNarrativeScene: markNarrativeSeenAndOpen,
+      onOpenLoreItem: openLoreItem,
+      onCampRest: () => handleCampRestRef.current?.(),
       setAgents,
       agentsRef,
       worldNodesRef,
       questStateRef,
-      storyTreeStateRef,
+      storyFlagsRef,
       factionStandingsRef,
       worldVariablesRef,
       turnCountRef,
@@ -694,13 +813,13 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setDiceRollRequest,
       setActiveEncounterOutcome,
       addLog,
-      startCombat: combatLogic.startCombat,
+      startCombat: startCombatWithTransition,
       onStoryWorldShift: handleStoryWorldShift,
       onSaveProgress: (
         nextAgents,
         nextNodes,
         nextLastGathered,
-        nextStoryState,
+        nextStoryFlags,
         nextStandings,
         nextWorldVars,
         nextTurn,
@@ -712,7 +831,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           nextQuestState,
           nextTurn,
           nextLastGathered,
-          nextStoryState,
+          nextStoryFlags,
           nextStandings,
           undefined,
           nextWorldVars
@@ -727,14 +846,18 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     activeAmbientProfile,
     activeAmbientState,
     activeAmbientLoop,
+    activeMusicTheme,
+    activeMusicLabel,
   } = useEnvironmentAmbientAudio({
     currentLocation,
     environmentThemes,
     isMuted: gameSettings.isMuted,
     masterVolume: gameSettings.masterVolume,
     sfxVolume: gameSettings.sfxVolume,
+    musicVolume: gameSettings.musicVolume,
     ambientVolume: gameSettings.ambientVolume,
     isSfxMuted: gameSettings.isSfxMuted,
+    isMusicMuted: gameSettings.isMusicMuted,
     isAmbientMuted: gameSettings.isAmbientMuted,
     ambientEnvironmentsEnabled: gameSettings.ambientEnvironmentsEnabled ?? true,
     ambientCadence: gameSettings.ambientCadence,
@@ -759,10 +882,21 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [playerAgentId]
   );
 
+  const openMapAtLocation = useCallback((locationId: string) => {
+    setFocusedMapLocationId(locationId);
+    setUiState((prev) => ({
+      ...prev,
+      isQuestJournalOpen: false,
+      isChronicleOpen: false,
+      isMapOpen: true,
+    }));
+  }, []);
+
   const acceptQuest = useCallback((questId: string) => {
     const quest = quests.find(q => q.id === questId);
     if (!quest) return;
     const firstStep = quest.steps[0];
+    const beforePlayer = agentsRef.current[playerAgentId];
 
     const prevQuestState = questStateRef.current;
     const existing = prevQuestState.activeQuests[questId];
@@ -785,7 +919,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           isCompleted: false,
         },
       },
-      activeTheaterQuestId: questId,
+      focusedQuestId: questId,
       refusedQuestIdsThisTurn: (prevQuestState.refusedQuestIdsThisTurn || []).filter(id => id !== questId),
     };
     questStateRef.current = nextState;
@@ -793,6 +927,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     autoSave(agentsRef.current, worldNodesRef.current, nextState);
 
     addLog(`Quest Accepted: "${quest.title}" — ${firstStep?.objective || ''}`, 'system');
+    audioService.playUiSound('quest_accept');
     if (quest.starterCard.acceptEffects && quest.starterCard.acceptEffects.length > 0) {
       const targetId = resolveQuestNpcTargetId(
         quest.starterCard.targetAgentId,
@@ -805,8 +940,29 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         true
       );
     }
-    triggerNarrativeIfMatching('ON_QUEST_ACCEPT', quest.id);
-  }, [quests, addLog, autoSave, currentLocation.id, resolveQuestNpcTargetId, interactionLogic, triggerNarrativeIfMatching]);
+    const unlockedNarrative = triggerNarrativeIfMatching('ON_QUEST_ACCEPT', quest.id);
+
+    const firstStepLocId = firstStep
+      ? resolveQuestStepLocationId(quest, firstStep, worldNodesRef.current)
+      : undefined;
+    setActiveEncounterOutcome(null);
+    if (!unlockedNarrative) {
+      const afterPlayer = agentsRef.current[playerAgentId] || beforePlayer;
+      const firstStepLocation =
+        firstStepLocId && firstStepLocId !== 'ANY'
+          ? worldNodesRef.current[firstStepLocId]
+          : undefined;
+      setActiveTransition(
+        buildQuestStartTransition({
+          quest,
+          currentLocation,
+          firstStepLocation,
+          player: afterPlayer,
+          speed: gameSettingsRef.current.diceSpeed || 'normal',
+        })
+      );
+    }
+  }, [quests, playerAgentId, addLog, autoSave, currentLocation, resolveQuestNpcTargetId, interactionLogic, triggerNarrativeIfMatching]);
 
   const refuseQuest = useCallback((questId: string) => {
     const quest = quests.find(q => q.id === questId);
@@ -817,6 +973,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
     questStateRef.current = nextState;
     setQuestState(nextState);
+    setActiveEncounterOutcome(null);
     if (quest) {
       addLog(`You declined "${quest.title}" for now.`, 'info');
       if (quest.starterCard.refuseEffects && quest.starterCard.refuseEffects.length > 0) {
@@ -834,20 +991,30 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [quests, addLog, currentLocation.id, resolveQuestNpcTargetId, interactionLogic]);
 
-  const openQuestTheater = useCallback((questId: string) => {
-    setQuestState(prev => ({
+  const focusQuestInDeck = useCallback((questId: string) => {
+    const quest = quests.find((q) => q.id === questId);
+    const progress = questStateRef.current.activeQuests[questId];
+    setQuestState((prev) => ({
       ...prev,
-      activeTheaterQuestId: questId,
+      focusedQuestId: questId,
     }));
-    setUiState(prev => ({ ...prev, isQuestJournalOpen: false }));
-  }, []);
+    setActiveEncounterOutcome(null);
+    setUiState((prev) => ({
+      ...prev,
+      isQuestJournalOpen: false,
+      isChronicleOpen: false,
+    }));
 
-  const closeQuestTheater = useCallback(() => {
-    setQuestState(prev => ({
-      ...prev,
-      activeTheaterQuestId: null,
-    }));
-  }, []);
+    if (quest && progress && !progress.isCompleted) {
+      const { step } = resolveCurrentQuestStep(quest, progress);
+      if (step) {
+        const stepLocId = resolveQuestStepLocationId(quest, step, worldNodesRef.current);
+        if (stepLocId && stepLocId !== 'ANY' && stepLocId !== currentLocation.id) {
+          openMapAtLocation(stepLocId);
+        }
+      }
+    }
+  }, [quests, currentLocation.id, openMapAtLocation]);
 
   const executeQuestStepOutcome = useCallback((
     quest: QuestDefinition,
@@ -871,10 +1038,22 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const bonusGold = isNowComplete && checkPassed ? (option.rewardBonusGold || 0) : 0;
     const bonusXp = isNowComplete && checkPassed ? (option.rewardBonusXp || 0) : 0;
 
-    // Apply player deltas (gold, xp, hp, reward items, plus quest completion rewards)
     const currentPlayer = agentsRef.current[playerAgentId];
+    const beforePlayerSnapshot = currentPlayer
+      ? (JSON.parse(JSON.stringify(currentPlayer)) as Agent)
+      : null;
+
+    const shouldTriggerCombat =
+      Boolean(option.combatEnemyId) &&
+      (option.combatTriggerOn === 'FAILURE'
+        ? !checkPassed
+        : option.combatTriggerOn === 'SUCCESS'
+          ? checkPassed
+          : true);
+
+    // Apply player deltas (reqGold cost, gold, xp, hp, reward items, plus quest completion rewards)
     if (currentPlayer) {
-      let goldDelta = checkPassed ? (option.goldDelta || 0) : 0;
+      let goldDelta = (checkPassed ? (option.goldDelta || 0) : 0) - (option.reqGold || 0);
       let xpDelta = checkPassed ? (option.xpDelta || 0) : Math.floor((option.xpDelta || 0) * 0.5);
       let hpDelta = checkPassed ? (option.hpDelta || 0) : -(option.failureHpLoss || 0);
 
@@ -912,7 +1091,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         },
       };
 
-      const { updatedAgent: leveledPlayer, levelsGained, pointsGained } = statService.grantXp(
+      const { updatedAgent: leveledPlayer, levelsGained, pointsGained, skillPointsGained } = statService.grantXp(
         updatedBeforeXp,
         xpDelta
       );
@@ -924,19 +1103,13 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       agentsRef.current = nextMap;
       setAgents(nextMap);
 
-      const shouldTriggerCombat =
-        Boolean(option.combatEnemyId) &&
-        (option.combatTriggerOn === 'FAILURE'
-          ? !checkPassed
-          : option.combatTriggerOn === 'SUCCESS'
-            ? checkPassed
-            : true);
-
       if (levelsGained > 0) {
+        const spNote = skillPointsGained > 0 ? `, +${skillPointsGained} Skill Point${skillPointsGained === 1 ? '' : 's'}` : '';
         addLog(
-          `Level Up! Reached Level ${leveledPlayer.level} (+${pointsGained} Stat Points).`,
+          `Level Up! Reached Level ${leveledPlayer.level} (+${pointsGained} Stat Points${spNote}).`,
           'loot'
         );
+        audioService.playUiSound('level_up');
         if (!shouldTriggerCombat) {
           setUiState((prevUi) => ({ ...prevUi, isLevelUpOpen: true }));
         }
@@ -944,55 +1117,159 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     let nextWorldNodesSnapshot = worldNodesRef.current;
-    let nextStoryStateAfterQuest = storyTreeStateRef.current;
+    let nextStoryFlagsAfterQuest = storyFlagsRef.current;
     let nextStandingsAfterQuest = factionStandingsRef.current;
     let nextChronicleAfterQuest = realmChronicleRef.current;
+    const outcomeEffectNotes: string[] = [];
+    const outcomeLogs: string[] = [fullLog];
+    let launchedNarrative: NarrativeScene | null = null;
 
+    // Apply mid-quest devastating or systemic world changes immediately when this option succeeds
+    let midQuestDevastation = false;
+    if (checkPassed && option.worldChanges && option.worldChanges.length > 0) {
+      const midWorld = applyStoryWorldChanges(
+        option.worldChanges,
+        agentsRef.current,
+        worldNodesRef.current,
+        playerAgentId,
+        {
+          deadAgentIds: deadAgentIdsRef.current,
+          destroyedFactionIds: destroyedFactionIdsRef.current,
+          factions: factionsRef.current,
+        }
+      );
+      nextWorldNodesSnapshot = midWorld.worldNodes;
+      agentsRef.current = midWorld.agents;
+      worldNodesRef.current = midWorld.worldNodes;
+      deadAgentIdsRef.current = midWorld.deadAgentIds;
+      destroyedFactionIdsRef.current = midWorld.destroyedFactionIds;
+      setAgents(midWorld.agents);
+      setWorldNodes(midWorld.worldNodes);
+      setDeadAgentIds(midWorld.deadAgentIds);
+      setDestroyedFactionIds(midWorld.destroyedFactionIds);
+
+      const midFactionRes = applyFactionChangesFromWorldChanges(
+        option.worldChanges,
+        nextStandingsAfterQuest,
+        factionsRef.current
+      );
+      nextStandingsAfterQuest = midFactionRes.standings;
+      midWorld.destroyedFactionIds.forEach((fid) => {
+        const matched = factionsRef.current.find((f) => f.id.toUpperCase() === fid.toUpperCase());
+        if (matched) nextStandingsAfterQuest[matched.id] = -100;
+      });
+      factionStandingsRef.current = nextStandingsAfterQuest;
+      setFactionStandings(nextStandingsAfterQuest);
+
+      midWorld.logs.forEach((l) => {
+        addLog(l, 'system');
+        outcomeLogs.push(l);
+      });
+      midFactionRes.logs.forEach((l) => {
+        addLog(l, 'system');
+        outcomeLogs.push(l);
+      });
+      outcomeEffectNotes.push(...midWorld.impactNotes, ...midFactionRes.impactNotes);
+
+      const hasDevastation = option.worldChanges.some(
+        (c) =>
+          c.kind === 'DESTROY_LOCATION' ||
+          c.kind === 'KILL_AGENT' ||
+          c.kind === 'DESTROY_FACTION'
+      );
+      if (hasDevastation) {
+        midQuestDevastation = true;
+      }
+      if (hasDevastation && !isNowComplete) {
+        audioService.playUiSound('catastrophe');
+        nextChronicleAfterQuest = appendChronicleEntry(nextChronicleAfterQuest, {
+          turn: turnCountRef.current,
+          category: 'WORLD',
+          title: `${quest.title}: ${currentStep?.title || 'Irreversible Reckoning'}`,
+          summary: logText,
+          locationId: currentStep?.locationId || currentLocation.id,
+          impactNotes: Array.from(new Set([...midWorld.impactNotes, ...midFactionRes.impactNotes])),
+        });
+        realmChronicleRef.current = nextChronicleAfterQuest;
+        setRealmChronicle(nextChronicleAfterQuest);
+      }
+    }
+
+    let causedDevastation = false;
     if (isNowComplete) {
       const totalGoldReward = (quest.rewards?.gold || 0) + bonusGold;
       const totalXpReward = (quest.rewards?.xp || 0) + bonusXp;
-      addLog(
-        `Quest Completed: "${quest.title}"! Rewards: +${totalGoldReward} Gold, +${totalXpReward} XP.`,
-        'loot'
-      );
+      const completionLog = `Quest Completed: "${quest.title}"! Rewards: +${totalGoldReward} Gold, +${totalXpReward} XP.`;
+      addLog(completionLog, 'loot');
+      outcomeLogs.push(completionLog);
 
       const questWithResolvedImpact: QuestDefinition =
         checkPassed && option.worldImpactOverride
           ? { ...quest, worldImpact: option.worldImpactOverride }
           : quest;
 
-      // Bridge Side Quest completion directly into live World State, Factions, Story Flags, & Realm Chronicle
+      // Bridge Quest completion directly into live World State, Factions, Casualties, Story Flags, & Realm Chronicle
       const impactRes = applyQuestWorldImpact(
         questWithResolvedImpact,
         worldNodesRef.current,
         agentsRef.current,
         playerAgentId,
-        storyTreeStateRef.current,
+        storyFlagsRef.current,
         factionStandingsRef.current,
         factionsRef.current,
-        turnCountRef.current
+        turnCountRef.current,
+        deadAgentIdsRef.current,
+        destroyedFactionIdsRef.current
       );
       nextWorldNodesSnapshot = impactRes.worldNodes;
-      nextStoryStateAfterQuest = impactRes.storyTreeState;
+      nextStoryFlagsAfterQuest = impactRes.storyFlags;
       nextStandingsAfterQuest = impactRes.factionStandings;
       nextChronicleAfterQuest = appendChronicleEntry(
-        realmChronicleRef.current,
+        nextChronicleAfterQuest,
         impactRes.chronicleEntry
+      );
+
+      causedDevastation = Boolean(
+        impactRes.deadAgentIds.length > deadAgentIdsRef.current.length ||
+        impactRes.destroyedFactionIds.length > destroyedFactionIdsRef.current.length ||
+        questWithResolvedImpact.worldImpact?.worldChanges?.some(
+          (c) =>
+            c.kind === 'DESTROY_LOCATION' ||
+            c.kind === 'KILL_AGENT' ||
+            c.kind === 'DESTROY_FACTION'
+        ) ||
+        (checkPassed && option.worldChanges?.some(
+          (c) =>
+            c.kind === 'DESTROY_LOCATION' ||
+            c.kind === 'KILL_AGENT' ||
+            c.kind === 'DESTROY_FACTION'
+        ))
       );
 
       agentsRef.current = impactRes.agents;
       worldNodesRef.current = nextWorldNodesSnapshot;
-      storyTreeStateRef.current = nextStoryStateAfterQuest;
+      storyFlagsRef.current = nextStoryFlagsAfterQuest;
       factionStandingsRef.current = nextStandingsAfterQuest;
+      deadAgentIdsRef.current = impactRes.deadAgentIds;
+      destroyedFactionIdsRef.current = impactRes.destroyedFactionIds;
       realmChronicleRef.current = nextChronicleAfterQuest;
 
       setAgents(impactRes.agents);
       setWorldNodes(nextWorldNodesSnapshot);
-      setStoryTreeState(nextStoryStateAfterQuest);
+      setStoryFlags(nextStoryFlagsAfterQuest);
       setFactionStandings(nextStandingsAfterQuest);
+      setDeadAgentIds(impactRes.deadAgentIds);
+      setDestroyedFactionIds(impactRes.destroyedFactionIds);
       setRealmChronicle(nextChronicleAfterQuest);
-      impactRes.logs.forEach((l) => addLog(l, 'system'));
-      triggerNarrativeIfMatching('ON_QUEST_COMPLETE', quest.id);
+      impactRes.logs.forEach((l) => {
+        addLog(l, 'system');
+        outcomeLogs.push(l);
+      });
+      if (impactRes.chronicleEntry.impactNotes) {
+        outcomeEffectNotes.push(...impactRes.chronicleEntry.impactNotes);
+      }
+      audioService.playUiSound(causedDevastation ? 'catastrophe' : 'quest_complete');
+      launchedNarrative = triggerNarrativeIfMatching('ON_QUEST_COMPLETE', quest.id) || null;
     }
 
     const prevQuestSnapshot = questStateRef.current;
@@ -1081,6 +1358,10 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       ...prevQuestSnapshot,
       activeQuests: nextActiveQuests,
       completedQuestIds: nextCompletedIds,
+      focusedQuestId:
+        isNowComplete && prevQuestSnapshot.focusedQuestId === quest.id
+          ? null
+          : prevQuestSnapshot.focusedQuestId,
     };
     questStateRef.current = nextQuestState;
     setQuestState(nextQuestState);
@@ -1090,7 +1371,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       nextQuestState,
       undefined,
       undefined,
-      nextStoryStateAfterQuest,
+      nextStoryFlagsAfterQuest,
       nextStandingsAfterQuest,
       nextChronicleAfterQuest
     );
@@ -1103,24 +1384,23 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const stepLocId = currentStep?.locationId || currentLocation.id;
     const branchEffects = checkPassed ? option.effects : option.failureEffects;
     if (branchEffects && branchEffects.length > 0) {
-      interactionLogic.executeUniversalOutcome(
+      const applied = interactionLogic.executeUniversalOutcome(
         { effects: branchEffects },
         stepTargetId,
         stepLocId,
         checkPassed
       );
+      if (applied?.combinedEffectNotes?.length) {
+        outcomeEffectNotes.push(...applied.combinedEffectNotes);
+      }
+      if (applied?.resolvedCinematic) {
+        launchedNarrative = applied.resolvedCinematic;
+      }
     }
 
     // Trigger inline combat if specified on option (respecting combatTriggerOn)
-    const shouldTriggerCombat =
-      Boolean(option.combatEnemyId) &&
-      (option.combatTriggerOn === 'FAILURE'
-        ? !checkPassed
-        : option.combatTriggerOn === 'SUCCESS'
-          ? checkPassed
-          : true);
-
     if (shouldTriggerCombat && option.combatEnemyId) {
+      setActiveEncounterOutcome(null);
       const enemyTemplateId = option.combatEnemyId;
       const allKnown = modService.getAllAgentsAndMobs();
       const baseEnemy =
@@ -1157,7 +1437,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
               ? enemyTemplateId
               : combatInstanceId;
 
-        combatLogic.startCombat(
+        startCombatWithTransition(
           [combatInstanceId],
           [],
           undefined,
@@ -1174,12 +1454,209 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             : undefined
         );
       }
+      return;
     }
-  }, [playerAgentId, addLog, autoSave, currentLocation, combatLogic, interactionLogic, resolveQuestNpcTargetId, triggerNarrativeIfMatching]);
+
+    // Unified non-combat module triggers & cutscenes on Quest step choices (Trade, Alchemy, Cutscene, Skill Tree, Level Up, Lore, Spellbook, Inventory, Journal, Map, Camp Rest)
+    const shouldFireModuleTrigger =
+      Boolean(option.trigger || option.cutsceneId) &&
+      (option.triggerOn === 'FAILURE'
+        ? !checkPassed
+        : option.triggerOn === 'ALWAYS'
+          ? true
+          : checkPassed);
+
+    if (shouldFireModuleTrigger) {
+      const effectiveTrigger = option.trigger || (option.cutsceneId ? 'CUTSCENE' : undefined);
+      const stepTargetAgent =
+        (stepTargetId !== playerAgentId ? agentsRef.current[stepTargetId] : undefined) ||
+        agentsRef.current[option.tradePartnerId || ''];
+      const dispatched = resolveModuleTrigger({
+        trigger: effectiveTrigger,
+        targetAgent: stepTargetAgent,
+        agentsMap: agentsRef.current,
+        itemsCatalog: modService.getMergedItems(),
+        narratives: narrativesRef.current,
+        tradePartnerId: option.tradePartnerId,
+        cutsceneId: option.cutsceneId,
+        loreItemId: option.loreItemId,
+        loreTitle: option.loreTitle,
+        loreText: option.loreText,
+      });
+
+      if (dispatched.kind === 'TRADE') {
+        setActiveEncounterOutcome(null);
+        if (dispatched.tradePartnerId) {
+          setActiveTradePartnerId(dispatched.tradePartnerId);
+          setUiState((prev) => ({ ...prev, isTradeOpen: true }));
+          return;
+        }
+      } else if (dispatched.kind === 'CUTSCENE') {
+        if (!launchedNarrative && dispatched.narrativeScene) {
+          launchedNarrative = dispatched.narrativeScene;
+          markNarrativeSeenAndOpen(dispatched.narrativeScene);
+          setActiveEncounterOutcome(null);
+          return;
+        }
+      } else if (dispatched.kind === 'LORE') {
+        if (dispatched.loreItem) {
+          setActiveEncounterOutcome(null);
+          openLoreItem(dispatched.loreItem);
+          return;
+        }
+      } else if (dispatched.kind === 'CAMP_REST') {
+        setActiveEncounterOutcome(null);
+        handleCampRestRef.current?.();
+        return;
+      } else if (dispatched.uiPatch) {
+        setActiveEncounterOutcome(null);
+        setUiState((prev) => ({ ...prev, ...dispatched.uiPatch }));
+        return;
+      }
+    }
+
+    // Show full-screen reflective interlude on quest completion or major chapter shift, or native EncounterOutcomeCard for smaller beats
+    if (!launchedNarrative && beforePlayerSnapshot) {
+      const afterPlayerSnapshot = agentsRef.current[playerAgentId] || beforePlayerSnapshot;
+      const resolvedLoc =
+        worldNodesRef.current[afterPlayerSnapshot.locationId || ''] ||
+        currentLocation;
+
+      if (isNowComplete) {
+        setActiveEncounterOutcome(null);
+        if (quest.id === PROLOGUE_QUEST_ID) {
+          const unlockedRegionCount = (Object.values(worldNodesRef.current) as WorldNode[]).filter(
+            (n) => !n.isLocked
+          ).length;
+          setActiveTransition(
+            buildRealmUnlockTransition({
+              location: resolvedLoc,
+              unlockedCount: unlockedRegionCount,
+              player: afterPlayerSnapshot,
+              speed: gameSettingsRef.current.diceSpeed || 'normal',
+            })
+          );
+        } else {
+          setActiveTransition(
+            buildQuestCompleteTransition({
+              quest,
+              endingTitle: checkPassed ? option.endingTitle : undefined,
+              summaryText: (checkPassed ? option.endingSummary : undefined) || logText,
+              consequenceNotes: Array.from(new Set(outcomeEffectNotes)),
+              location: resolvedLoc,
+              player: afterPlayerSnapshot,
+              isDevastating: causedDevastation,
+              portraitIcon: currentStep?.icon || quest.starterCard.icon,
+              portraitAlt: currentStep?.targetName || quest.title,
+              speed: gameSettingsRef.current.diceSpeed || 'normal',
+            })
+          );
+        }
+        return;
+      }
+
+      if (nextStep) {
+        const nextStepLocId = resolveQuestStepLocationId(
+          quest,
+          nextStep,
+          worldNodesRef.current
+        );
+        const nextStepLoc =
+          nextStepLocId && nextStepLocId !== 'ANY'
+            ? worldNodesRef.current[nextStepLocId]
+            : undefined;
+        const isMovingRegion =
+          Boolean(nextStepLoc) && nextStepLoc!.id !== resolvedLoc.id;
+
+        if (isMovingRegion || didBranchShift || midQuestDevastation) {
+          setActiveEncounterOutcome(null);
+          setActiveTransition(
+            buildQuestChapterTransition({
+              quest,
+              completedStepTitle: currentStep?.title,
+              nextStep,
+              currentLocation: resolvedLoc,
+              nextStepLocation: nextStepLoc,
+              summaryText: logText,
+              consequenceNotes: Array.from(new Set(outcomeEffectNotes)),
+              pathLabel: resolvedPathLabel,
+              isDevastating: midQuestDevastation,
+              player: afterPlayerSnapshot,
+              portraitIcon: nextStep.icon || currentStep?.icon || quest.starterCard.icon,
+              portraitAlt: nextStep.targetName || quest.title,
+              speed: gameSettingsRef.current.diceSpeed || 'normal',
+            })
+          );
+          return;
+        }
+      }
+
+      const targetForReport: Agent =
+        (stepTargetId !== playerAgentId && agentsRef.current[stepTargetId]) || {
+          ...beforePlayerSnapshot,
+          id: `quest_speaker_${quest.id}_${currentStep?.id || currentStepIdx}`,
+          name: currentStep?.targetName || quest.title,
+          icon: currentStep?.icon || quest.starterCard.icon || 'elder.png',
+        };
+
+      if (nextStep) {
+        const nextStepLocId = resolveQuestStepLocationId(
+          quest,
+          nextStep,
+          worldNodesRef.current
+        );
+        if (nextStepLocId && nextStepLocId !== 'ANY' && nextStepLocId !== currentLocation.id) {
+          const destName = worldNodesRef.current[nextStepLocId]?.name || nextStepLocId;
+          outcomeEffectNotes.unshift(`Next Chapter · Travel to ${destName}: ${nextStep.title}`);
+        } else {
+          outcomeEffectNotes.unshift(`Next Chapter in Deck · ${nextStep.title}`);
+        }
+      }
+
+      setActiveEncounterOutcome(
+        buildEncounterOutcomeReport({
+          beforePlayer: beforePlayerSnapshot,
+          afterPlayer: afterPlayerSnapshot,
+          targetAgent: targetForReport,
+          actionLabel: option.label,
+          outcomeTitle: `${quest.title} · ${currentStep?.title || 'Chapter Resolved'}`,
+          outcomeDisplayMode: option.outcomeDisplayMode,
+          customOutcomeText:
+            option.outcomeDisplayMode === 'CUSTOM' && option.customOutcomeText?.trim()
+              ? option.customOutcomeText
+              : logText,
+          effectNotes: Array.from(new Set(outcomeEffectNotes)),
+          logs: outcomeLogs,
+          rollSummary,
+          success: checkPassed,
+          itemsCatalog: modService.getMergedItems(),
+        })
+      );
+    }
+  }, [playerAgentId, addLog, autoSave, currentLocation, startCombatWithTransition, interactionLogic, resolveQuestNpcTargetId, triggerNarrativeIfMatching, markNarrativeSeenAndOpen, openLoreItem]);
 
   const handleQuestStepOption = useCallback((questId: string, option: QuestStepOption) => {
     const quest = quests.find(q => q.id === questId);
     if (!quest) return;
+
+    if (playerAgent) {
+      if (option.reqGold && playerAgent.gold < option.reqGold) {
+        addLog(`Requires ${option.reqGold} Gold to choose "${option.label}".`, 'error');
+        audioService.playUiSound('error');
+        return;
+      }
+      if (
+        option.reqItemId &&
+        !playerAgent.inventory.some((i) => i.itemId === option.reqItemId && i.quantity > 0)
+      ) {
+        const itemsCatalog = modService.getMergedItems();
+        const reqName = itemsCatalog[option.reqItemId]?.name || option.reqItemId;
+        addLog(`Requires ${reqName} to choose "${option.label}".`, 'error');
+        audioService.playUiSound('error');
+        return;
+      }
+    }
+
     const progress = questState.activeQuests[questId];
     const { stepIndex: currentStepIdx } = resolveCurrentQuestStep(quest, progress);
 
@@ -1214,66 +1691,35 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     executeQuestStepOutcome(quest, currentStepIdx, option, true);
-  }, [quests, questState.activeQuests, playerAgent, executeQuestStepOutcome]);
-
-  // --- STORY TREE ACTIONS ---
-
-  const chooseStoryNode = useCallback((nodeId: string) => {
-    const node = storyNodes.find((n) => n.id === nodeId);
-    if (!node) return;
-    const currentPlayer = agentsRef.current[playerAgentId];
-    const activation = activateStoryNode(nodeId, storyTreeStateRef.current, storyNodes, currentPlayer);
-    if (!activation.activated) {
-      addLog(activation.reason || 'This story focus is currently locked.', 'error');
-      return;
-    }
-
-    storyTreeStateRef.current = activation.storyTreeState;
-    setStoryTreeState(activation.storyTreeState);
-    setActiveEncounterOutcome(null);
-    setUiState((prev) => ({ ...prev, isQuestJournalOpen: false }));
-
-    const triggeredEvent = buildEventForStoryNode(
-      node,
-      currentLocation.id,
-      agentsRef.current,
-      worldNodesRef.current,
-      playerAgentId
-    );
-    setActiveEvent(triggeredEvent);
-    addLog(`Story Focus Selected: "${node.title}" — ${node.eventTitle}`, 'system');
-    autoSave(
-      agentsRef.current,
-      worldNodesRef.current,
-      undefined,
-      undefined,
-      undefined,
-      activation.storyTreeState
-    );
-  }, [storyNodes, playerAgentId, currentLocation.id, addLog, autoSave]);
-
-  const openMapAtLocation = useCallback((locationId: string) => {
-    setFocusedMapLocationId(locationId);
-    setUiState((prev) => ({
-      ...prev,
-      isQuestJournalOpen: false,
-      isChronicleOpen: false,
-      isMapOpen: true,
-    }));
-  }, []);
+  }, [quests, questState.activeQuests, playerAgent, executeQuestStepOutcome, addLog]);
 
   const clearFocusedMapLocation = useCallback(() => {
     setFocusedMapLocationId(null);
   }, []);
 
   const handlePassTurnWithQuestRefresh = useCallback((_skipEvent?: boolean) => {
+    const prevTurn = turnCountRef.current;
     setActiveEncounterOutcome(null);
     setQuestState(prev => ({
       ...prev,
       refusedQuestIdsThisTurn: [],
     }));
-    turnLogic.handlePassTurn();
-  }, [turnLogic]);
+    const res = turnLogic.handlePassTurn();
+    const updatedLoc =
+      (res?.nextNodes && res.nextNodes[currentLocation.id]) || currentLocation;
+    const updatedPlayer =
+      (res?.nextAgents && res.nextAgents[playerAgentId]) || agentsRef.current[playerAgentId];
+    setActiveTransition(
+      buildTurnPassTransition({
+        location: updatedLoc,
+        fromTurn: prevTurn,
+        toTurn: res?.nextTurnCount ?? prevTurn + 1,
+        worldNotes: res?.turnLogs || [],
+        player: updatedPlayer,
+        speed: gameSettingsRef.current.diceSpeed || 'normal',
+      })
+    );
+  }, [turnLogic, currentLocation, playerAgentId]);
 
   const handleCampRest = useCallback(() => {
     const restResult = turnLogic.handleCampRest();
@@ -1282,25 +1728,27 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       ...prev,
       refusedQuestIdsThisTurn: [],
     }));
-    setActiveEncounterOutcome(
-      buildEncounterOutcomeReport({
+    setActiveEncounterOutcome(null);
+    setActiveTransition(
+      buildCampRestTransition({
+        location: restResult.location || currentLocation,
         beforePlayer: restResult.beforePlayer,
         afterPlayer: restResult.afterPlayer,
-        targetAgent: {
-          ...restResult.beforePlayer,
-          id: `camp_${restResult.location?.id || 'realm'}`,
-          name: `${restResult.location?.name || 'Wilderness'} Camp`,
-          icon: restResult.beforePlayer.icon,
-        },
-        actionLabel: 'Rest & Make Camp',
-        logs: restResult.logs,
-        success: true,
+        turnCount: restResult.nextTurnCount,
+        worldNotes: restResult.worldLogs,
+        speed: gameSettingsRef.current.diceSpeed || 'normal',
       })
     );
-  }, [turnLogic]);
+  }, [turnLogic, currentLocation]);
+
+  handleCampRestRef.current = handleCampRest;
 
   const clearEncounterOutcome = useCallback(() => {
     setActiveEncounterOutcome(null);
+  }, []);
+
+  const dismissTransition = useCallback(() => {
+    setActiveTransition(null);
   }, []);
 
   const handleRevive = () => {
@@ -1339,6 +1787,84 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     addLog(`Upgraded ${attribute.toUpperCase()} to ${updatedAgent.stats[attribute]}.`, 'loot');
   }, [playerAgentId, worldNodes, autoSave, addLog]);
 
+  const handleUpgradeSkillNode = useCallback(
+    (nodeId: string, paymentMethod: SkillUpgradePaymentMethod): SkillUpgradeResult => {
+      const currentPlayer = agentsRef.current[playerAgentId];
+      if (!currentPlayer) {
+        return {
+          applied: false,
+          updatedAgent: INITIAL_PLAYER,
+          newRank: 0,
+          consumedSummary: [],
+          grantedSummary: [],
+          error: 'Hero not loaded.',
+        };
+      }
+
+      const activeTree = modService.getMergedSkillTree();
+      const result = applySkillNodeUpgrade(currentPlayer, activeTree, nodeId, paymentMethod, {
+        itemsCatalog: ITEM_DEFINITIONS,
+        spellsCatalog: SPELLS,
+        abilitiesCatalog: ABILITIES,
+      });
+
+      if (!result.applied) {
+        return result;
+      }
+
+      const prevMaxHp = currentPlayer.stats.maxHp;
+      const prevMaxMana = currentPlayer.stats.maxMana;
+      const prevMaxSta = currentPlayer.stats.maxStamina;
+      const recalculated = statService.recalculateDerivedStats(
+        result.updatedAgent,
+        ITEM_DEFINITIONS,
+        activeTree
+      );
+
+      if (recalculated.stats.maxHp > prevMaxHp) {
+        recalculated.stats.hp = Math.min(
+          recalculated.stats.maxHp,
+          recalculated.stats.hp + (recalculated.stats.maxHp - prevMaxHp)
+        );
+      }
+      if (recalculated.stats.maxMana > prevMaxMana) {
+        recalculated.stats.mana = Math.min(
+          recalculated.stats.maxMana,
+          recalculated.stats.mana + (recalculated.stats.maxMana - prevMaxMana)
+        );
+      }
+      if (recalculated.stats.maxStamina > prevMaxSta) {
+        recalculated.stats.stamina = Math.min(
+          recalculated.stats.maxStamina,
+          recalculated.stats.stamina + (recalculated.stats.maxStamina - prevMaxSta)
+        );
+      }
+
+      const nextAgents = {
+        ...agentsRef.current,
+        [playerAgentId]: recalculated,
+      };
+      agentsRef.current = nextAgents;
+      setAgents(nextAgents);
+
+      if (result.storyFlagGranted && !storyFlagsRef.current.includes(result.storyFlagGranted)) {
+        const nextFlags = [...storyFlagsRef.current, result.storyFlagGranted];
+        storyFlagsRef.current = nextFlags;
+        setStoryFlags(nextFlags);
+      }
+
+      const nodeTitle = activeTree.nodes.find((n) => n.id === nodeId)?.title || nodeId;
+      const costText = result.consumedSummary.length > 0 ? ` (${result.consumedSummary.join(' + ')})` : '';
+      const grantText = result.grantedSummary.length > 0 ? ` — ${result.grantedSummary.join(', ')}` : '';
+      addLog(`Skill Unlocked: ${nodeTitle} Rank ${result.newRank}${costText}${grantText}.`, 'loot');
+      audioService.playUiSound('success');
+      autoSave(nextAgents, worldNodesRef.current);
+
+      return { ...result, updatedAgent: recalculated };
+    },
+    [playerAgentId, addLog, autoSave]
+  );
+
   const claimIntroGear = useCallback(
     (gear: IntroGearGrant, bonusConsumables?: IntroConsumableGrant[]) => {
       const currentPlayer = agentsRef.current[playerAgentId];
@@ -1363,15 +1889,154 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
 
   const openIntroReplay = useCallback(() => {
-    setIntroConfig(modService.getIntroSequenceConfig());
-    setIntroMode('REPLAY_SANDBOX');
+    const nodes = worldNodesRef.current;
+    const currentAgents = agentsRef.current;
+    const hero = currentAgents[playerAgentId];
+    const startId = nodes[PROLOGUE_START_LOCATION_ID]
+      ? PROLOGUE_START_LOCATION_ID
+      : (Object.values(nodes) as WorldNode[]).find((n) => n?.isPrologueZone)?.id;
+
+    if (startId && hero) {
+      const nextNodes: Record<string, WorldNode> = {};
+      (Object.entries(nodes) as [string, WorldNode][]).forEach(([id, node]) => {
+        const cleaned = (node.presentAgentIds || []).filter((aid) => aid !== playerAgentId);
+        nextNodes[id] = {
+          ...node,
+          presentAgentIds: id === startId ? [playerAgentId, ...cleaned] : cleaned,
+        };
+      });
+      const nextAgents = {
+        ...currentAgents,
+        [playerAgentId]: {
+          ...hero,
+          locationId: startId,
+        },
+      };
+      worldNodesRef.current = nextNodes;
+      agentsRef.current = nextAgents;
+      setWorldNodes(nextNodes);
+      setAgents(nextAgents);
+
+      const prologueQuest =
+        quests.find((q) => q.id === PROLOGUE_QUEST_ID) ||
+        quests.find((q) => Boolean(nextNodes[q.starterCard?.locationId || '']?.isPrologueZone));
+      if (prologueQuest && prologueQuest.steps.length > 0) {
+        const firstStep = prologueQuest.steps[0];
+        const prevQs = questStateRef.current;
+        const nextQs: PlayerQuestState = {
+          ...prevQs,
+          completedQuestIds: prevQs.completedQuestIds.filter((id) => id !== prologueQuest.id),
+          activeQuests: {
+            ...prevQs.activeQuests,
+            [prologueQuest.id]: {
+              questId: prologueQuest.id,
+              currentStepIndex: 0,
+              currentStepId: firstStep.id,
+              activePathId: firstStep.pathId,
+              activePathLabel: firstStep.pathLabel,
+              visitedStepIds: [firstStep.id],
+              completedObjectives: [],
+              questFlags: [],
+              branchHistory: [],
+              startedAt: Date.now(),
+              lastOutcomeLog: `Replaying prologue: "${prologueQuest.title}"`,
+              isCompleted: false,
+            },
+          },
+          focusedQuestId: prologueQuest.id,
+        };
+        questStateRef.current = nextQs;
+        setQuestState(nextQs);
+        autoSave(nextAgents, nextNodes, nextQs);
+      } else {
+        autoSave(nextAgents, nextNodes);
+      }
+
+      setActiveEncounterOutcome(null);
+      addLog(`Returned to ${nextNodes[startId].name} to play the Border Prologue.`, 'system');
+      audioService.playUiSound('discovery');
+    }
+
     setUiState((prev) => ({
       ...prev,
       isTutorialsOpen: false,
       isSettingsOpen: false,
-      isIntroOpen: true,
+      isMapOpen: false,
+      isIntroOpen: false,
     }));
-  }, []);
+  }, [playerAgentId, quests, autoSave, addLog]);
+
+  const skipPrologueAndUnlockRealm = useCallback(() => {
+    const unlocked = unlockEntireRealm(
+      worldNodesRef.current,
+      agentsRef.current,
+      playerAgentId,
+      storyFlagsRef.current,
+      { teleportToCrossroads: true }
+    );
+
+    const prevQs = questStateRef.current;
+    const nextActive = { ...prevQs.activeQuests };
+    const nextCompleted = [...prevQs.completedQuestIds];
+    if (nextActive[PROLOGUE_QUEST_ID]) {
+      delete nextActive[PROLOGUE_QUEST_ID];
+      if (!nextCompleted.includes(PROLOGUE_QUEST_ID)) {
+        nextCompleted.push(PROLOGUE_QUEST_ID);
+      }
+    }
+    const nextQs: PlayerQuestState = {
+      ...prevQs,
+      activeQuests: nextActive,
+      completedQuestIds: nextCompleted,
+      focusedQuestId: prevQs.focusedQuestId === PROLOGUE_QUEST_ID ? null : prevQs.focusedQuestId,
+    };
+
+    const nextChronicle = appendChronicleEntry(realmChronicleRef.current, {
+      id: `prologue_unlock_${Date.now()}`,
+      turn: turnCountRef.current,
+      title: 'Southgate Unbarred — Tymeria Opens',
+      summary:
+        'You bypassed the border blockade and rode straight into The Crossroads. All regions, cities, and factions of Tymeria are now open.',
+      category: 'WORLD',
+      locationId: 'crossroads',
+      impactNotes: [`Unlocked ${unlocked.unlockedCount} regions across the Realm Map`],
+    });
+
+    worldNodesRef.current = unlocked.worldNodes;
+    agentsRef.current = unlocked.agents;
+    storyFlagsRef.current = unlocked.storyFlags;
+    questStateRef.current = nextQs;
+    realmChronicleRef.current = nextChronicle;
+
+    setWorldNodes(unlocked.worldNodes);
+    setAgents(unlocked.agents);
+    setStoryFlags(unlocked.storyFlags);
+    setQuestState(nextQs);
+    setRealmChronicle(nextChronicle);
+    setActiveEncounterOutcome(null);
+
+    audioService.playUiSound('discovery');
+    addLog(
+      'Border blockade bypassed — The Crossroads and all regions of Tymeria are now unlocked!',
+      'system'
+    );
+    autoSave(unlocked.agents, unlocked.worldNodes, nextQs);
+    const unlockedNarrative = triggerNarrativeIfMatching('ON_NEW_GAME');
+    if (!unlockedNarrative) {
+      const destNode =
+        unlocked.worldNodes[unlocked.agents[playerAgentId]?.locationId || 'crossroads'] ||
+        unlocked.worldNodes['crossroads'] ||
+        currentLocation;
+      setActiveTransition(
+        buildRealmUnlockTransition({
+          location: destNode,
+          unlockedCount: unlocked.unlockedCount,
+          player: unlocked.agents[playerAgentId],
+          speed: gameSettingsRef.current.diceSpeed || 'normal',
+        })
+      );
+    }
+  }, [playerAgentId, autoSave, addLog, triggerNarrativeIfMatching, currentLocation]);
 
   const completeIntro = useCallback(
     (payload?: IntroCompletionPayload) => {
@@ -1430,7 +2095,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       let hydratedAgents = buildHydratedInitialAgents();
       const mergedNodes = modService.getMergedWorldNodes();
       const mergedQuests = modService.getMergedQuests();
-      const mergedStoryNodes = modService.getMergedStoryNodes();
       const mergedFactions = modService.getMergedFactions();
       const mergedNarratives = modService.getMergedNarratives();
       let initialStandings = createInitialFactionStandings(mergedFactions);
@@ -1446,6 +2110,19 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         initialStandings = impacted.factionStandings;
       }
 
+      const mergedSkillTree = modService.getMergedSkillTree();
+      if (hydratedAgents[INITIAL_PLAYER.id]) {
+        const startHero = hydratedAgents[INITIAL_PLAYER.id];
+        const startingSp = mergedSkillTree.allowSkillPointUpgrade
+          ? mergedSkillTree.startingSkillPoints
+          : 0;
+        hydratedAgents[INITIAL_PLAYER.id] = {
+          ...startHero,
+          skillPoints: startHero.skillPoints !== undefined ? startHero.skillPoints : startingSp,
+          skillTreeRanks: startHero.skillTreeRanks || {},
+        };
+      }
+
       const initialChronicle = createInitialRealmChronicle();
       const activeHero = hydratedAgents[INITIAL_PLAYER.id];
       const welcomeMessage = characterDraft
@@ -1458,30 +2135,33 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       worldNodesRef.current = mergedNodes;
       factionsRef.current = mergedFactions;
       factionStandingsRef.current = initialStandings;
+      deadAgentIdsRef.current = [];
+      destroyedFactionIdsRef.current = [];
       worldVariablesRef.current = {};
       realmChronicleRef.current = initialChronicle;
       narrativesRef.current = mergedNarratives;
       seenNarrativeIdsRef.current = [];
+      storyFlagsRef.current = [];
       setAgents(hydratedAgents);
       setWorldNodes(mergedNodes);
       setQuests(mergedQuests);
-      setStoryNodes(mergedStoryNodes);
+      setSkillTree(mergedSkillTree);
+      setStoryFlags([]);
       setFactions(mergedFactions);
       setFactionStandings(initialStandings);
+      setDeadAgentIds([]);
+      setDestroyedFactionIds([]);
       setWorldVariables({});
       setRealmChronicle(initialChronicle);
       setNarratives(mergedNarratives);
       setSeenNarrativeIds([]);
       setActiveNarrative(null);
       setQuestState({ ...DEFAULT_QUEST_STATE });
-      const freshStory = createInitialStoryTreeState();
-      storyTreeStateRef.current = freshStory;
-      setStoryTreeState(freshStory);
       setFocusedMapLocationId(null);
       setPlayerAgentId(INITIAL_PLAYER.id);
       setLogs(welcomeLogs);
       setActiveEncounterOutcome(null);
-      return { hydratedAgents, mergedNodes, welcomeLogs, initialStandings, initialChronicle };
+      return { hydratedAgents, mergedNodes, mergedQuests, welcomeLogs, initialStandings, initialChronicle };
   }, []);
 
   const reloadMods = useCallback(() => {
@@ -1497,7 +2177,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       });
       const mergedNodes = modService.getMergedWorldNodes();
       const mergedQuests = modService.getMergedQuests();
-      const mergedStoryNodes = modService.getMergedStoryNodes();
       const mergedFactions = modService.getMergedFactions();
       const mergedNarratives = modService.getMergedNarratives();
       const syncedStandings = normalizeFactionStandings(factionStandingsRef.current, mergedFactions);
@@ -1509,16 +2188,15 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setWorldNodes(mergedNodes);
       setCustomBackgrounds(modService.getCustomBackgrounds());
       setQuests(mergedQuests);
-      setStoryNodes(mergedStoryNodes);
       setFactions(mergedFactions);
       setFactionStandings(syncedStandings);
       setNarratives(mergedNarratives);
       setIntroConfig(modService.getIntroSequenceConfig());
+      setSkillTree(modService.getMergedSkillTree());
   }, []);
 
   const applyLoadedSave = useCallback((saved: SaveData, targetProfileId: SaveProfileId) => {
     const baselineAgents = modService.getAllAgentsAndMobs();
-    const mergedStoryNodes = modService.getMergedStoryNodes();
     const mergedFactions = modService.getMergedFactions();
     const normalizedAgents: Record<string, Agent> = {};
     Object.entries(saved.agents).forEach(([id, ag]) => {
@@ -1556,8 +2234,25 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       ...DEFAULT_QUEST_STATE,
       ...(saved.questState || {}),
     };
-    const nextStoryTreeState = normalizeStoryTreeState(saved.storyTreeState);
+    const legacyStoryFlags = (saved as unknown as { storyTreeState?: { storyFlags?: string[] } })
+      .storyTreeState?.storyFlags;
+    const nextStoryFlags: string[] = Array.isArray(saved.storyFlags)
+      ? [...saved.storyFlags]
+      : Array.isArray(legacyStoryFlags)
+        ? [...legacyStoryFlags]
+        : [];
     const nextStandings = normalizeFactionStandings(saved.factionStandings, mergedFactions);
+    const nextDeadAgentIds = Array.from(
+      new Set([
+        ...(Array.isArray(saved.deadAgentIds) ? saved.deadAgentIds : []),
+        ...Object.values(normalizedAgents)
+          .filter((a) => a.isDead)
+          .map((a) => a.id),
+      ])
+    );
+    const nextDestroyedFactionIds = Array.isArray(saved.destroyedFactionIds)
+      ? [...saved.destroyedFactionIds]
+      : [];
     const nextWorldVars = { ...(saved.worldVariables || {}) };
     const nextChronicle =
       Array.isArray(saved.realmChronicle) && saved.realmChronicle.length > 0
@@ -1574,9 +2269,11 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     agentsRef.current = normalizedAgents;
     worldNodesRef.current = hydratedWorldNodes;
     questStateRef.current = nextQuestState;
-    storyTreeStateRef.current = nextStoryTreeState;
+    storyFlagsRef.current = nextStoryFlags;
     factionsRef.current = mergedFactions;
     factionStandingsRef.current = nextStandings;
+    deadAgentIdsRef.current = nextDeadAgentIds;
+    destroyedFactionIdsRef.current = nextDestroyedFactionIds;
     worldVariablesRef.current = nextWorldVars;
     realmChronicleRef.current = nextChronicle;
     narrativesRef.current = mergedNarratives;
@@ -1598,8 +2295,10 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       diceSpeed: 'normal',
       masterVolume: 85,
       sfxVolume: 80,
+      musicVolume: 72,
       ambientVolume: 70,
       isSfxMuted: false,
+      isMusicMuted: false,
       isAmbientMuted: false,
       ambientEnvironmentsEnabled: true,
       ambientCadence: 'auto',
@@ -1613,11 +2312,14 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setActiveEvent(null);
     setActiveEncounterOutcome(null);
     setActiveNarrative(null);
+    setActiveTransition(null);
     setActiveTradePartnerId(null);
     setQuests(modService.getMergedQuests());
-    setStoryNodes(mergedStoryNodes);
+    setSkillTree(modService.getMergedSkillTree());
     setFactions(mergedFactions);
     setFactionStandings(nextStandings);
+    setDeadAgentIds(nextDeadAgentIds);
+    setDestroyedFactionIds(nextDestroyedFactionIds);
     setWorldVariables(nextWorldVars);
     setRealmChronicle(nextChronicle);
     setNarratives(mergedNarratives);
@@ -1625,7 +2327,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const hasSeenIntro = saved.hasSeenIntro !== false;
     hasSeenIntroRef.current = hasSeenIntro;
     setQuestState(nextQuestState);
-    setStoryTreeState(nextStoryTreeState);
+    setStoryFlags(nextStoryFlags);
     setFocusedMapLocationId(null);
     setUiState({
       isMapOpen: false,
@@ -1707,6 +2409,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setResourceNpcLastGatheredTurn({});
       setActiveEvent(null);
       setActiveEncounterOutcome(null);
+      setActiveTransition(null);
       setActiveTradePartnerId(null);
       setActiveNarrative(null);
       setQuestState({ ...DEFAULT_QUEST_STATE });
@@ -1755,6 +2458,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setResourceNpcLastGatheredTurn({});
     setActiveEvent(null);
     setActiveEncounterOutcome(null);
+    setActiveTransition(null);
     setActiveTradePartnerId(null);
     hasSeenIntroRef.current = true;
     setQuestState({ ...DEFAULT_QUEST_STATE });
@@ -1783,27 +2487,52 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const {
       hydratedAgents,
       mergedNodes,
+      mergedQuests,
       welcomeLogs,
       initialStandings,
       initialChronicle,
     } = initGame(characterDraft);
+    const prologueSetup = applyPrologueWorldSetup(
+      mergedNodes,
+      hydratedAgents,
+      mergedQuests,
+      INITIAL_PLAYER.id
+    );
+    const startAgents = prologueSetup.agents;
+    const startNodes = prologueSetup.worldNodes;
+    const startQuestState = prologueSetup.questState;
+    const startLogs: GameLogEntry[] = prologueSetup.startedInPrologue
+      ? [
+          {
+            id: 'init_prologue_welcome',
+            timestamp: Date.now(),
+            message:
+              'You arrive at Ashwood Waystation. Swipe cards, open the World Map, and break the Southgate blockade to unlock the full realm.',
+            type: 'system',
+          },
+          ...welcomeLogs,
+        ]
+      : welcomeLogs;
+
     const emptyCombat: CombatState = { isActive: false, opponentIds: [], allyIds: [], thinkingAgentId: undefined, turnCount: 0, combatLog: [], vfxQueue: [], vfxTimestamp: 0, floatingTexts: {}, screenShake: false, turnQueue: [], currentTurnIndex: 0 };
     turnCountRef.current = 0;
     resourceNpcLastGatheredTurnRef.current = {};
-    questStateRef.current = { ...DEFAULT_QUEST_STATE };
-    logsRef.current = welcomeLogs;
+    agentsRef.current = startAgents;
+    worldNodesRef.current = startNodes;
+    questStateRef.current = startQuestState;
+    logsRef.current = startLogs;
+    hasSeenIntroRef.current = true;
+    setAgents(startAgents);
+    setWorldNodes(startNodes);
+    setLogs(startLogs);
     setCombatState(emptyCombat);
     setTurnCount(0);
     setResourceNpcLastGatheredTurn({});
     setActiveEvent(null);
     setActiveEncounterOutcome(null);
+    setActiveTransition(null);
     setActiveTradePartnerId(null);
-    const freshIntroConfig = modService.getIntroSequenceConfig();
-    const shouldAutoLaunchIntro = Boolean(freshIntroConfig.enabled);
-    setIntroConfig(freshIntroConfig);
-    setIntroMode('NEW_GAME');
-    hasSeenIntroRef.current = !shouldAutoLaunchIntro;
-    setQuestState({ ...DEFAULT_QUEST_STATE });
+    setQuestState(startQuestState);
     setUiState({
       isMapOpen: false,
       isInventoryOpen: false,
@@ -1817,31 +2546,58 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       isChronicleOpen: false,
       isLevelUpOpen: false,
       isTutorialsOpen: false,
-      isIntroOpen: shouldAutoLaunchIntro,
+      isIntroOpen: false,
     });
     storageService.saveGame({
       version: SAVE_SCHEMA_VERSION,
       profileId,
-      agents: hydratedAgents,
-      worldNodes: mergedNodes,
-      logs: welcomeLogs,
+      agents: startAgents,
+      worldNodes: startNodes,
+      logs: startLogs,
       playerAgentId: INITIAL_PLAYER.id,
       combatState: emptyCombat,
       gameSettings: gameSettingsRef.current,
       turnCount: 0,
       timestamp: Date.now(),
-      questState: { ...DEFAULT_QUEST_STATE },
-      storyTreeState: createInitialStoryTreeState(),
+      questState: startQuestState,
+      storyFlags: [],
       factionStandings: initialStandings,
       realmChronicle: initialChronicle,
       seenNarrativeIds: [],
       resourceNpcLastGatheredTurn: {},
-      hasSeenIntro: !shouldAutoLaunchIntro,
+      deadAgentIds: [],
+      destroyedFactionIds: [],
+      hasSeenIntro: true,
     }, profileId);
-    if (!shouldAutoLaunchIntro) {
-      triggerNarrativeIfMatching('ON_NEW_GAME');
+    const launchedNewGameNarrative = !prologueSetup.startedInPrologue
+      ? triggerNarrativeIfMatching('ON_NEW_GAME')
+      : null;
+    if (!launchedNewGameNarrative) {
+      const startPlayer = startAgents[INITIAL_PLAYER.id];
+      const startLoc =
+        (startPlayer && startNodes[startPlayer.locationId]) ||
+        startNodes['crossroads'] ||
+        (Object.values(startNodes) as WorldNode[])[0];
+      if (startLoc) {
+        setActiveTransition(
+          buildCampaignEntryTransition({
+            mode: 'NEW',
+            location: startLoc,
+            player: startPlayer,
+            packName: activeStoryPack.name,
+            quests: mergedQuests,
+            questState: startQuestState,
+            nodes: startNodes,
+            agentsMap: startAgents,
+            deadAgentIds: [],
+            turnCount: 0,
+            isPrologue: prologueSetup.startedInPrologue,
+            speed: gameSettingsRef.current.diceSpeed || 'normal',
+          })
+        );
+      }
     }
-  }, [initGame, triggerNarrativeIfMatching]);
+  }, [initGame, triggerNarrativeIfMatching, activeStoryPack.name]);
 
   const handleLoadGame = useCallback((profileId?: SaveProfileId) => {
     const targetId = profileId || activeProfileIdRef.current;
@@ -1860,11 +2616,35 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const saved = storageService.loadGame(profileId);
     if (saved && saved.agents && Object.keys(saved.agents).length > 0) {
       applyLoadedSave(saved, profileId);
+      if (!saved.combatState?.isActive) {
+        const loadedHero = agentsRef.current[saved.playerAgentId || INITIAL_PLAYER.id];
+        const loadedLoc =
+          (loadedHero && worldNodesRef.current[loadedHero.locationId]) ||
+          worldNodesRef.current['crossroads'] ||
+          (Object.values(worldNodesRef.current) as WorldNode[])[0];
+        if (loadedLoc) {
+          setActiveTransition(
+            buildCampaignEntryTransition({
+              mode: 'CONTINUE',
+              location: loadedLoc,
+              player: loadedHero,
+              packName: activeStoryPack.name,
+              quests: modService.getMergedQuests(),
+              questState: questStateRef.current,
+              nodes: worldNodesRef.current,
+              agentsMap: agentsRef.current,
+              deadAgentIds: deadAgentIdsRef.current,
+              turnCount: saved.turnCount || 0,
+              speed: gameSettingsRef.current.diceSpeed || 'normal',
+            })
+          );
+        }
+      }
       return true;
     }
     selectProfileAndStartNew(profileId);
     return false;
-  }, [applyLoadedSave, selectProfileAndStartNew]);
+  }, [applyLoadedSave, selectProfileAndStartNew, activeStoryPack.name]);
 
   const deleteProfileSave = useCallback((profileId: SaveProfileId) => {
     storageService.clearSave(profileId);
@@ -1877,6 +2657,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setResourceNpcLastGatheredTurn({});
       setActiveEvent(null);
       setActiveEncounterOutcome(null);
+      setActiveTransition(null);
       setActiveTradePartnerId(null);
       setCombatState({ isActive: false, opponentIds: [], allyIds: [], thinkingAgentId: undefined, turnCount: 0, combatLog: [], vfxQueue: [], vfxTimestamp: 0, floatingTexts: {}, screenShake: false, turnQueue: [], currentTurnIndex: 0 });
     }
@@ -1884,9 +2665,29 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const handleTravelWithClear = useCallback((toNodeId: string) => {
     setActiveEncounterOutcome(null);
-    turnLogic.handleTravel(toNodeId);
-    triggerNarrativeIfMatching('ON_LOCATION_ENTER', toNodeId);
-  }, [turnLogic, triggerNarrativeIfMatching]);
+    audioService.playUiSound('discovery');
+    const travelRes = turnLogic.handleTravel(toNodeId);
+    const enteredNarrative = triggerNarrativeIfMatching('ON_LOCATION_ENTER', toNodeId);
+    if (travelRes?.allowed && travelRes.toNode && !enteredNarrative) {
+      const updatedAgents = travelRes.nextAgents || agentsRef.current;
+      const updatedNodes = travelRes.nextNodes || worldNodesRef.current;
+      setActiveTransition(
+        buildTravelTransition({
+          fromNode: travelRes.fromNode,
+          toNode: travelRes.toNode,
+          player: updatedAgents[playerAgentId],
+          quests,
+          questState: questStateRef.current,
+          nodes: updatedNodes,
+          agentsMap: updatedAgents,
+          deadAgentIds: deadAgentIdsRef.current,
+          turnCount: travelRes.nextTurnCount,
+          worldNotes: travelRes.turnLogs,
+          speed: gameSettingsRef.current.diceSpeed || 'normal',
+        })
+      );
+    }
+  }, [turnLogic, triggerNarrativeIfMatching, playerAgentId, quests]);
 
   const contextValue: GameContextType = {
     state: {
@@ -1896,21 +2697,24 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       customBackgrounds,
       quests,
       questState,
-      storyNodes,
-      storyTreeState,
+      storyFlags,
       factions,
       factionStandings,
+      deadAgentIds,
+      destroyedFactionIds,
       worldVariables,
       realmChronicle,
       narratives,
       seenNarrativeIds,
       activeNarrative,
+      activeLoreItem,
       focusedMapLocationId,
       logs,
       isLoading,
       playerAgentId,
       activeEvent,
       activeEncounterOutcome,
+      activeTransition,
       activeTradePartnerId,
       combatState,
       currentVfx,
@@ -1926,11 +2730,15 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       activeAmbientLabel: activeAmbientProfile.label,
       activeAmbientState,
       activeAmbientLoopLabel: activeAmbientLoop.label,
+      activeMusicTheme,
+      activeMusicLabel,
       activeProfileId,
       activeStoryPack,
       packVersion,
       introConfig,
       introMode,
+      prologueSummary: getPrologueProgressSummary(worldNodes, quests, questState, storyFlags),
+      skillTree,
     },
     actions: {
       handleReset,
@@ -1968,18 +2776,21 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       handleRevive,
       acceptQuest,
       refuseQuest,
-      openQuestTheater,
-      closeQuestTheater,
+      focusQuestInDeck,
       handleQuestStepOption,
-      chooseStoryNode,
       openMapAtLocation,
       clearFocusedMapLocation,
       handleUpgradeStat,
+      handleUpgradeSkillNode,
       claimIntroGear,
       openIntroReplay,
       completeIntro,
+      skipPrologueAndUnlockRealm,
       openNarrative,
       closeNarrative,
+      openLoreItem,
+      closeLoreItem,
+      dismissTransition,
     }
   };
 

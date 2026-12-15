@@ -69,9 +69,18 @@ const BIOME_HOSTILE_QUOTES: Record<BiomeType, string> = {
 };
 
 function getDialogueLines(event: GameEvent, agent: Agent, biome: BiomeType): string[] {
-  if (Array.isArray(event.storyDialogue) && event.storyDialogue.length > 0) {
-    const storyLines = event.storyDialogue.map((d) => String(d).trim()).filter(Boolean);
-    if (storyLines.length > 0) return storyLines;
+  if (event.questId) {
+    const questLines: string[] = [];
+    if (event.description && event.description.trim()) {
+      questLines.push(event.description.trim());
+    }
+    if (Array.isArray(agent.dialogues)) {
+      agent.dialogues
+        .map((d) => String(d).trim())
+        .filter((d) => d && !questLines.includes(d))
+        .forEach((d) => questLines.push(d));
+    }
+    if (questLines.length > 0) return questLines;
   }
   if (Array.isArray(agent.dialogues)) {
     const customLines = agent.dialogues.map((d) => String(d).trim()).filter(Boolean);
@@ -156,14 +165,18 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
   const x = useMotionValue(0);
   const y = useMotionValue(0);
   const revealOpacityMV = useMotionValue(0);
+  const dragProgressMV = useMotionValue(0);
 
   // Tactile card physics tied strictly to live drag position
   const cardRotateZ = useTransform(x, [-260, 260], [-14, 14]);
   const cardScale = useTransform(x, [-260, 0, 260], [1.02, 1, 1.02]);
   const nextCardScale = useTransform(x, [-200, 0, 200], [0.985, 0.95, 0.985]);
   const nextCardY = useTransform(x, [-200, 0, 200], [4, 10, 4]);
-  const overlaySlideY = useTransform(revealOpacityMV, [0, 1], [-10, 0]);
-  const indicatorScale = useTransform(revealOpacityMV, [0, 1], [0.88, 1.04]);
+  const overlaySlideUpY = useTransform(revealOpacityMV, [0, 1], [12, 0]);
+  const overlaySlideDownY = useTransform(revealOpacityMV, [0, 1], [-12, 0]);
+  const overlaySlideLeftX = useTransform(revealOpacityMV, [0, 1], [14, 0]);
+  const overlaySlideRightX = useTransform(revealOpacityMV, [0, 1], [-14, 0]);
+  const revealScale = useTransform(revealOpacityMV, [0, 1], [0.95, 1]);
 
   const [isExiting, setIsExiting] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
@@ -313,6 +326,7 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
     x.set(0);
     y.set(0);
     revealOpacityMV.set(0);
+    dragProgressMV.set(0);
     setIsExiting(false);
     setIsDragging(false);
     setIsFlipped(false);
@@ -331,7 +345,7 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
       }
       stopAllAnimations();
     };
-  }, [event.id, agent.id, x, y, revealOpacityMV, stopAllAnimations]);
+  }, [event.id, agent.id, x, y, revealOpacityMV, dragProgressMV, stopAllAnimations]);
 
   // Self-heal card position whenever an overlay opens or closes so no card is ever stranded mid-drag or off-screen
   useEffect(() => {
@@ -340,6 +354,7 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
       x.set(0);
       y.set(0);
       revealOpacityMV.set(0);
+      dragProgressMV.set(0);
       setIsDragging(false);
       setActiveDragDir(null);
       setIsCommitReady(false);
@@ -350,7 +365,7 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
       x.set(0);
       y.set(0);
     }
-  }, [isOverlayBlocked, isExiting, x, y, revealOpacityMV, stopAllAnimations]);
+  }, [isOverlayBlocked, isExiting, x, y, revealOpacityMV, dragProgressMV, stopAllAnimations]);
 
   const handleDialogueTap = useCallback(
     (e?: React.MouseEvent) => {
@@ -450,11 +465,12 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
     setActiveDragDir(null);
     setIsCommitReady(false);
     setRevealOpacity(0);
+    dragProgressMV.set(0);
     prevCommitReadyRef.current = false;
     animRevealRef.current = animate(revealOpacityMV, 0, { duration: 0.16, ease: 'easeOut' });
     animXRef.current = animate(x, 0, { type: 'spring', stiffness: 360, damping: 28 });
     animYRef.current = animate(y, 0, { type: 'spring', stiffness: 360, damping: 28 });
-  }, [x, y, revealOpacityMV, stopAllAnimations]);
+  }, [x, y, revealOpacityMV, dragProgressMV, stopAllAnimations]);
 
   const triggerChoice = useCallback(
     (option: EventOption | undefined, dir: SwipeDirection) => {
@@ -477,11 +493,12 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
       setIsCommitReady(false);
       setRevealOpacity(0);
       revealOpacityMV.set(0);
+      dragProgressMV.set(0);
       prevCommitReadyRef.current = false;
       setIsExiting(true);
       setSelectedLabel(cleanArrowLabel(option));
       hapticService.impactMedium();
-      audioService.playUiSound('click');
+      audioService.playUiSound('card_swipe');
 
       const targetX = dir === 'LEFT' ? -460 : dir === 'RIGHT' ? 460 : 0;
       const targetY = dir === 'UP' ? -360 : dir === 'DOWN' ? 360 : 0;
@@ -514,6 +531,7 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
       x,
       y,
       revealOpacityMV,
+      dragProgressMV,
       stopAllAnimations,
     ]
   );
@@ -566,6 +584,7 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
       didDragRef.current = true;
     }
     revealOpacityMV.set(evaluation.revealOpacity);
+    dragProgressMV.set(evaluation.progress);
     setRevealOpacity(evaluation.revealOpacity);
     setActiveDragDir(evaluation.previewDir);
     setIsCommitReady(evaluation.isCommitReady);
@@ -607,6 +626,7 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
   };
 
   const isQuestStarter = agent.id.startsWith('quest_starter__');
+  const isQuestChapter = agent.id.startsWith('quest_step__') || Boolean(event.questTitle);
   const isResourceStation = isResourceNpc(agent);
   const isHostile = agent.type === 'MONSTER' || agent.role === 'BOSS';
   const isFacility = isResourceStation || ['TEMPLE', 'MINE', 'FARM', 'TOWER'].includes(agent.role);
@@ -615,7 +635,7 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
     `${agent.name || ''} ${agent.role || ''} ${agent.type || ''}`
   );
 
-  const cardBorderAccent = event.storyNodeTitle || isQuestStarter
+  const cardBorderAccent = isQuestChapter || isQuestStarter
     ? 'border-[#dfb563]/70 shadow-[0_24px_60px_rgba(8,6,4,0.82),0_0_24px_rgba(223,181,99,0.18)]'
     : isHostile
       ? 'border-[#cf564e]/60 shadow-[0_24px_60px_rgba(8,6,4,0.82),0_0_24px_rgba(207,86,78,0.18)]'
@@ -623,10 +643,10 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
         ? 'border-[#59a976]/55 shadow-[0_24px_60px_rgba(8,6,4,0.82),0_0_20px_rgba(89,169,118,0.15)]'
         : 'border-[#e8ce9e]/22 shadow-[0_24px_60px_rgba(8,6,4,0.82)]';
 
-  const cardRoleLabel = event.storyNodeTitle
-    ? 'Story Focus'
+  const cardRoleLabel = isQuestChapter
+    ? event.questChapterLabel || 'Quest Chapter'
     : isQuestStarter
-      ? 'Side Quest'
+      ? 'Quest'
       : isResourceStation
         ? 'Resource Node'
         : agent.role
@@ -660,24 +680,31 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
     return list;
   }, [agent.knownAbilities, agent.knownSpells]);
 
-  const renderDirectionArrow = (dir: SwipeDirection) => {
-    if (dir === 'LEFT') return <ChevronLeft size={16} className="shrink-0" />;
-    if (dir === 'RIGHT') return <ChevronRight size={16} className="shrink-0" />;
-    if (dir === 'UP') return <ChevronUp size={16} className="shrink-0" />;
-    return <ChevronDown size={16} className="shrink-0" />;
+  const renderDirectionArrow = (dir: SwipeDirection, size = 18) => {
+    if (dir === 'LEFT') return <ChevronLeft size={size} className="shrink-0" />;
+    if (dir === 'RIGHT') return <ChevronRight size={size} className="shrink-0" />;
+    if (dir === 'UP') return <ChevronUp size={size} className="shrink-0" />;
+    return <ChevronDown size={size} className="shrink-0" />;
   };
 
-  const edgeIndicatorPositionClass = (dir: SwipeDirection): string => {
-    if (dir === 'LEFT') return 'left-4 sm:left-10 top-[42%] -translate-y-1/2';
-    if (dir === 'RIGHT') return 'right-4 sm:right-56 top-[42%] -translate-y-1/2';
-    if (dir === 'UP') return 'top-20 sm:top-16 left-1/2 -translate-x-1/2';
-    return 'bottom-44 sm:bottom-40 left-1/2 -translate-x-1/2';
+  const getDirectionLabel = (dir: SwipeDirection): string => {
+    if (dir === 'LEFT') return 'Swipe Left';
+    if (dir === 'RIGHT') return 'Swipe Right';
+    if (dir === 'UP') return 'Swipe Up';
+    return 'Swipe Down';
   };
 
   const visibleActionItems = useMemo(
     () => buildVisibleCardActionItems(event.options),
     [event.options]
   );
+
+  const activeSwipeItem = useMemo(() => {
+    if (!activeDragDir) return null;
+    return visibleActionItems.find((item) => item.direction === activeDragDir) || null;
+  }, [activeDragDir, visibleActionItems]);
+
+  const activeSwipeTone = activeSwipeItem?.tone || 'neutral';
 
   return (
     <div
@@ -714,71 +741,250 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
 
       {/* Brief Transition Feedback Banner right after releasing a swipe */}
       {selectedLabel && (
-        <MotionDiv
-          initial={{ opacity: 0, y: -10, scale: 0.96 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          className="absolute top-20 left-1/2 -translate-x-1/2 z-40 px-4 py-1.5 rounded-xl bg-[#1b1612]/95 border border-[#dfb563]/65 text-xs font-mono text-[#dfb563] shadow-2xl pointer-events-none"
-        >
-          {selectedLabel}
-        </MotionDiv>
+        <div className="fixed top-[78px] sm:top-[86px] inset-x-0 z-40 flex justify-center px-3 pointer-events-none">
+          <MotionDiv
+            initial={{ opacity: 0, y: -8, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            className="max-w-[min(380px,calc(100vw-24px))] px-5 py-2.5 rounded-xl bg-[#19140f]/96 border-2 border-[#dfb563]/80 text-base sm:text-lg font-sans font-bold text-[#f7dc94] text-center shadow-2xl"
+          >
+            {selectedLabel}
+          </MotionDiv>
+        </div>
       )}
 
-      {/* DRAG-ONLY DIRECTIONAL INDICATOR THAT SLOWLY FADES IN AS THE CARD IS DRAGGED FURTHER */}
+      {/* DRAG-ONLY LARGE READABLE OPTION REVEAL ANCHORED TO THE SWIPED SIDE (LEFT / RIGHT / UP / DOWN) */}
       {isDragging && !isExiting && activeDragDir && activeSwipeOption && activeSwipeAvail && (
-        <MotionDiv
-          key={activeDragDir}
-          data-testid="swipe-direction-indicator"
-          data-direction={activeDragDir}
-          data-reveal-opacity={revealOpacity.toFixed(2)}
-          style={{ opacity: revealOpacityMV, scale: indicatorScale }}
-          className={`fixed sm:absolute ${edgeIndicatorPositionClass(activeDragDir)} z-40 pointer-events-none transition-colors duration-200`}
+        <div
+          className={`fixed z-40 pointer-events-none flex ${
+            activeDragDir === 'LEFT'
+              ? 'inset-y-0 left-3 sm:left-6 lg:left-[max(24px,calc(50%-624px))] items-start pt-[16dvh] sm:items-center sm:pt-0 justify-start'
+              : activeDragDir === 'RIGHT'
+                ? 'inset-y-0 right-3 sm:right-6 lg:right-[max(24px,calc(50%-624px))] items-start pt-[16dvh] sm:items-center sm:pt-0 justify-end'
+                : activeDragDir === 'UP'
+                  ? 'top-[74px] sm:top-[82px] inset-x-0 justify-center px-3'
+                  : 'bottom-5 sm:bottom-8 inset-x-0 justify-center px-3'
+          }`}
         >
-          <div
-            className={`px-3.5 py-2 rounded-xl border shadow-2xl flex items-center gap-2 text-xs font-medium whitespace-nowrap transition-colors duration-200 ${
-              activeSwipeAvail.disabled
-                ? 'bg-[#251515]/95 text-[#f4c0bc] shadow-lg'
-                : isCommitReady
-                  ? 'bg-[#dfb563] text-[#120f0c] font-semibold shadow-lg'
-                  : 'bg-[#1b1612]/95 text-[#f4ead5] shadow-lg'
+          <MotionDiv
+            key={activeDragDir}
+            data-testid="card-swipe-overlay"
+            data-direction={activeDragDir}
+            data-commit-ready={isCommitReady ? 'true' : 'false'}
+            data-reveal-opacity={revealOpacity.toFixed(2)}
+            style={{
+              opacity: revealOpacityMV,
+              x:
+                activeDragDir === 'LEFT'
+                  ? overlaySlideLeftX
+                  : activeDragDir === 'RIGHT'
+                    ? overlaySlideRightX
+                    : 0,
+              y:
+                activeDragDir === 'UP'
+                  ? overlaySlideUpY
+                  : activeDragDir === 'DOWN'
+                    ? overlaySlideDownY
+                    : 0,
+              scale: revealScale,
+            }}
+            className={`pointer-events-none ${
+              activeDragDir === 'LEFT' || activeDragDir === 'RIGHT'
+                ? 'w-[min(296px,calc(100vw-32px))] sm:w-[320px] lg:w-[348px]'
+                : 'w-full max-w-[356px] sm:max-w-[448px]'
             }`}
           >
-            {activeDragDir !== 'RIGHT' && renderDirectionArrow(activeDragDir)}
-            <span>{cleanArrowLabel(activeSwipeOption)}</span>
-            {activeSwipeAvail.costBadge && (
-              <span
-                className={`font-mono text-[10px] ${
-                  activeSwipeAvail.disabled
-                    ? 'text-[#f4c0bc]'
-                    : isCommitReady
-                      ? 'text-[#120f0c]/80'
-                      : 'text-[#dfb563]'
+            <div
+              className={`relative overflow-hidden rounded-xl border-2 backdrop-blur-md shadow-[0_24px_56px_rgba(0,0,0,0.92)] transition-colors duration-150 ${
+                activeSwipeAvail.disabled
+                  ? 'bg-[#251214]/97 border-[#cf564e]'
+                  : isCommitReady
+                    ? activeSwipeTone === 'combat'
+                      ? 'bg-[#2b1414]/97 border-[#ef6a63] shadow-[0_24px_56px_rgba(0,0,0,0.92),0_0_26px_rgba(239,106,99,0.28)]'
+                      : 'bg-[#21180e]/97 border-[#ecc981] shadow-[0_24px_56px_rgba(0,0,0,0.92),0_0_28px_rgba(223,181,99,0.32)]'
+                    : 'bg-[#14100c]/96 border-[#dfb563]/65'
+              }`}
+            >
+              <div
+                className={`px-5 pt-3.5 pb-4 ${
+                  activeDragDir === 'LEFT'
+                    ? 'text-left'
+                    : activeDragDir === 'RIGHT'
+                      ? 'text-right'
+                      : 'text-center'
                 }`}
               >
-                {activeSwipeAvail.costBadge}
-              </span>
-            )}
-            {activeSwipeRollHint && (
-              <span
-                className={`inline-flex items-center gap-1 font-mono text-[10px] ${
-                  isCommitReady ? 'text-[#120f0c]/85' : 'text-[#dfb563]'
-                }`}
-              >
-                <Dices size={11} />
-                {activeSwipeRollHint}
-              </span>
-            )}
-            {activeDragDir === 'RIGHT' && renderDirectionArrow(activeDragDir)}
-          </div>
-        </MotionDiv>
+                {/* Direction Eyebrow */}
+                <div
+                  className={`flex items-center gap-1.5 text-xs sm:text-[13px] font-sans font-bold uppercase tracking-[0.14em] ${
+                    activeDragDir === 'LEFT'
+                      ? 'justify-start'
+                      : activeDragDir === 'RIGHT'
+                        ? 'justify-end'
+                        : 'justify-center'
+                  } ${
+                    activeSwipeAvail.disabled
+                      ? 'text-[#f2a6a0]'
+                      : activeSwipeTone === 'combat'
+                        ? 'text-[#f48b84]'
+                        : isCommitReady
+                          ? 'text-[#f7dc94]'
+                          : 'text-[#dfb563]'
+                  }`}
+                >
+                  {activeDragDir !== 'RIGHT' && renderDirectionArrow(activeDragDir, 17)}
+                  <span>
+                    {activeSwipeAvail.disabled
+                      ? 'Unavailable'
+                      : getDirectionLabel(activeDragDir)}
+                  </span>
+                  {activeDragDir === 'RIGHT' && renderDirectionArrow(activeDragDir, 17)}
+                </div>
+
+                {/* Large, Ultra-Readable Option Title */}
+                <div
+                  data-testid="card-swipe-option-label"
+                  className={`mt-1.5 font-sans font-bold text-[22px] sm:text-[26px] leading-snug tracking-normal text-balance drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)] ${
+                    activeSwipeAvail.disabled
+                      ? 'text-[#ffd4d0]'
+                      : isCommitReady
+                        ? 'text-[#fff9e8]'
+                        : 'text-[#faf2e1]'
+                  }`}
+                >
+                  {cleanArrowLabel(activeSwipeOption)}
+                </div>
+
+                {/* Clear Meta Row: Cost / D20 Check / Commit State */}
+                <div
+                  className={`mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] sm:text-[15px] font-sans font-semibold tabular-nums ${
+                    activeDragDir === 'LEFT'
+                      ? 'justify-start'
+                      : activeDragDir === 'RIGHT'
+                        ? 'justify-end'
+                        : 'justify-center'
+                  }`}
+                >
+                  {activeSwipeAvail.disabled ? (
+                    <span className="text-[#f7a6a0]">
+                      {activeSwipeAvail.reason}
+                    </span>
+                  ) : (
+                    <>
+                      {activeSwipeAvail.costBadge && (
+                        <span className="text-[#ecc981]">
+                          {activeSwipeAvail.costBadge}
+                        </span>
+                      )}
+                      {activeSwipeRollHint && (
+                        <span className="inline-flex items-center gap-1.5 text-[#f3d48c]">
+                          <Dices size={15} className="shrink-0" />
+                          <span>{activeSwipeRollHint}</span>
+                        </span>
+                      )}
+                      <span
+                        className={
+                          isCommitReady
+                            ? 'text-[#f7dc94]'
+                            : 'text-[#cbbca3]'
+                        }
+                      >
+                        {isCommitReady ? 'Release to choose' : 'Pull further…'}
+                      </span>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              {/* Tactile GPU Pull-Progress Hairline */}
+              <div className="h-1.5 w-full bg-white/10 overflow-hidden" aria-hidden="true">
+                <MotionDiv
+                  style={{
+                    scaleX: dragProgressMV,
+                    transformOrigin: activeDragDir === 'LEFT' ? 'right center' : 'left center',
+                  }}
+                  className={`h-full w-full ${
+                    activeSwipeAvail.disabled
+                      ? 'bg-[#cf564e]'
+                      : activeSwipeTone === 'combat'
+                        ? 'bg-[#ef6a63]'
+                        : isCommitReady
+                          ? 'bg-[#f7dc94]'
+                          : 'bg-[#dfb563]'
+                  }`}
+                />
+              </div>
+            </div>
+          </MotionDiv>
+        </div>
       )}
 
-      {/* CENTERED STAGE: PHYSICAL NPC CARD + COMPACT VISIBLE ACTION BAR */}
-      <div className="relative z-20 w-full max-w-[440px] px-3.5 pt-16 sm:pt-14 pb-3 sm:pb-4 flex flex-col items-center justify-center">
+      {/* CENTERED STAGE: PHYSICAL NPC CARD + QUIET PERIMETER AFFORDANCES */}
+      <div className="relative z-20 w-full max-w-[460px] px-4 pt-24 sm:pt-24 pb-4 flex flex-col items-center justify-center">
         {/* Card Stack Wrapper */}
         <div
           data-spotlight-id="card-stage"
-          className="relative w-[280px] h-[388px] sm:w-[312px] sm:h-[426px] md:w-[328px] md:h-[446px] flex items-center justify-center"
+          className={`relative flex items-center justify-center ${
+            mode === 'button'
+              ? 'w-[min(284px,calc(100vw-28px))] h-[min(388px,54dvh)] sm:w-[312px] sm:h-[426px] md:w-[328px] md:h-[446px]'
+              : 'w-[min(314px,calc(100vw-48px))] h-[min(454px,61dvh)] sm:w-[348px] sm:h-[488px] md:w-[368px] md:h-[510px]'
+          }`}
         >
+          {/* Quiet Directional Availability Notches around Card Perimeter (No Option Text Until Dragged) */}
+          {mode !== 'button' && !isExiting && (
+            <>
+              {optLeft && (
+                <div
+                  aria-hidden="true"
+                  className={`absolute -left-6 sm:-left-10 top-1/2 -translate-y-1/2 z-10 pointer-events-none transition-all duration-150 ${
+                    isDragging && activeDragDir === 'LEFT'
+                      ? 'text-[#f3d48c] opacity-100 -translate-x-1 scale-115'
+                      : isDragging
+                        ? 'text-[#e8ce9e] opacity-15'
+                        : 'text-[#e8ce9e]/50 opacity-80'
+                  }`}
+                >
+                  <ChevronLeft size={22} strokeWidth={2.25} />
+                </div>
+              )}
+              {optRight && (
+                <div
+                  aria-hidden="true"
+                  className={`absolute -right-6 sm:-right-10 top-1/2 -translate-y-1/2 z-10 pointer-events-none transition-all duration-150 ${
+                    isDragging && activeDragDir === 'RIGHT'
+                      ? 'text-[#f3d48c] opacity-100 translate-x-1 scale-115'
+                      : isDragging
+                        ? 'text-[#e8ce9e] opacity-15'
+                        : 'text-[#e8ce9e]/50 opacity-80'
+                  }`}
+                >
+                  <ChevronRight size={22} strokeWidth={2.25} />
+                </div>
+              )}
+              {optUp && !isDragging && (
+                <div
+                  aria-hidden="true"
+                  className="absolute -top-6 sm:-top-7 left-1/2 -translate-x-1/2 z-10 pointer-events-none text-[#e8ce9e]/50 opacity-80 transition-opacity duration-150"
+                >
+                  <ChevronUp size={22} strokeWidth={2.25} />
+                </div>
+              )}
+              {optDown && (
+                <div
+                  aria-hidden="true"
+                  className={`absolute -bottom-6 sm:-bottom-7 left-1/2 -translate-x-1/2 z-10 pointer-events-none transition-all duration-150 ${
+                    isDragging && activeDragDir === 'DOWN'
+                      ? 'text-[#f3d48c] opacity-100 translate-y-1 scale-115'
+                      : isDragging
+                        ? 'text-[#e8ce9e] opacity-15'
+                        : 'text-[#e8ce9e]/50 opacity-80'
+                  }`}
+                >
+                  <ChevronDown size={22} strokeWidth={2.25} />
+                </div>
+              )}
+            </>
+          )}
+
           {/* Underlying Deck Depth Cards (visible when more encounters remain) */}
           {remainingCards > 1 && (
             <div
@@ -831,7 +1037,15 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
               <div
                 data-testid="npc-card-front"
                 style={{ backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden' }}
-                className={`absolute inset-0 overflow-hidden bg-[#14100d] rpg-card-frame ${cardBorderAccent} flex flex-col`}
+                className={`absolute inset-0 overflow-hidden bg-[#14100d] rpg-card-frame transition-shadow duration-150 ${
+                  isDragging && activeDragDir
+                    ? activeSwipeAvail?.disabled || activeSwipeTone === 'combat'
+                      ? 'border-[#ef6a63] shadow-[0_24px_60px_rgba(8,6,4,0.86),0_0_32px_rgba(239,106,99,0.28)]'
+                      : isCommitReady
+                        ? 'border-[#ecc981] shadow-[0_24px_60px_rgba(8,6,4,0.86),0_0_36px_rgba(223,181,99,0.34)]'
+                        : 'border-[#dfb563]/80 shadow-[0_24px_60px_rgba(8,6,4,0.86),0_0_22px_rgba(223,181,99,0.2)]'
+                    : cardBorderAccent
+                } flex flex-col`}
               >
                 {/* 16-Bit Pixel Gold Corner Rivets */}
                 <span aria-hidden="true" className="absolute top-1 left-1 z-30 w-1.5 h-1.5 bg-[#dfb563] shadow-[1px_1px_0_#0b0907] pointer-events-none" />
@@ -913,9 +1127,15 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
                           <span>{cardRoleLabel}</span>
                           {!isFacility && <span>· Lv.{agent.level}</span>}
                         </div>
-                        {event.storyNodeTitle && (
+                        {event.questTitle && (
                           <div className="text-xs font-serif font-semibold text-[#f4ead5] truncate mt-0.5">
-                            {event.storyNodeTitle}
+                            {event.questChapterLabel ? `${event.questChapterLabel} · ` : ''}
+                            {event.questTitle}
+                          </div>
+                        )}
+                        {event.questObjective && (
+                          <div className="text-[11px] text-[#ecc981] mt-1 leading-snug">
+                            Objective: {event.questObjective}
                           </div>
                         )}
                       </div>
@@ -949,69 +1169,21 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
                   </MotionDiv>
                 )}
 
-                {/* PROGRESSIVELY FADING IN-CARD SWIPE ACTION OVERLAY (ONLY WHILE DRAGGING) */}
-                {isDragging && !isExiting && activeDragDir && activeSwipeOption && activeSwipeAvail && (
-                  <MotionDiv
-                    data-testid="card-swipe-overlay"
-                    data-direction={activeDragDir}
-                    data-reveal-opacity={revealOpacity.toFixed(2)}
-                    style={{ opacity: revealOpacityMV, y: overlaySlideY }}
-                    className={`absolute inset-x-0 top-0 z-20 px-4 pt-4 pb-5 border-b-2 transition-colors duration-200 pointer-events-none ${
-                      activeSwipeAvail.disabled
-                        ? 'bg-[#261515]/95 border-[#cf564e]/75'
-                        : isCommitReady
-                          ? 'bg-[#231b11]/96 border-[#dfb563]'
-                          : 'bg-[#1b1612]/94 border-[#e8ce9e]/35'
-                    }`}
-                  >
-                    <div className="flex items-center justify-center gap-1.5 text-center">
-                      <span
-                        className={
-                          activeSwipeAvail.disabled
-                            ? 'text-[#cf564e]'
-                            : isCommitReady
-                              ? 'text-[#ecc981]'
-                              : 'text-[#e5d7be]'
-                        }
-                      >
-                        {renderDirectionArrow(activeDragDir)}
-                      </span>
-                      <span
-                        className={`font-serif font-bold text-sm sm:text-base tracking-tight ${
-                          activeSwipeAvail.disabled
-                            ? 'text-[#f4c0bc]'
-                            : 'text-[#f4ead5]'
-                        }`}
-                      >
-                        {cleanArrowLabel(activeSwipeOption)}
-                      </span>
-                    </div>
 
-                    <div className="mt-1 flex items-center justify-center gap-2 text-[11px] font-mono text-[#e5d7be] tabular-nums">
-                      {activeSwipeAvail.disabled ? (
-                        <span className="text-[#f2a6a0]">{activeSwipeAvail.reason}</span>
-                      ) : (
-                        <>
-                          {activeSwipeAvail.costBadge && (
-                            <span className="text-[#dfb563]">{activeSwipeAvail.costBadge}</span>
-                          )}
-                          {activeSwipeRollHint && (
-                            <span className="inline-flex items-center gap-1 text-[#ecc981]">
-                              <Dices size={11} />
-                              {activeSwipeRollHint}
-                            </span>
-                          )}
-                          <span className={isCommitReady ? 'text-[#ecc981]' : 'text-[#b6a68d]'}>
-                            {isCommitReady ? 'Release to confirm' : 'Drag further…'}
-                          </span>
-                        </>
-                      )}
-                    </div>
-                  </MotionDiv>
-                )}
-
-                {/* ONLY TEXT ON THE CARD FRONT FACE: CHARACTER NAME + TYPEWRITER NPC DIALOGUE */}
+                {/* ONLY TEXT ON THE CARD FRONT FACE: QUEST BANNER (IF QUEST), CHARACTER NAME + TYPEWRITER DIALOGUE */}
                 <div className="relative z-20 shrink-0 px-4 pt-6 pb-4 bg-gradient-to-t from-[#0d0a08] via-[#0f0c09]/92 to-transparent flex flex-col gap-1.5">
+                  {event.questId && event.questTitle && (
+                    <div
+                      data-testid="card-quest-banner"
+                      className="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-[0.12em] text-[#ecc981] truncate"
+                    >
+                      <span className="shrink-0 text-[#dfb563]">
+                        {event.questChapterLabel || 'Quest'}
+                      </span>
+                      <span className="text-[#e8ce9e]/40">·</span>
+                      <span className="truncate text-[#f4ead5]">{event.questTitle}</span>
+                    </div>
+                  )}
                   <h2
                     data-testid="npc-card-name"
                     className="font-serif font-bold text-sm sm:text-base text-[#f7ecd6] leading-snug line-clamp-2 pixel-title-shadow"
@@ -1071,45 +1243,17 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
                 }}
                 className={`absolute inset-0 rounded-2xl overflow-hidden bg-[#1b1612] border ${cardBorderAccent} p-4 flex flex-col justify-between text-[#f4ead5]`}
               >
-                {/* PROGRESSIVELY FADING SWIPE OVERLAY ON BACK FACE IF USER SWIPES WHILE FLIPPED */}
-                {isDragging && !isExiting && isFlipped && activeDragDir && activeSwipeOption && activeSwipeAvail && (
-                  <MotionDiv
-                    data-testid="card-swipe-overlay-back"
-                    data-direction={activeDragDir}
-                    data-reveal-opacity={revealOpacity.toFixed(2)}
-                    style={{ opacity: revealOpacityMV, y: overlaySlideY }}
-                    className={`absolute inset-x-0 top-0 z-20 px-4 pt-3.5 pb-4 border-b pointer-events-none ${
-                      activeSwipeAvail.disabled
-                        ? 'bg-[#221115]/95 border-rose-500/50'
-                        : isCommitReady
-                          ? 'bg-[#18140c]/96 border-[#d9b664]/85'
-                          : 'bg-[#14181f]/94 border-white/20'
-                    }`}
-                  >
-                    <div className="flex items-center justify-center gap-1.5 text-center">
-                      <span className={activeSwipeAvail.disabled ? 'text-rose-400' : isCommitReady ? 'text-[#f0cc75]' : 'text-stone-200'}>
-                        {renderDirectionArrow(activeDragDir)}
-                      </span>
-                      <span className="font-serif font-semibold text-base text-[#faf6ee]">
-                        {cleanArrowLabel(activeSwipeOption)}
-                      </span>
-                    </div>
-                    <div className="mt-0.5 text-center text-[11px] font-mono text-[#f0cc75]">
-                      {activeSwipeAvail.disabled ? activeSwipeAvail.reason : isCommitReady ? 'Release to confirm' : 'Drag further…'}
-                    </div>
-                  </MotionDiv>
-                )}
 
                 {/* Back Header */}
                 <div className="border-b border-white/10 pb-2.5 flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="text-[10px] font-mono text-[#d9b664] truncate">
+                    <div className="text-[10px] font-mono text-[#dfb563] truncate">
                       {cardRoleLabel}
                       {agent.factions?.[0]
                         ? ` · ${agent.factions[0].replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())}`
                         : ''}
                     </div>
-                    <h3 className="font-serif font-semibold text-base text-[#f3efe7] truncate">
+                    <h3 className="font-serif font-semibold text-base text-[#f4ead5] truncate">
                       {agent.name}
                     </h3>
                   </div>
@@ -1126,7 +1270,7 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
                       <div className="text-[10px] font-mono text-stone-400 flex items-center justify-center gap-1">
                         <Heart size={10} className="text-rose-400" /> HP
                       </div>
-                      <div className="text-sm font-mono font-semibold text-[#f3efe7] tabular-nums">
+                      <div className="text-sm font-mono font-semibold text-[#f4ead5] tabular-nums">
                         {agent.stats.hp}/{agent.stats.maxHp}
                       </div>
                     </div>
@@ -1134,15 +1278,15 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
                       <div className="text-[10px] font-mono text-stone-400 flex items-center justify-center gap-1">
                         <Shield size={10} className="text-sky-400" /> AC
                       </div>
-                      <div className="text-sm font-mono font-semibold text-[#f3efe7] tabular-nums">
+                      <div className="text-sm font-mono font-semibold text-[#f4ead5] tabular-nums">
                         {agent.stats.ac}
                       </div>
                     </div>
                     <div>
                       <div className="text-[10px] font-mono text-stone-400 flex items-center justify-center gap-1">
-                        <Coins size={10} className="text-[#d9b664]" /> Gold
+                        <Coins size={10} className="text-[#dfb563]" /> Gold
                       </div>
-                      <div className="text-sm font-mono font-semibold text-[#d9b664] tabular-nums">
+                      <div className="text-sm font-mono font-semibold text-[#dfb563] tabular-nums">
                         {agent.gold}g
                       </div>
                     </div>
@@ -1165,7 +1309,7 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
                           </div>
                           <div className="flex justify-between font-mono">
                             <span className="text-stone-400">Scaling Stat</span>
-                            <span className="text-[#d9b664]">{(cfg.scalingStat || 'str').toUpperCase()}</span>
+                            <span className="text-[#dfb563]">{(cfg.scalingStat || 'str').toUpperCase()}</span>
                           </div>
                           <div className="flex justify-between font-mono">
                             <span className="text-stone-400">Cooldown</span>
@@ -1193,12 +1337,12 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
                       ).map(([label, val]) => (
                         <div
                           key={label}
-                          className="py-1.5 px-1 rounded-lg bg-[#0b0d0e]/90 border border-white/8"
+                          className="py-1.5 px-1 rounded-lg bg-[#120f0c]/90 border border-white/8"
                         >
                           <div className="text-[9px] font-mono text-stone-500">{label}</div>
-                          <div className="text-xs font-mono font-semibold text-[#f3efe7] tabular-nums">
+                          <div className="text-xs font-mono font-semibold text-[#f4ead5] tabular-nums">
                             {val}{' '}
-                            <span className="text-[#d9b664] font-normal">
+                            <span className="text-[#dfb563] font-normal">
                               ({formatSignedMod(val)})
                             </span>
                           </div>
@@ -1233,7 +1377,7 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
                           : tier.tone === 'sky'
                             ? 'bg-sky-400'
                             : tier.tone === 'amber'
-                              ? 'bg-[#d9b664]'
+                              ? 'bg-[#dfb563]'
                               : tier.tone === 'rose'
                                 ? 'bg-rose-400'
                                 : 'bg-stone-400';
@@ -1308,7 +1452,7 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
 
                     <div className="flex items-center justify-between font-mono text-stone-400">
                       <span>Disposition</span>
-                      <span className={isHostile ? 'text-rose-300' : isQuestStarter ? 'text-[#d9b664]' : 'text-emerald-300'}>
+                      <span className={isHostile ? 'text-rose-300' : isQuestStarter ? 'text-[#dfb563]' : 'text-emerald-300'}>
                         {isHostile ? 'Hostile' : isQuestStarter ? 'Quest Giver' : isResourceStation ? 'Harvestable' : 'Neutral / Ally'}
                       </span>
                     </div>
@@ -1332,7 +1476,7 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
 
                     {abilityNames.length > 0 && (
                       <div className="text-stone-300 flex items-start gap-1">
-                        <Sparkles size={11} className="text-[#d9b664] shrink-0 mt-0.5" />
+                        <Sparkles size={11} className="text-[#dfb563] shrink-0 mt-0.5" />
                         <span className="line-clamp-2">{abilityNames.slice(0, 4).join(' · ')}</span>
                       </div>
                     )}
@@ -1356,7 +1500,7 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
 
                 {/* Back Footer */}
                 <div className="pt-2 border-t border-white/10 flex items-center justify-between text-[10px] font-mono text-stone-400">
-                  <span className="inline-flex items-center gap-1 text-[#d9b664]">
+                  <span className="inline-flex items-center gap-1 text-[#dfb563]">
                     <RotateCw size={10} />
                     Tap to flip back
                   </span>
@@ -1367,98 +1511,106 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
           </MotionDiv>
         </div>
 
-        {/* COMPACT ALWAYS-VISIBLE CARD ACTION BAR (WORKS ALONGSIDE 4-WAY SWIPE & WASD) */}
-        <MotionDiv
-          data-testid="card-action-bar"
-          initial={false}
-          animate={isExiting ? { opacity: 0, y: 4 } : { opacity: 1, y: 0 }}
-          transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-          className="mt-3 w-full max-w-[388px] flex flex-col items-center gap-2"
-        >
+        {/* BUTTON-MODE ACCESSIBILITY CONTROLS (ONLY WHEN EXPLICITLY IN mode === 'button') */}
+        {mode === 'button' ? (
+          <MotionDiv
+            data-testid="card-action-bar"
+            initial={false}
+            animate={isExiting ? { opacity: 0, y: 4 } : { opacity: 1, y: 0 }}
+            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+            className="mt-3.5 w-full max-w-[420px] flex flex-col items-center gap-2"
+          >
+            <div
+              className={`w-full grid gap-2 ${
+                visibleActionItems.length === 1 ? 'grid-cols-1' : 'grid-cols-2'
+              }`}
+            >
+              {visibleActionItems.map((item, idx) => {
+                const { option: opt, direction: dir, arrow, tone } = item;
+                const rollHint = getOptionRollRangeHint(opt);
+                const avail = getOptionAvailability(opt);
+                const isQuestShift = Boolean(opt.action?.success?.questShift);
+                const isHighlighted = tone === 'quest' || tone === 'story';
+
+                const toneClass = avail.disabled
+                  ? 'bg-[#15110e]/85 text-[#85755e] opacity-65 cursor-not-allowed'
+                  : isHighlighted
+                    ? 'bg-[#2c2113]/95 hover:bg-[#3a2b18] text-[#f4ead5] hover:text-[#ecc981] shadow-[0_8px_22px_rgba(223,181,99,0.16)] cursor-pointer active:scale-[0.98]'
+                    : tone === 'combat'
+                      ? 'bg-[#2a1614]/95 hover:bg-[#381d1a] text-[#f4ead5] hover:text-[#f2a6a0] cursor-pointer active:scale-[0.98]'
+                      : tone === 'leave'
+                        ? 'bg-[#18130f]/90 hover:bg-[#241d17] text-[#cbbca3] hover:text-[#f4ead5] cursor-pointer active:scale-[0.98]'
+                        : 'bg-[#201914]/92 hover:bg-[#2c231b] text-[#f4ead5] hover:text-[#ecc981] cursor-pointer active:scale-[0.98]';
+
+                return (
+                  <button
+                    key={opt.id || idx}
+                    type="button"
+                    data-testid={isQuestShift ? 'quest-shift-card-option' : `card-action-${dir.toLowerCase()}`}
+                    data-action-tone={tone}
+                    disabled={avail.disabled || isExiting || isOverlayBlocked}
+                    title={avail.reason || cleanArrowLabel(opt)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      triggerChoice(opt, dir);
+                    }}
+                    className={`min-h-[48px] px-3.5 py-2.5 text-sm sm:text-[15px] font-medium flex items-center justify-between gap-2 shadow-md transition-colors ${
+                      visibleActionItems.length === 3 && idx === 2 ? 'col-span-2' : ''
+                    } ${toneClass}`}
+                  >
+                    <span className="flex items-center gap-2 min-w-0">
+                      <span
+                        className={`font-mono text-xs shrink-0 ${
+                          isHighlighted
+                            ? 'text-[#ecc981]'
+                            : tone === 'combat'
+                              ? 'text-[#cf564e]'
+                              : 'text-[#dfb563]/85'
+                        }`}
+                      >
+                        {arrow}
+                      </span>
+                      <span className="text-left leading-snug line-clamp-2">
+                        {cleanArrowLabel(opt)}
+                      </span>
+                    </span>
+
+                    {(avail.costBadge || rollHint) && (
+                      <span className="flex items-center gap-1 shrink-0 font-mono text-[11px] tabular-nums">
+                        {avail.costBadge && (
+                          <span className={avail.disabled ? 'text-[#cf564e]' : 'text-[#dfb563]'}>
+                            {avail.costBadge}
+                          </span>
+                        )}
+                        {rollHint && (
+                          <span className="inline-flex items-center gap-0.5 text-[#dfb563]">
+                            <Dices size={12} />
+                            <span>
+                              {opt.action?.difficultyClass ? `DC${opt.action.difficultyClass}` : 'd20'}
+                            </span>
+                          </span>
+                        )}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="text-center text-xs font-mono text-[#c5b59b] drop-shadow-[0_1px_6px_rgba(0,0,0,0.95)]">
+              Choose an action · Tap card to inspect stats
+            </div>
+          </MotionDiv>
+        ) : (
           <div
-            className={`w-full grid gap-1.5 ${
-              visibleActionItems.length === 1 ? 'grid-cols-1' : 'grid-cols-2'
+            data-testid="card-drag-hint"
+            className={`mt-7 sm:mt-8 text-center text-xs font-mono text-[#cbbca3] drop-shadow-[0_1px_6px_rgba(0,0,0,0.95)] transition-opacity duration-150 ${
+              isDragging || isExiting ? 'opacity-0' : 'opacity-85'
             }`}
           >
-            {visibleActionItems.map((item, idx) => {
-              const { option: opt, direction: dir, arrow, tone } = item;
-              const rollHint = getOptionRollRangeHint(opt);
-              const avail = getOptionAvailability(opt);
-              const isQuestShift = Boolean(opt.action?.success?.questShift);
-              const isHighlighted = tone === 'quest' || tone === 'story';
-
-              const toneClass = avail.disabled
-                ? 'bg-[#15110e]/85 text-[#85755e] opacity-65 cursor-not-allowed'
-                : isHighlighted
-                  ? 'bg-[#2c2113]/95 hover:bg-[#3a2b18] text-[#f4ead5] hover:text-[#ecc981] shadow-[0_8px_22px_rgba(223,181,99,0.16)] cursor-pointer active:scale-[0.98]'
-                  : tone === 'combat'
-                    ? 'bg-[#2a1614]/95 hover:bg-[#381d1a] text-[#f4ead5] hover:text-[#f2a6a0] cursor-pointer active:scale-[0.98]'
-                    : tone === 'leave'
-                      ? 'bg-[#18130f]/90 hover:bg-[#241d17] text-[#cbbca3] hover:text-[#f4ead5] cursor-pointer active:scale-[0.98]'
-                      : 'bg-[#201914]/92 hover:bg-[#2c231b] text-[#f4ead5] hover:text-[#ecc981] cursor-pointer active:scale-[0.98]';
-
-              return (
-                <button
-                  key={opt.id || idx}
-                  type="button"
-                  data-testid={isQuestShift ? 'quest-shift-card-option' : `card-action-${dir.toLowerCase()}`}
-                  data-action-tone={tone}
-                  disabled={avail.disabled || isExiting || isOverlayBlocked}
-                  title={avail.reason || cleanArrowLabel(opt)}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    triggerChoice(opt, dir);
-                  }}
-                  className={`min-h-[42px] px-3 py-2 text-xs font-medium flex items-center justify-between gap-1.5 shadow-md transition-colors ${
-                    visibleActionItems.length === 3 && idx === 2 ? 'col-span-2' : ''
-                  } ${toneClass}`}
-                >
-                  <span className="flex items-center gap-1.5 min-w-0">
-                    <span
-                      className={`font-mono text-[11px] shrink-0 ${
-                        isHighlighted
-                          ? 'text-[#ecc981]'
-                          : tone === 'combat'
-                            ? 'text-[#cf564e]'
-                            : 'text-[#dfb563]/85'
-                      }`}
-                    >
-                      {arrow}
-                    </span>
-                    <span className="truncate text-left leading-tight">
-                      {cleanArrowLabel(opt)}
-                    </span>
-                  </span>
-
-                  {(avail.costBadge || rollHint) && (
-                    <span className="flex items-center gap-1 shrink-0 font-mono text-[10px] tabular-nums">
-                      {avail.costBadge && (
-                        <span className={avail.disabled ? 'text-[#cf564e]' : 'text-[#dfb563]'}>
-                          {avail.costBadge}
-                        </span>
-                      )}
-                      {rollHint && (
-                        <span className="inline-flex items-center gap-0.5 text-[#dfb563]">
-                          <Dices size={10} />
-                          <span className="hidden sm:inline">{rollHint}</span>
-                          <span className="sm:hidden">
-                            {opt.action?.difficultyClass ? `DC${opt.action.difficultyClass}` : 'd20'}
-                          </span>
-                        </span>
-                      )}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
+            Drag card to a side to see choices · Tap to flip
           </div>
-
-          <div className="text-center text-[10px] sm:text-[11px] font-mono text-[#c5b59b] drop-shadow-[0_1px_6px_rgba(0,0,0,0.95)]">
-            {mode === 'button'
-              ? 'Choose an action · Tap card to inspect stats'
-              : 'Swipe card or tap an action · Tap card to flip'}
-          </div>
-        </MotionDiv>
+        )}
       </div>
 
       {/* ON-SCREEN HUNTER D-PAD (ONLY WHEN EXPLICITLY IN mode === 'hunter') */}

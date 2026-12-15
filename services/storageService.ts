@@ -5,7 +5,6 @@ import {
   GameSettings,
   CombatState,
   PlayerQuestState,
-  StoryTreeState,
   RealmChronicleEntry,
   VariableValue,
 } from '../types';
@@ -38,12 +37,14 @@ export interface SaveData {
   turnCount: number;
   timestamp: number;
   questState: PlayerQuestState;
-  storyTreeState: StoryTreeState;
+  storyFlags?: string[];
   factionStandings: Record<string, number>;
   realmChronicle: RealmChronicleEntry[];
   resourceNpcLastGatheredTurn: Record<string, number>;
   worldVariables?: Record<string, VariableValue>;
   seenNarrativeIds?: string[];
+  deadAgentIds?: string[];
+  destroyedFactionIds?: string[];
   hasSeenIntro?: boolean;
 }
 
@@ -59,7 +60,7 @@ export interface SaveProfileSummary {
   locationName?: string;
   turnCount?: number;
   gold?: number;
-  completedStoryNodes?: number;
+  completedQuests?: number;
   chronicleCount?: number;
   timestamp?: number;
 }
@@ -291,7 +292,7 @@ class StorageService {
       locationName: location?.name || 'The Crossroads',
       turnCount: data.turnCount || 0,
       gold: player.gold || 0,
-      completedStoryNodes: data.storyTreeState?.completedNodeIds?.length || 0,
+      completedQuests: data.questState?.completedQuestIds?.length || 0,
       chronicleCount: data.realmChronicle?.length || 0,
       timestamp: data.timestamp,
     };

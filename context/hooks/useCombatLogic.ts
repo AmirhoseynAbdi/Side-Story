@@ -51,13 +51,22 @@ interface CombatLogicProps {
         locationId: string
     ) => { revivedPlayer?: boolean; pendingCinematic?: NarrativeScene | null } | void;
     onPlayNarrativeScene?: (scene: NarrativeScene) => void;
+    onCombatEnded?: (summary: {
+        outcome: 'VICTORY' | 'FLEE';
+        enemyIds: string[];
+        xpGained: number;
+        goldGained: number;
+        itemIds: string[];
+        hasPendingLevelUp: boolean;
+        hasPendingCinematic: boolean;
+    }) => void;
 }
 
 export const useCombatLogic = ({
     agents, playerAgentId, combatState, gameSettings,
     setAgents, setCombatState, setUiState, setCurrentVfx, setDiceRollRequest, addLog,
     agentsRef, gameSettingsRef, setWorldNodes, currentLocationId, onSaveProgress, onCombatVictory,
-    onResolveCombatOutcome, onPlayNarrativeScene
+    onResolveCombatOutcome, onPlayNarrativeScene, onCombatEnded
 }: CombatLogicProps) => {
 
     const vfxCallbackRef = useRef<(() => void) | null>(null);
@@ -195,7 +204,7 @@ export const useCombatLogic = ({
             addLog(`Level Up! Reached Level ${leveledPlayer.level} (+${pointsGained} Stat Points).`, 'loot');
         }
         onCombatVictory?.(defeatedEnemies, currentLocationId);
-        audioService.playUiSound('success');
+        audioService.playUiSound(levelsGained > 0 ? 'level_up' : 'victory');
 
         const outcomeCtx = pendingCombatOutcomeCtxRef.current;
         pendingCombatOutcomeCtxRef.current = null;
@@ -220,6 +229,7 @@ export const useCombatLogic = ({
         if (defeatLog) {
             addLog(defeatLog, 'error');
         }
+        audioService.playUiSound('defeat');
         const defeatedState: CombatState = {
             ...combatStateRef.current,
             isActive: false,
@@ -808,6 +818,7 @@ export const useCombatLogic = ({
         playerActionLockedRef.current = false;
         setDiceRollRequest?.(null);
         addLog("Escaped combat!", 'info');
+        const fledEnemyIds = [...(combatStateRef.current.opponentIds || [])];
         commitAgents(prev => prev[playerAgentId]
             ? { ...prev, [playerAgentId]: clearAbilityCooldowns(prev[playerAgentId]) }
             : prev
@@ -825,14 +836,25 @@ export const useCombatLogic = ({
 
         const outcomeCtx = pendingCombatOutcomeCtxRef.current;
         pendingCombatOutcomeCtxRef.current = null;
+        let launchedCinematic = false;
         if (outcomeCtx?.outcomes?.fleeOutcome && onResolveCombatOutcome) {
-            onResolveCombatOutcome(
+            const resolved = onResolveCombatOutcome(
                 'FLEE',
                 outcomeCtx.outcomes.fleeOutcome,
                 outcomeCtx.targetId,
                 outcomeCtx.locationId
             );
+            launchedCinematic = Boolean(resolved && typeof resolved === 'object' && resolved.pendingCinematic);
         }
+        onCombatEnded?.({
+            outcome: 'FLEE',
+            enemyIds: fledEnemyIds,
+            xpGained: 0,
+            goldGained: 0,
+            itemIds: [],
+            hasPendingLevelUp: false,
+            hasPendingCinematic: launchedCinematic,
+        });
     };
 
     const handleCombatClose = () => {
@@ -840,6 +862,8 @@ export const useCombatLogic = ({
         clearAllCombatTimers();
         playerActionLockedRef.current = false;
         setDiceRollRequest?.(null);
+        const victorySnapshot = combatStateRef.current.victoryData;
+        const closedEnemyIds = [...(combatStateRef.current.opponentIds || [])];
         commitAgents(prev => prev[playerAgentId]
             ? { ...prev, [playerAgentId]: clearAbilityCooldowns(prev[playerAgentId]) }
             : prev
@@ -866,6 +890,18 @@ export const useCombatLogic = ({
         pendingPostCombatCinematicRef.current = null;
         if (queuedCinematic && onPlayNarrativeScene) {
             onPlayNarrativeScene(queuedCinematic);
+        }
+
+        if (victorySnapshot) {
+            onCombatEnded?.({
+                outcome: 'VICTORY',
+                enemyIds: closedEnemyIds,
+                xpGained: victorySnapshot.xp || 0,
+                goldGained: victorySnapshot.gold || 0,
+                itemIds: (victorySnapshot.items || []).map((i) => i.itemId),
+                hasPendingLevelUp: hasPendingUpgrades,
+                hasPendingCinematic: Boolean(queuedCinematic),
+            });
         }
     };
 

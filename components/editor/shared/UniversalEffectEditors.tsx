@@ -15,7 +15,6 @@ import {
   NarrativeScene,
   NpcAttachedOptionPayload,
   QuestDefinition,
-  StoryTreeNode,
   WorldNode,
 } from '../../../types';
 import {

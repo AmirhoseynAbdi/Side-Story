@@ -5,7 +5,6 @@ import {
   GameEvent,
   PlayerQuestState,
   QuestDefinition,
-  StoryTreeState,
   VariableValue,
   WorldNode,
 } from '../types';
@@ -16,7 +15,6 @@ import {
   isResourceNpc,
   normalizeResourceConfig,
 } from './resourceService';
-import { getActiveStoryOptionForAgent } from './storyTreeService';
 import { getQuestCardOptionsForAgent } from './questService';
 import {
   evaluateCondition as evaluateUniversalCondition,
@@ -30,7 +28,7 @@ import { ACT_LEAVE } from '../static/actionData';
 export interface GetEventContextOptions {
   currentTurn?: number;
   resourceNpcLastGatheredTurn?: Record<string, number>;
-  storyTreeState?: StoryTreeState;
+  storyFlags?: string[];
   factionStandings?: Record<string, number>;
   worldVariables?: Record<string, VariableValue>;
   allAgents?: Record<string, Agent>;
@@ -56,18 +54,13 @@ class EventService {
       target,
       player,
       location,
-      storyTreeState: options.storyTreeState,
+      storyFlags: options.storyFlags,
+      questState: options.questState,
       factionStandings: options.factionStandings,
       worldVariables: options.worldVariables,
       turnCount: options.currentTurn ?? 0,
       allAgents: options.allAgents,
     };
-
-    const activeStoryInjection = getActiveStoryOptionForAgent(
-      target.id,
-      options.storyTreeState,
-      modService.getMergedStoryNodes()
-    );
 
     const definitions: EventDefinition[] = modService.getMergedEvents();
     const actionsMap = modService.getMergedActions();
@@ -128,30 +121,22 @@ class EventService {
         });
       }
 
-      if (activeStoryInjection) {
-        resourceOptions.push(activeStoryInjection.option);
-      }
-
       return {
         id: `evt_resource_${target.id}_t${currentTurn}_${cooldown.allowed ? 'ready' : 'cd'}`,
         definitionId: 'evt_resource_npc_gather',
         targetAgentId: target.id,
         locationId: location.id,
-        description: activeStoryInjection
-          ? `${activeStoryInjection.node.summary} Possible yields: ${itemNames}.`
-          : cooldown.allowed
-            ? `Possible yields: ${itemNames}. Collects ${rangeText} units per visit${bonusNote}.`
-            : `Possible yields: ${itemNames}. Already gathered recently — ready again in ${cooldown.remainingTurns} turn${cooldown.remainingTurns === 1 ? '' : 's'}.`,
+        description: cooldown.allowed
+          ? `Possible yields: ${itemNames}. Collects ${rangeText} units per visit${bonusNote}.`
+          : `Possible yields: ${itemNames}. Already gathered recently — ready again in ${cooldown.remainingTurns} turn${cooldown.remainingTurns === 1 ? '' : 's'}.`,
         options: resourceOptions,
-        storyNodeId: activeStoryInjection?.node.id,
-        storyNodeTitle: activeStoryInjection?.node.title,
       };
     }
 
     const matched = resolved.matchedEvent;
     const validOptions = resolveEventOptions(resolved.combinedRawOptions, evalCtx, actionsMap, 4);
 
-    // Inject active Story Focus action & active Nonlinear Quest card options (capped at 4 directional options)
+    // Inject active Nonlinear Quest card options (capped at 4 directional options)
     const finalOptions = [...validOptions];
     const injectOption = (opt: (typeof finalOptions)[number], preferredIndex = 2) => {
       if (finalOptions.some((o) => o.id === opt.id)) return;
@@ -163,10 +148,6 @@ class EventService {
       }
     };
 
-    if (activeStoryInjection) {
-      injectOption(activeStoryInjection.option, 2);
-    }
-
     const activeQuestsCatalog = options.quests || modService.getMergedQuests();
     const questCardInjections = getQuestCardOptionsForAgent(
       target,
@@ -175,7 +156,7 @@ class EventService {
     );
     questCardInjections.forEach((entry, idx) => {
       // Place on UP (index 2) or DOWN (index 3) so primary interaction (LEFT) and leave (RIGHT) stay intact
-      const slotIndex = activeStoryInjection ? 3 : idx === 0 ? 2 : 3;
+      const slotIndex = idx === 0 ? 2 : 3;
       injectOption(entry.option, slotIndex);
     });
 
@@ -186,14 +167,12 @@ class EventService {
         : '';
 
     return {
-      id: `evt_${target.id}_${matched.id}${mergeSuffix}${activeStoryInjection ? `_story_${activeStoryInjection.node.id}` : ''}${questCardInjections.length > 0 ? `_q_${questCardInjections.map((q) => q.override.id).join('_')}` : ''}`,
+      id: `evt_${target.id}_${matched.id}${mergeSuffix}${questCardInjections.length > 0 ? `_q_${questCardInjections.map((q) => q.override.id).join('_')}` : ''}`,
       definitionId: matched.id,
       targetAgentId: target.id,
       locationId: location.id,
       description: resolvedDescription,
       options: finalOptions,
-      storyNodeId: activeStoryInjection?.node.id,
-      storyNodeTitle: activeStoryInjection?.node.title,
     };
   }
 

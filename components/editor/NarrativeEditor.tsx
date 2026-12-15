@@ -65,7 +65,6 @@ const TRIGGER_OPTIONS: Array<{ value: NarrativeTriggerType; label: string }> = [
   { value: 'ON_LOCATION_ENTER', label: 'On Entering Location' },
   { value: 'ON_QUEST_ACCEPT', label: 'On Accepting Quest' },
   { value: 'ON_QUEST_COMPLETE', label: 'On Completing Quest' },
-  { value: 'ON_STORY_NODE_COMPLETE', label: 'On Story Focus Completed' },
 ];
 
 type InspectorTab = 'ACTORS' | 'STAGE' | 'TEXT';
@@ -92,7 +91,6 @@ export const NarrativeEditor: React.FC<NarrativeEditorProps> = ({
 
   const locations = useMemo(() => Object.values(modService.getMergedWorldNodes()), []);
   const quests = useMemo(() => modService.getMergedQuests(), []);
-  const storyNodes = useMemo(() => modService.getMergedStoryNodes(), []);
   const presetPortraits = useMemo(() => assetService.getPresetPortraits(), []);
   const backgroundPresets = useMemo(() => assetService.getBackgroundTemplates(), []);
 
@@ -513,26 +511,6 @@ export const NarrativeEditor: React.FC<NarrativeEditorProps> = ({
                       {quests.map((q) => (
                         <option key={q.id} value={q.id}>
                           {q.title}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-
-                  {selectedScene.trigger.type === 'ON_STORY_NODE_COMPLETE' && (
-                    <select
-                      value={selectedScene.trigger.targetId || ''}
-                      onChange={(e) =>
-                        updateSelectedScene((s) => ({
-                          ...s,
-                          trigger: { ...s.trigger, targetId: e.target.value || undefined },
-                        }))
-                      }
-                      className="w-36 bg-[#0d0d13] text-xs text-amber-200 rounded-lg px-2 py-1.5"
-                    >
-                      <option value="">Any Focus</option>
-                      {storyNodes.map((n) => (
-                        <option key={n.id} value={n.id}>
-                          {n.title}
                         </option>
                       ))}
                     </select>

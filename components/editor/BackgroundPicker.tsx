@@ -100,13 +100,13 @@ export const BackgroundPicker: React.FC<BackgroundPickerProps> = ({
   return (
     <div
       data-testid="background-picker"
-      className="bg-[#0b0d0e] border border-white/10 rounded-xl p-3 space-y-3"
+      className="bg-[#120f0c] border border-white/10 rounded-xl p-3 space-y-3"
     >
       <div className="flex items-center justify-between gap-2">
         <span className="text-[10px] font-semibold uppercase tracking-widest text-stone-400">
           Environment &amp; Background
         </span>
-        <span className="text-[10px] font-mono text-[#d9b664] truncate max-w-[175px]">
+        <span className="text-[10px] font-mono text-[#dfb563] truncate max-w-[175px]">
           {resolved.mode === 'custom'
             ? `Custom · ${resolved.label}`
             : `Theme · ${activeTheme.name}`}
@@ -114,7 +114,7 @@ export const BackgroundPicker: React.FC<BackgroundPickerProps> = ({
       </div>
 
       {/* Live 16:9 Stage Preview */}
-      <div className="relative aspect-video w-full rounded-lg overflow-hidden border border-white/12 bg-[#111316]">
+      <div className="relative aspect-video w-full rounded-lg overflow-hidden border border-white/12 bg-[#1b1612]">
         <img
           data-testid="background-picker-preview-img"
           src={resolved.imageUrl}
@@ -131,7 +131,7 @@ export const BackgroundPicker: React.FC<BackgroundPickerProps> = ({
         />
         <div className="absolute bottom-2 left-2.5 right-2.5 flex items-center justify-between gap-2">
           <div className="min-w-0">
-            <div className="text-xs font-serif font-semibold text-[#f3efe7] truncate drop-shadow">
+            <div className="text-xs font-serif font-semibold text-[#f4ead5] truncate drop-shadow">
               {resolved.mode === 'custom' ? resolved.label : activeTheme.label}
             </div>
             <div className="text-[10px] text-stone-300 truncate">
@@ -145,7 +145,7 @@ export const BackgroundPicker: React.FC<BackgroundPickerProps> = ({
               type="button"
               data-testid="bg-clear-custom"
               onClick={() => onChangeCustomBackground('')}
-              className="flex items-center gap-1 px-2 py-1 rounded bg-black/75 hover:bg-black text-[10px] font-semibold text-[#d9b664] border border-[#d9b664]/40 shrink-0 transition-colors"
+              className="flex items-center gap-1 px-2 py-1 rounded bg-black/75 hover:bg-black text-[10px] font-semibold text-[#dfb563] border border-[#dfb563]/40 shrink-0 transition-colors"
               title={`Clear custom background and use ${activeTheme.name} standard image`}
             >
               <RotateCcw size={10} />
@@ -160,14 +160,14 @@ export const BackgroundPicker: React.FC<BackgroundPickerProps> = ({
       </div>
 
       {/* Mode Switch: Environment Themes Library vs Custom Upload */}
-      <div className="grid grid-cols-2 gap-1.5 bg-[#111316] p-1 rounded-lg border border-white/8">
+      <div className="grid grid-cols-2 gap-1.5 bg-[#1b1612] p-1 rounded-lg border border-white/8">
         <button
           type="button"
           data-testid="bg-tab-themes"
           onClick={() => setActiveTab('THEMES')}
           className={`flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-md text-[11px] font-semibold transition-colors ${
             activeTab === 'THEMES'
-              ? 'bg-[#1e2229] text-[#f3efe7] border border-white/12'
+              ? 'bg-[#1e2229] text-[#f4ead5] border border-white/12'
               : 'text-stone-400 hover:text-stone-200'
           }`}
         >
@@ -180,7 +180,7 @@ export const BackgroundPicker: React.FC<BackgroundPickerProps> = ({
           onClick={() => setActiveTab('CUSTOM')}
           className={`flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-md text-[11px] font-semibold transition-colors ${
             activeTab === 'CUSTOM'
-              ? 'bg-[#1e2229] text-[#f3efe7] border border-white/12'
+              ? 'bg-[#1e2229] text-[#f4ead5] border border-white/12'
               : 'text-stone-400 hover:text-stone-200'
           }`}
         >
@@ -193,12 +193,12 @@ export const BackgroundPicker: React.FC<BackgroundPickerProps> = ({
       {activeTab === 'THEMES' && (
         <div className="space-y-2">
           {resolved.mode === 'custom' && (
-            <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[#16191e] border border-[#d9b664]/30 text-[11px] text-stone-300">
+            <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[#241d17] border border-[#dfb563]/30 text-[11px] text-stone-300">
               <span className="truncate">Custom image active</span>
               <button
                 type="button"
                 onClick={() => onChangeCustomBackground('')}
-                className="text-[#d9b664] hover:underline font-semibold shrink-0"
+                className="text-[#dfb563] hover:underline font-semibold shrink-0"
               >
                 Use Standard
               </button>
@@ -219,11 +219,11 @@ export const BackgroundPicker: React.FC<BackgroundPickerProps> = ({
                   onClick={() => onChangeTheme(theme.id)}
                   className={`group relative rounded-lg overflow-hidden border text-left transition-all ${
                     isSelectedTheme
-                      ? 'border-[#d9b664] ring-1 ring-[#d9b664]/60'
+                      ? 'border-[#dfb563] ring-1 ring-[#dfb563]/60'
                       : 'border-white/10 hover:border-white/25'
                   }`}
                 >
-                  <div className="relative aspect-[16/10] w-full bg-[#111316]">
+                  <div className="relative aspect-[16/10] w-full bg-[#1b1612]">
                     <img
                       src={theme.standardImage}
                       alt={theme.name}
@@ -232,12 +232,12 @@ export const BackgroundPicker: React.FC<BackgroundPickerProps> = ({
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
                     {isSelectedTheme && (
-                      <div className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-[#d9b664] text-[#0b0d0e] flex items-center justify-center">
+                      <div className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-[#dfb563] text-[#120f0c] flex items-center justify-center">
                         <Check size={11} strokeWidth={3} />
                       </div>
                     )}
                     <div className="absolute bottom-1.5 left-2 right-2">
-                      <div className="text-[11px] font-semibold text-[#f3efe7] truncate">
+                      <div className="text-[11px] font-semibold text-[#f4ead5] truncate">
                         {theme.name}
                       </div>
                     </div>
@@ -258,15 +258,15 @@ export const BackgroundPicker: React.FC<BackgroundPickerProps> = ({
             value={customTitle}
             onChange={e => setCustomTitle(e.target.value)}
             placeholder="Custom background name (optional)"
-            className="w-full bg-[#111316] border border-white/10 focus:border-[#d9b664] rounded-lg px-2.5 py-1.5 text-xs text-stone-200 placeholder:text-stone-500 outline-none"
+            className="w-full bg-[#1b1612] border border-white/10 focus:border-[#dfb563] rounded-lg px-2.5 py-1.5 text-xs text-stone-200 placeholder:text-stone-500 outline-none"
           />
 
           {/* Primary File Upload Button */}
           <label
             data-testid="bg-upload-label"
-            className="flex items-center justify-center gap-2 w-full py-2.5 px-3 rounded-lg bg-[#16191e] hover:bg-[#1e2229] border border-dashed border-white/20 hover:border-[#d9b664]/70 text-xs font-semibold text-[#f3efe7] cursor-pointer transition-colors"
+            className="flex items-center justify-center gap-2 w-full py-2.5 px-3 rounded-lg bg-[#241d17] hover:bg-[#1e2229] border border-dashed border-white/20 hover:border-[#dfb563]/70 text-xs font-semibold text-[#f4ead5] cursor-pointer transition-colors"
           >
-            <Upload size={14} className="text-[#d9b664]" />
+            <Upload size={14} className="text-[#dfb563]" />
             <span>{isProcessing ? 'Processing Image...' : 'Upload Image File'}</span>
             <input
               ref={fileInputRef}
@@ -296,14 +296,14 @@ export const BackgroundPicker: React.FC<BackgroundPickerProps> = ({
                   }
                 }}
                 placeholder="Or paste image URL..."
-                className="w-full bg-[#111316] border border-white/10 focus:border-[#d9b664] rounded-lg pl-7 pr-2.5 py-1.5 text-xs text-stone-200 placeholder:text-stone-500 outline-none"
+                className="w-full bg-[#1b1612] border border-white/10 focus:border-[#dfb563] rounded-lg pl-7 pr-2.5 py-1.5 text-xs text-stone-200 placeholder:text-stone-500 outline-none"
               />
             </div>
             <button
               type="button"
               onClick={handleApplyUrl}
               disabled={!urlInput.trim()}
-              className="px-3 py-1.5 rounded-lg bg-[#d9b664] hover:bg-[#e5c77e] disabled:opacity-40 text-[#0b0d0e] text-xs font-semibold transition-colors shrink-0"
+              className="px-3 py-1.5 rounded-lg bg-[#dfb563] hover:bg-[#e5c77e] disabled:opacity-40 text-[#120f0c] text-xs font-semibold transition-colors shrink-0"
             >
               Use URL
             </button>
@@ -331,11 +331,11 @@ export const BackgroundPicker: React.FC<BackgroundPickerProps> = ({
                       onClick={() => onChangeCustomBackground(asset.id)}
                       className={`group relative rounded-lg overflow-hidden border cursor-pointer transition-all ${
                         isActive
-                          ? 'border-[#d9b664] ring-1 ring-[#d9b664]/60'
+                          ? 'border-[#dfb563] ring-1 ring-[#dfb563]/60'
                           : 'border-white/10 hover:border-white/25'
                       }`}
                     >
-                      <div className="relative aspect-[16/10] w-full bg-[#111316]">
+                      <div className="relative aspect-[16/10] w-full bg-[#1b1612]">
                         <img
                           src={asset.dataUrl}
                           alt={asset.name}
@@ -343,7 +343,7 @@ export const BackgroundPicker: React.FC<BackgroundPickerProps> = ({
                         />
                         <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" />
                         {isActive && (
-                          <div className="absolute top-1.5 left-1.5 w-4 h-4 rounded-full bg-[#d9b664] text-[#0b0d0e] flex items-center justify-center">
+                          <div className="absolute top-1.5 left-1.5 w-4 h-4 rounded-full bg-[#dfb563] text-[#120f0c] flex items-center justify-center">
                             <Check size={11} strokeWidth={3} />
                           </div>
                         )}
@@ -359,7 +359,7 @@ export const BackgroundPicker: React.FC<BackgroundPickerProps> = ({
                           <Trash2 size={11} />
                         </button>
                         <div className="absolute bottom-1 left-2 right-2">
-                          <div className="text-[11px] font-medium text-[#f3efe7] truncate">
+                          <div className="text-[11px] font-medium text-[#f4ead5] truncate">
                             {asset.name}
                           </div>
                         </div>
@@ -370,7 +370,7 @@ export const BackgroundPicker: React.FC<BackgroundPickerProps> = ({
               </div>
             </div>
           ) : (
-            <div className="text-[11px] text-stone-500 text-center py-2 border border-white/5 rounded-lg bg-[#111316]">
+            <div className="text-[11px] text-stone-500 text-center py-2 border border-white/5 rounded-lg bg-[#1b1612]">
               No custom image set — location uses {activeTheme.name} theme standard.
             </div>
           )}

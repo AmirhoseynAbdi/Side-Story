@@ -52,9 +52,39 @@ export const CharacterCutoutImg: React.FC<CharacterCutoutImgProps> = ({
     img.onload = () => {
       if (cancelled) return;
       try {
-        const w = img.naturalWidth || img.width;
-        const h = img.naturalHeight || img.height;
-        if (!w || !h) return;
+        const rawW = img.naturalWidth || img.width;
+        const rawH = img.naturalHeight || img.height;
+        if (!rawW || !rawH) return;
+
+        // Probe corner alpha at native resolution first: already-transparent 16-bit pixel-art
+        // PNGs (e.g. 512x512 nearest-neighbor sprites) pass through untouched without blurring.
+        const probeCanvas = document.createElement('canvas');
+        probeCanvas.width = rawW;
+        probeCanvas.height = rawH;
+        const probeCtx = probeCanvas.getContext('2d', { willReadFrequently: true });
+        if (!probeCtx) return;
+        probeCtx.imageSmoothingEnabled = false;
+        probeCtx.drawImage(img, 0, 0, rawW, rawH);
+
+        const cornerAlpha = (cx: number, cy: number) => probeCtx.getImageData(cx, cy, 1, 1).data[3];
+        const alreadyTransparent =
+          cornerAlpha(0, 0) < 230 ||
+          cornerAlpha(rawW - 1, 0) < 230 ||
+          cornerAlpha(0, rawH - 1) < 230 ||
+          cornerAlpha(rawW - 1, rawH - 1) < 230;
+
+        if (alreadyTransparent) {
+          cutoutCache.set(src, src);
+          if (!cancelled) setResolvedSrc(src);
+          return;
+        }
+
+        // Solid-background raster portrait: snap to crisp 16-bit pixel grid (nearest-neighbor)
+        // and strip exterior uniform background via edge-connected flood fill.
+        const maxPixelDim = 160;
+        const scale = Math.max(rawW, rawH) > maxPixelDim ? maxPixelDim / Math.max(rawW, rawH) : 1;
+        const w = Math.max(32, Math.round(rawW * scale));
+        const h = Math.max(32, Math.round(rawH * scale));
 
         const canvas = document.createElement('canvas');
         canvas.width = w;
@@ -62,11 +92,12 @@ export const CharacterCutoutImg: React.FC<CharacterCutoutImgProps> = ({
         const ctx = canvas.getContext('2d', { willReadFrequently: true });
         if (!ctx) return;
 
+        ctx.imageSmoothingEnabled = false;
         ctx.drawImage(img, 0, 0, w, h);
         const imageData = ctx.getImageData(0, 0, w, h);
-        const result = stripUniformEdgeBackgroundPixels(imageData.data, w, h, 26);
+        const result = stripUniformEdgeBackgroundPixels(imageData.data, w, h, 30);
 
-        if (result.modified) {
+        if (result.modified || scale < 1) {
           ctx.putImageData(imageData, 0, 0);
           const dataUrl = canvas.toDataURL('image/png');
           cutoutCache.set(src, dataUrl);
@@ -98,6 +129,7 @@ export const CharacterCutoutImg: React.FC<CharacterCutoutImgProps> = ({
       referrerPolicy="no-referrer"
       className={className}
       style={{
+        imageRendering: 'pixelated',
         filter: 'drop-shadow(0 12px 18px rgba(0, 0, 0, 0.72)) drop-shadow(0 2px 5px rgba(0, 0, 0, 0.65))',
       }}
     />

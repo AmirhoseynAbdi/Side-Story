@@ -180,9 +180,11 @@ export const D20Roller: React.FC<D20RollerProps> = ({
         driftXPx,
       });
 
-      // Trigger crisp impact clacks on first & second surface contacts
+      // Trigger crisp dice tumble foley on surface contact
       if (frame.bounceStage > lastBounceStageRef.current) {
-        if (frame.bounceStage === 1 || frame.bounceStage === 2) {
+        if (frame.bounceStage === 1) {
+          audioService.playUiSound('dice');
+        } else if (frame.bounceStage === 2) {
           audioService.playUiSound('click');
         }
         lastBounceStageRef.current = frame.bounceStage;

@@ -293,6 +293,14 @@ export interface Agent {
   attachedOptions?: EventOption[];
   /** Base event option IDs dynamically hidden/removed on this NPC */
   removedOptionIds?: string[];
+  /** Unspent Skill Points earned from Level Ups (or starting skill points) */
+  skillPoints?: number;
+  /** Map of SkillTreeNode.id -> unlocked rank (1..maxRank) */
+  skillTreeRanks?: Record<string, number>;
+  /** Permanently slain by narrative events or faction wars — never spawns again */
+  isDead?: boolean;
+  /** Recorded chronicle epitaph / cause of death for fallen characters */
+  causeOfDeath?: string;
 }
 
 export type EnvironmentThemeId =
@@ -365,6 +373,22 @@ export interface WorldNode {
   producedItemTypes?: ItemType[];
   consumedItemTypes?: ItemType[];
   isUnderSiege?: boolean;
+  /** True when a settlement or landmark has been razed into scorched ruins */
+  isDestroyed?: boolean;
+  /** Chronicle summary explaining how this location fell */
+  destroyedSummary?: string;
+  /** Replacement name applied when this location is destroyed */
+  ruinedName?: string;
+  /** Replacement description applied when this location is destroyed */
+  ruinedDescription?: string;
+  /** Replacement survivor/scavenger/looter deck cards populated when destroyed */
+  ruinedAgentIds?: string[];
+  /** True when this location is sealed until unlocked by story progress or prologue completion */
+  isLocked?: boolean;
+  /** Atmospheric reason shown on the World Map when this location is sealed */
+  lockReason?: string;
+  /** Marks this location as part of the opening playable prologue */
+  isPrologueZone?: boolean;
   /** Arbitrary custom location variables mutated or checked by card options */
   variables?: Record<string, VariableValue>;
 }
@@ -375,9 +399,6 @@ export interface GameLogEntry {
   message: string;
   type: 'info' | 'system' | 'error' | 'combat' | 'magic' | 'loot';
 }
-
-export type StoryTreeBranch = 'REALM' | 'CROWN' | 'GUILD' | 'ARCANE';
-export type StoryNodeStatus = 'completed' | 'active' | 'available' | 'locked' | 'exclusive_locked';
 
 export type FactionStandingTier = 'Allied' | 'Friendly' | 'Neutral' | 'Wary' | 'Hostile';
 
@@ -408,7 +429,18 @@ export interface RealmChronicleEntry {
 }
 
 export interface StoryWorldChange {
-    kind: 'LOCATION_MUTATION' | 'AGENT_DIALOGUE' | 'PLAYER_FACTION' | 'PLAYER_ITEM' | 'PLAYER_RESOURCE' | 'FACTION_STANDING';
+    kind:
+      | 'LOCATION_MUTATION'
+      | 'AGENT_DIALOGUE'
+      | 'PLAYER_FACTION'
+      | 'PLAYER_ITEM'
+      | 'PLAYER_RESOURCE'
+      | 'FACTION_STANDING'
+      | 'DESTROY_LOCATION'
+      | 'KILL_AGENT'
+      | 'DESTROY_FACTION'
+      | 'UNLOCK_LOCATION'
+      | 'LOCK_LOCATION';
     locationId?: string;
     stabilityDelta?: number;
     controllingFaction?: string;
@@ -422,54 +454,17 @@ export interface StoryWorldChange {
     quantity?: number;
     goldDelta?: number;
     xpDelta?: number;
+    /** Used by DESTROY_LOCATION to transform a city/hub into scorched ruins */
+    ruinedName?: string;
+    ruinedDescription?: string;
+    ruinedAgentIds?: string[];
+    casualtyAgentIds?: string[];
+    ruinedTheme?: EnvironmentThemeId;
+    /** Used by KILL_AGENT to record the permanent cause of death */
+    causeOfDeath?: string;
+    /** Used by LOCK_LOCATION to explain why a road is sealed */
+    lockReason?: string;
     summary: string;
-}
-
-export interface StoryTreeRequirement {
-    minLevel?: number;
-    minGold?: number;
-    reqItemId?: string;
-    reqStoryFlag?: string;
-}
-
-export interface StoryTreeNode {
-    id: string;
-    title: string;
-    subtitle: string;
-    branch: StoryTreeBranch;
-    tier: number; // Row in the focus tree (0..4)
-    col: number;  // Column position (0..2, supports decimals like 0.5 or 1.5 for centered nodes)
-    prerequisites: string[]; // ALL required unless prereqMode === 'ANY'
-    prereqMode?: 'ALL' | 'ANY';
-    mutuallyExclusiveWith?: string[];
-    locationId: string;
-    targetAgentId: string;
-    icon: string;
-    summary: string;
-    worldObjectiveHint: string;
-    requirements?: StoryTreeRequirement;
-    worldChanges: StoryWorldChange[];
-    storyFlagsGranted: string[];
-    eventTitle: string;
-    eventDescription: string;
-    eventDialogue: string[];
-    eventOptions: EventOption[];
-    /** Action injected onto the target NPC's regular encounter card while this focus is active */
-    worldNpcOption?: EventOption;
-}
-
-export interface StoryNodeHistoryEntry {
-    nodeId: string;
-    turn: number;
-    outcome: string;
-}
-
-export interface StoryTreeState {
-    activeNodeId: string | null;
-    completedNodeIds: string[];
-    lockedNodeIds: string[];
-    storyFlags: string[];
-    nodeHistory: StoryNodeHistoryEntry[];
 }
 
 export type ComparisonOp = '>=' | '<=' | '>' | '<' | '==' | '!=' | 'CONTAINS' | 'NOT_CONTAINS';
@@ -485,10 +480,10 @@ export interface Condition {
       | 'MAX_LOCATION_STABILITY'
       | 'HAS_ITEM'
       | 'HAS_QUEST'
+      | 'COMPLETED_QUEST'
+      | 'ACTIVE_QUEST'
       | 'IS_UNDER_SIEGE'
       | 'HAS_STORY_FLAG'
-      | 'COMPLETED_STORY_NODE'
-      | 'ACTIVE_STORY_NODE'
       | 'NPC_VAR'
       | 'PLAYER_VAR'
       | 'LOCATION_VAR'
@@ -512,7 +507,24 @@ export type ActionTarget =
   | 'CINEMATIC'
   | 'QUEST';
 export type ActionOp = 'ADD' | 'SUB' | 'SET' | 'MUL' | 'TOGGLE' | 'PUSH' | 'REMOVE';
-export type SystemTrigger = 'TRADE' | 'COMBAT' | 'SIEGE' | 'DEFEND' | 'ALCHEMY' | 'MAP' | 'CLOSE' | 'JOIN_DEFENDERS' | 'JOIN_ATTACKERS' | 'CUTSCENE';
+export type SystemTrigger =
+  | 'TRADE'
+  | 'COMBAT'
+  | 'SIEGE'
+  | 'DEFEND'
+  | 'ALCHEMY'
+  | 'MAP'
+  | 'CLOSE'
+  | 'JOIN_DEFENDERS'
+  | 'JOIN_ATTACKERS'
+  | 'CUTSCENE'
+  | 'SKILL_TREE'
+  | 'LEVEL_UP'
+  | 'LORE'
+  | 'SPELLBOOK'
+  | 'INVENTORY'
+  | 'QUEST_JOURNAL'
+  | 'CAMP_REST';
 
 export interface CreateLocationEffectPayload {
   id: string;
@@ -627,10 +639,16 @@ export interface ActionOutcome {
     trigger?: SystemTrigger;
     /** Optional Cutscene ID played immediately when this outcome executes (works with trigger: 'CUTSCENE' or alongside any other action). */
     cutsceneId?: string;
+    /** Optional Lore Item ID opened when trigger is 'LORE' (falls back to loreTitle/loreText if omitted). */
+    loreItemId?: string;
+    /** Optional inline Lore title when trigger is 'LORE' without a loreItemId. */
+    loreTitle?: string;
+    /** Optional inline Lore body text when trigger is 'LORE' without a loreItemId. */
+    loreText?: string;
+    /** Optional explicit merchant/NPC Agent ID for trigger: 'TRADE' (defaults to active card target). */
+    tradePartnerId?: string;
     nextDialogues?: string[];
     setStoryFlags?: string[];
-    completeStoryNodeId?: string;
-    activateStoryNodeId?: string;
     worldChanges?: StoryWorldChange[];
     questShift?: QuestPathShift;
     /** Outcomes executed automatically when a combat triggered by this outcome ends */
@@ -700,9 +718,13 @@ export interface GameEvent {
     locationId: string;
     description: string;
     options: EventOption[];
-    storyNodeId?: string;
-    storyNodeTitle?: string;
-    storyDialogue?: string[];
+    /** Present on swipeable Quest Starter & Quest Chapter cards inside a location deck */
+    questId?: string;
+    questStepId?: string;
+    questTitle?: string;
+    questObjective?: string;
+    questChapterLabel?: string;
+    questStepOptions?: Record<string, QuestStepOption>;
 }
 
 export interface FloatingText {
@@ -781,8 +803,10 @@ export interface GameSettings {
     diceSpeed?: 'normal' | 'quick';
     isMuted: boolean;
     masterVolume?: number; // 0 - 100 (default 85)
+    musicVolume?: number; // 0 - 100 (default 72)
     sfxVolume?: number; // 0 - 100 (default 80)
     ambientVolume?: number; // 0 - 100 (default 70)
+    isMusicMuted?: boolean;
     isSfxMuted?: boolean;
     isAmbientMuted?: boolean;
     ambientEnvironmentsEnabled?: boolean;
@@ -796,8 +820,14 @@ export interface GameSettings {
 }
 
 export interface Recipe {
+    id?: string;
+    name?: string;
     ingredients: string[];
     result: string;
+    /** Optional base discovery chance (5-95) when brewing without a recipe scroll (defaults to 30). */
+    baseChance?: number;
+    /** Optional director note / crafting hint shown in the Alchemist's Formula Book. */
+    notes?: string;
 }
 
 export type QuestConditionType =
@@ -833,6 +863,12 @@ export interface QuestStarterCard {
 export interface QuestStepOption {
   id: string;
   label: string;
+  /** Optional explicit directional swipe slot (LEFT / RIGHT / UP / DOWN) on the quest step card. */
+  slot?: CardSwipeSlot;
+  /** Optional gold cost required (and deducted) to choose this quest option. */
+  reqGold?: number;
+  /** Optional inventory item ID required to choose this quest option. */
+  reqItemId?: string;
   nextStepIndex?: number | 'NEXT' | 'COMPLETE';
   nextStepId?: string;
   isCheck?: boolean;
@@ -845,6 +881,24 @@ export interface QuestStepOption {
   combatEnemyId?: string;
   /** Controls when combatEnemyId launches combat during a skill check (defaults to 'ALWAYS'). */
   combatTriggerOn?: 'ALWAYS' | 'SUCCESS' | 'FAILURE';
+  /** Optional RPG module launched by this quest choice (TRADE, ALCHEMY, CUTSCENE, SKILL_TREE, LEVEL_UP, LORE, SPELLBOOK, INVENTORY, QUEST_JOURNAL, MAP, CAMP_REST, COMBAT, etc.). */
+  trigger?: SystemTrigger;
+  /** Controls when trigger launches on a skill check (defaults to 'SUCCESS'). */
+  triggerOn?: 'ALWAYS' | 'SUCCESS' | 'FAILURE';
+  /** Optional Cutscene ID played immediately when this choice resolves. */
+  cutsceneId?: string;
+  /** Optional Lore item ID opened when trigger is 'LORE'. */
+  loreItemId?: string;
+  /** Optional inline Lore title opened when trigger is 'LORE'. */
+  loreTitle?: string;
+  /** Optional inline Lore text opened when trigger is 'LORE'. */
+  loreText?: string;
+  /** Optional merchant/NPC Agent ID opened when trigger is 'TRADE'. */
+  tradePartnerId?: string;
+  /** Controls whether the outcome card shows auto modules ('AUTO') or custom director copy ('CUSTOM'). */
+  outcomeDisplayMode?: OutcomeDisplayMode;
+  /** Custom director outcome text when outcomeDisplayMode is 'CUSTOM'. */
+  customOutcomeText?: string;
   /** Universal world/NPC/location/audio/cinematic/quest effects applied when this choice succeeds (or always when not a check). */
   effects?: ActionEffect[];
   /** Universal world/NPC/location/audio/cinematic/quest effects applied when this choice's skill check fails. */
@@ -865,6 +919,8 @@ export interface QuestStepOption {
   reqQuestFlags?: string[];
   reqNotQuestFlags?: string[];
   worldImpactOverride?: QuestWorldImpact;
+  /** Mid-quest devastating or systemic world changes executed immediately when this choice succeeds */
+  worldChanges?: StoryWorldChange[];
   rewardBonusGold?: number;
   rewardBonusXp?: number;
   endingTitle?: string;
@@ -952,7 +1008,7 @@ export interface ActiveQuestProgress {
 export interface PlayerQuestState {
   activeQuests: Record<string, ActiveQuestProgress>;
   completedQuestIds: string[];
-  activeTheaterQuestId: string | null;
+  focusedQuestId?: string | null;
   refusedQuestIdsThisTurn?: string[];
 }
 
@@ -963,8 +1019,7 @@ export type NarrativeTriggerType =
   | 'ON_NEW_GAME'
   | 'ON_LOCATION_ENTER'
   | 'ON_QUEST_ACCEPT'
-  | 'ON_QUEST_COMPLETE'
-  | 'ON_STORY_NODE_COMPLETE';
+  | 'ON_QUEST_COMPLETE';
 
 export interface NarrativeTrigger {
   type: NarrativeTriggerType;
@@ -1197,13 +1252,92 @@ export interface SaveData {
   turnCount: number;
   timestamp: number;
   questState: PlayerQuestState;
-  storyTreeState: StoryTreeState;
+  storyFlags?: string[];
   factionStandings: Record<string, number>;
   worldVariables?: Record<string, VariableValue>;
   seenNarrativeIds?: string[];
   realmChronicle: RealmChronicleEntry[];
   resourceNpcLastGatheredTurn: Record<string, number>;
+  deadAgentIds?: string[];
+  destroyedFactionIds?: string[];
   hasSeenIntro?: boolean;
 }
+
+export type SkillTreeCostRule = 'ANY_ONE' | 'ALL_REQUIRED';
+
+export type SkillUpgradePaymentMethod = 'SKILL_POINTS' | 'XP' | 'ITEMS' | 'ALL_REQUIRED';
+
+export interface SkillTreeItemCost {
+  itemId: string;
+  quantity: number;
+}
+
+export interface SkillTreeStatBonuses {
+  str?: number;
+  dex?: number;
+  con?: number;
+  int?: number;
+  wis?: number;
+  cha?: number;
+  maxHp?: number;
+  maxMana?: number;
+  maxStamina?: number;
+  ac?: number;
+}
+
+export interface SkillTreeBranch {
+  id: string;
+  name: string;
+  tagline: string;
+  accentColor: string;
+  icon: string;
+}
+
+export interface SkillTreeNode {
+  id: string;
+  branchId: string;
+  title: string;
+  description: string;
+  icon: string;
+  /** Vertical progression tier (0 = root, 1..4 = deeper tiers) */
+  tier: number;
+  /** Horizontal slot within the branch or grid (0..2) */
+  column: number;
+  maxRank: number;
+  minLevel?: number;
+  prerequisiteNodeIds: string[];
+  /**
+   * ANY_ONE: Player may choose any ONE enabled & configured cost (Skill Points OR XP OR Item(s)).
+   * ALL_REQUIRED: Player must pay all enabled & configured costs together (e.g. 1 Skill Point + 1 Tablet, or solely 1 Tablet if SP/XP cost is 0).
+   */
+  upgradeRule: SkillTreeCostRule;
+  skillPointCost?: number;
+  xpCost?: number;
+  itemCosts?: SkillTreeItemCost[];
+  bonuses: SkillTreeStatBonuses;
+  unlockAbilityId?: string;
+  unlockSpellId?: string;
+  bonusGold?: number;
+  storyFlagGranted?: string;
+}
+
+export interface SkillTreeConfig {
+  id: string;
+  title: string;
+  subtitle: string;
+  /** Allow nodes with skillPointCost > 0 to be upgraded via Level-Up Skill Points */
+  allowSkillPointUpgrade: boolean;
+  /** Skill points awarded on every hero Level Up */
+  pointsPerLevel: number;
+  /** Starting Skill Points granted to a new hero */
+  startingSkillPoints: number;
+  /** Allow nodes with xpCost > 0 to be upgraded by spending XP directly */
+  allowXpUpgrade: boolean;
+  /** Allow nodes with itemCosts to be upgraded by consuming items from inventory */
+  allowItemUpgrade: boolean;
+  branches: SkillTreeBranch[];
+  nodes: SkillTreeNode[];
+}
+
 
 
