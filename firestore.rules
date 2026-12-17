@@ -9,7 +9,9 @@ service cloud.firestore {
 
     // Pillar 3: Reusable Global Primitives
     function isSignedIn() {
-      return request.auth != null;
+      return request.auth != null &&
+        (!('firebase' in request.auth.token) ||
+         request.auth.token.firebase.sign_in_provider != 'anonymous');
     }
 
     function isOwner(userId) {
@@ -56,8 +58,8 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
-    // Pillar 2: Validation Blueprint — CloudSaveSlot (synced with firebase-blueprint.json)
-    function isValidCloudSaveSlot(data, userId, slotId) {
+    // Pillar 2: Validation Blueprint — CloudSaveSlot summary (synced with firebase-blueprint.json)
+    function isValidCloudSaveSummary(data, userId, slotId) {
       return data.keys().hasAll([
           'ownerId',
           'slotId',
@@ -70,7 +72,8 @@ service cloud.firestore {
           'turnCount',
           'gold',
           'locationName',
-          'savePayload',
+          'clientTimestamp',
+          'payloadSchemaVersion',
           'createdAt',
           'updatedAt'
         ]) &&
@@ -86,7 +89,8 @@ service cloud.firestore {
           'turnCount',
           'gold',
           'locationName',
-          'savePayload',
+          'clientTimestamp',
+          'payloadSchemaVersion',
           'createdAt',
           'updatedAt'
         ]) &&
@@ -122,6 +126,46 @@ service cloud.firestore {
         data.locationName is string &&
         data.locationName.size() >= 1 &&
         data.locationName.size() <= 80 &&
+        data.clientTimestamp is int &&
+        data.clientTimestamp >= 0 &&
+        data.clientTimestamp <= 9999999999999 &&
+        data.payloadSchemaVersion is int &&
+        data.payloadSchemaVersion == 7 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Pillar 2: Validation Blueprint — CloudSavePayload (synced with firebase-blueprint.json)
+    function isValidCloudSavePayload(data, userId, slotId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'slotId',
+          'version',
+          'clientTimestamp',
+          'savePayload',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId',
+          'slotId',
+          'version',
+          'clientTimestamp',
+          'savePayload',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.ownerId is string &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.ownerId == userId &&
+        isValidSlotId(data.slotId) &&
+        data.slotId == slotId &&
+        data.version is int &&
+        data.version == 7 &&
+        data.clientTimestamp is int &&
+        data.clientTimestamp >= 0 &&
+        data.clientTimestamp <= 9999999999999 &&
         data.savePayload is map &&
         data.savePayload.keys().size() >= 5 &&
         data.savePayload.keys().size() <= 30 &&
@@ -132,15 +176,13 @@ service cloud.firestore {
     // Collection: /users/{userId} (Owner-only PII-isolated account profile)
     match /users/{userId} {
       allow list: if false;
-      allow get: if isSignedIn() && isValidId(userId) && isOwner(userId);
-      allow create: if isSignedIn() &&
-        isValidId(userId) &&
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow create: if isValidId(userId) &&
         isOwner(userId) &&
         isValidUserProfile(incoming(), userId) &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time;
-      allow update: if isSignedIn() &&
-        isValidId(userId) &&
+      allow update: if isValidId(userId) &&
         isOwner(userId) &&
         isValidUserProfile(incoming(), userId) &&
         incoming().uid == existing().uid &&
@@ -148,12 +190,11 @@ service cloud.firestore {
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
         incoming().diff(existing()).affectedKeys().hasOnly(['username', 'updatedAt']);
-      allow delete: if isSignedIn() && isValidId(userId) && isOwner(userId);
+      allow delete: if isValidId(userId) && isOwner(userId);
 
-      // Subcollection: /users/{userId}/saves/{slotId} (Master-Gated Cloud Save Slots)
+      // Subcollection: /users/{userId}/saves/{slotId} (Lightweight Summary Docs)
       match /saves/{slotId} {
-        allow get: if isSignedIn() &&
-          isValidId(userId) &&
+        allow get: if isValidId(userId) &&
           isValidSlotId(slotId) &&
           isOwner(userId) &&
           exists(/databases/$(database)/documents/users/$(userId));
@@ -163,26 +204,26 @@ service cloud.firestore {
           request.auth.uid == userId &&
           resource.data.ownerId == request.auth.uid;
 
-        allow create: if isSignedIn() &&
-          isValidId(userId) &&
+        allow create: if isValidId(userId) &&
           isValidSlotId(slotId) &&
           isOwner(userId) &&
-          isValidCloudSaveSlot(incoming(), userId, slotId) &&
+          isValidCloudSaveSummary(incoming(), userId, slotId) &&
           incoming().createdAt == request.time &&
           incoming().updatedAt == request.time &&
-          exists(/databases/$(database)/documents/users/$(userId));
+          exists(/databases/$(database)/documents/users/$(userId)) &&
+          existsAfter(/databases/$(database)/documents/users/$(userId)/savePayloads/$(slotId)) &&
+          getAfter(/databases/$(database)/documents/users/$(userId)/savePayloads/$(slotId)).data.clientTimestamp == incoming().clientTimestamp;
 
-        allow update: if isSignedIn() &&
-          isValidId(userId) &&
+        allow update: if isValidId(userId) &&
           isValidSlotId(slotId) &&
           isOwner(userId) &&
-          isValidCloudSaveSlot(incoming(), userId, slotId) &&
+          isValidCloudSaveSummary(incoming(), userId, slotId) &&
           incoming().ownerId == existing().ownerId &&
           incoming().slotId == existing().slotId &&
           incoming().createdAt == existing().createdAt &&
           incoming().updatedAt == request.time &&
           (
-            // Action: Save / Overwrite Slot Progress
+            // Action 1: Standard Save / Overwrite Slot Summary
             incoming().diff(existing()).affectedKeys().hasOnly([
               'version',
               'characterName',
@@ -193,14 +234,78 @@ service cloud.firestore {
               'turnCount',
               'gold',
               'locationName',
-              'savePayload',
+              'clientTimestamp',
+              'payloadSchemaVersion',
               'updatedAt'
-            ])
+            ]) ||
+            // Action 2: Legacy Save Migration (strips inline savePayload into savePayloads subcollection)
+            (
+              'savePayload' in existing() &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'version',
+                'characterName',
+                'characterClass',
+                'characterOrigin',
+                'characterPortrait',
+                'level',
+                'turnCount',
+                'gold',
+                'locationName',
+                'clientTimestamp',
+                'payloadSchemaVersion',
+                'savePayload',
+                'updatedAt'
+              ])
+            )
           ) &&
+          exists(/databases/$(database)/documents/users/$(userId)) &&
+          existsAfter(/databases/$(database)/documents/users/$(userId)/savePayloads/$(slotId)) &&
+          getAfter(/databases/$(database)/documents/users/$(userId)/savePayloads/$(slotId)).data.clientTimestamp == incoming().clientTimestamp;
+
+        allow delete: if isValidId(userId) &&
+          isValidSlotId(slotId) &&
+          isOwner(userId) &&
+          exists(/databases/$(database)/documents/users/$(userId));
+      }
+
+      // Subcollection: /users/{userId}/savePayloads/{slotId} (Heavy State Payloads — no bulk list)
+      match /savePayloads/{slotId} {
+        allow list: if false;
+
+        allow get: if isValidId(userId) &&
+          isValidSlotId(slotId) &&
+          isOwner(userId) &&
           exists(/databases/$(database)/documents/users/$(userId));
 
-        allow delete: if isSignedIn() &&
-          isValidId(userId) &&
+        allow create: if isValidId(userId) &&
+          isValidSlotId(slotId) &&
+          isOwner(userId) &&
+          isValidCloudSavePayload(incoming(), userId, slotId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/users/$(userId)) &&
+          existsAfter(/databases/$(database)/documents/users/$(userId)/saves/$(slotId)) &&
+          getAfter(/databases/$(database)/documents/users/$(userId)/saves/$(slotId)).data.clientTimestamp == incoming().clientTimestamp;
+
+        allow update: if isValidId(userId) &&
+          isValidSlotId(slotId) &&
+          isOwner(userId) &&
+          isValidCloudSavePayload(incoming(), userId, slotId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().slotId == existing().slotId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'version',
+            'clientTimestamp',
+            'savePayload',
+            'updatedAt'
+          ]) &&
+          exists(/databases/$(database)/documents/users/$(userId)) &&
+          existsAfter(/databases/$(database)/documents/users/$(userId)/saves/$(slotId)) &&
+          getAfter(/databases/$(database)/documents/users/$(userId)/saves/$(slotId)).data.clientTimestamp == incoming().clientTimestamp;
+
+        allow delete: if isValidId(userId) &&
           isValidSlotId(slotId) &&
           isOwner(userId) &&
           exists(/databases/$(database)/documents/users/$(userId));

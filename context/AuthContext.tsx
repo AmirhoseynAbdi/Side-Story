@@ -10,11 +10,12 @@ import {
 } from 'firebase/auth';
 import { auth, firebaseProjectId, googleProvider } from '../services/firebase';
 import {
+  batchSyncSaveSlotsToCloud,
+  CloudSlotState,
   deleteCloudSaveSlot,
   ensureUserProfileDoc,
   identifierToAuthEmail,
-  loadAllCloudSaves,
-  syncSaveSlotToCloud,
+  loadCloudSavesDelta,
   validateUsernameInput,
 } from '../services/cloudSaveService';
 import { SAVE_PROFILE_IDS, SaveData, SaveProfileId, storageService } from '../services/storageService';
@@ -45,6 +46,7 @@ interface AuthContextValue {
 }
 
 const GUEST_STORAGE_KEY = 'dungeon_agent_guest_mode_v1';
+const CLOUD_SYNC_DEBOUNCE_MS = 1500;
 
 const safeReadGuestFlag = (): boolean => {
   try {
@@ -117,6 +119,41 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [profilesVersion, setProfilesVersion] = useState(0);
   const [authError, setAuthError] = useState<string | null>(null);
   const syncQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const knownCloudSlotsRef = useRef<Partial<Record<SaveProfileId, CloudSlotState>>>({});
+  const pendingSavesRef = useRef<Map<SaveProfileId, SaveData>>(new Map());
+  const lastSyncedTsRef = useRef<Partial<Record<SaveProfileId, number>>>({});
+  const debounceTimerRef = useRef<number | null>(null);
+  const activeUidRef = useRef<string | null>(null);
+
+  const flushPendingCloudSaves = useCallback(async (uidOverride?: string | null) => {
+    if (debounceTimerRef.current !== null) {
+      window.clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
+    const targetUid = uidOverride ?? activeUidRef.current;
+    if (!targetUid || pendingSavesRef.current.size === 0) return;
+
+    const batchEntries = Array.from(pendingSavesRef.current.entries()).map(([slotId, saveData]) => ({
+      slotId,
+      saveData,
+    }));
+    pendingSavesRef.current.clear();
+
+    setCloudSyncState('syncing');
+    syncQueueRef.current = syncQueueRef.current
+      .then(() => batchSyncSaveSlotsToCloud(targetUid, batchEntries, knownCloudSlotsRef.current))
+      .then(() => {
+        for (const { slotId, saveData } of batchEntries) {
+          lastSyncedTsRef.current[slotId] = saveData.timestamp;
+        }
+        setCloudSyncState('synced');
+      })
+      .catch((e) => {
+        console.error('Cloud save batch upload failed:', e);
+        setCloudSyncState('error');
+      });
+    await syncQueueRef.current;
+  }, []);
 
   const clearAuthError = useCallback(() => setAuthError(null), []);
 
@@ -129,6 +166,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       (user.email ? user.email.split('@')[0] : '') ||
       'Adventurer';
 
+    activeUidRef.current = user.uid;
+    knownCloudSlotsRef.current = {};
+    pendingSavesRef.current.clear();
+    lastSyncedTsRef.current = {};
+
     storageService.setNamespace(user.uid);
     const prevPackId = storageService.getStoryPackId();
     storageService.setStoryPackId(null);
@@ -137,16 +179,44 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     let resolvedUsername = rawUsername;
     try {
       resolvedUsername = await ensureUserProfileDoc(user.uid, rawUsername, authProvider);
-      const cloudSaves = await loadAllCloudSaves(user.uid);
+
+      const localSavesBySlot: Partial<Record<SaveProfileId, SaveData>> = {};
+      const localTimestamps: Partial<Record<SaveProfileId, number>> = {};
       for (const slotId of SAVE_PROFILE_IDS) {
-        const cloudSave = cloudSaves[slotId];
         const localSave = storageService.loadGame(slotId);
-        if (cloudSave && (!localSave || (cloudSave.timestamp || 0) >= (localSave.timestamp || 0))) {
-          storageService.saveGame(cloudSave, slotId, { skipCloudSync: true });
-        } else if (localSave && !cloudSave) {
-          await syncSaveSlotToCloud(user.uid, slotId, localSave);
+        if (localSave) {
+          localSavesBySlot[slotId] = localSave;
+          localTimestamps[slotId] = localSave.timestamp || 0;
         }
       }
+
+      const { saves: cloudSaves, knownSlots } = await loadCloudSavesDelta(user.uid, localTimestamps);
+      knownCloudSlotsRef.current = knownSlots;
+
+      const slotsToUpload: Array<{ slotId: SaveProfileId; saveData: SaveData }> = [];
+      for (const slotId of SAVE_PROFILE_IDS) {
+        const cloudSave = cloudSaves[slotId];
+        const localSave = localSavesBySlot[slotId];
+        const slotMeta = knownSlots[slotId];
+        const cloudTs = cloudSave?.timestamp ?? slotMeta?.clientTimestamp ?? 0;
+
+        if (cloudSave && (!localSave || cloudTs >= (localSave.timestamp || 0))) {
+          storageService.saveGame(cloudSave, slotId, { skipCloudSync: true });
+          lastSyncedTsRef.current[slotId] = cloudSave.timestamp;
+        } else if (localSave && (!slotMeta?.summaryExists || (localSave.timestamp || 0) > cloudTs)) {
+          slotsToUpload.push({ slotId, saveData: localSave });
+        } else if (localSave && slotMeta?.summaryExists) {
+          lastSyncedTsRef.current[slotId] = localSave.timestamp;
+        }
+      }
+
+      if (slotsToUpload.length > 0) {
+        await batchSyncSaveSlotsToCloud(user.uid, slotsToUpload, knownCloudSlotsRef.current);
+        for (const { slotId, saveData } of slotsToUpload) {
+          lastSyncedTsRef.current[slotId] = saveData.timestamp;
+        }
+      }
+
       setCloudSyncState('synced');
     } catch (err) {
       console.error('Cloud save hydration failed:', err);
@@ -157,19 +227,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     storageService.setCloudSyncHooks({
       onSave: (slotId: SaveProfileId, payload: SaveData) => {
-        setCloudSyncState('syncing');
-        syncQueueRef.current = syncQueueRef.current
-          .then(() => syncSaveSlotToCloud(user.uid, slotId, payload))
-          .then(() => setCloudSyncState('synced'))
-          .catch((e) => {
-            console.error('Cloud save upload failed:', e);
-            setCloudSyncState('error');
-          });
+        if (lastSyncedTsRef.current[slotId] === payload.timestamp) return;
+        pendingSavesRef.current.set(slotId, payload);
+        if (debounceTimerRef.current !== null) {
+          window.clearTimeout(debounceTimerRef.current);
+        }
+        debounceTimerRef.current = window.setTimeout(() => {
+          void flushPendingCloudSaves(user.uid);
+        }, CLOUD_SYNC_DEBOUNCE_MS);
       },
       onDelete: (slotId: SaveProfileId) => {
+        pendingSavesRef.current.delete(slotId);
+        delete lastSyncedTsRef.current[slotId];
         setCloudSyncState('syncing');
         syncQueueRef.current = syncQueueRef.current
-          .then(() => deleteCloudSaveSlot(user.uid, slotId))
+          .then(() => deleteCloudSaveSlot(user.uid, slotId, knownCloudSlotsRef.current))
           .then(() => setCloudSyncState('synced'))
           .catch((e) => {
             console.error('Cloud save delete failed:', e);
@@ -188,7 +260,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
     setIsGuest(false);
     setProfilesVersion((v) => v + 1);
-  }, []);
+  }, [flushPendingCloudSaves]);
 
   useEffect(() => {
     let settled = false;
@@ -318,6 +390,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setAuthError(null);
     setIsBusy(true);
     try {
+      await flushPendingCloudSaves();
+      activeUidRef.current = null;
+      knownCloudSlotsRef.current = {};
+      pendingSavesRef.current.clear();
+      lastSyncedTsRef.current = {};
       storageService.setCloudSyncHooks({});
       storageService.setNamespace(null);
       safeWriteGuestFlag(false);
@@ -333,7 +410,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } finally {
       setIsBusy(false);
     }
-  }, []);
+  }, [flushPendingCloudSaves]);
 
   return (
     <AuthContext.Provider

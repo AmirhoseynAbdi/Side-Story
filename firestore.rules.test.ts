@@ -5,10 +5,14 @@ import path from 'node:path';
 
 const rulesText = fs.readFileSync(path.resolve('firestore.rules'), 'utf8');
 const blueprint = JSON.parse(fs.readFileSync(path.resolve('firebase-blueprint.json'), 'utf8'));
+const indexes = JSON.parse(fs.readFileSync(path.resolve('firestore.indexes.json'), 'utf8'));
 
 interface MockAuth {
   uid: string;
-  token?: { email_verified?: boolean };
+  token?: {
+    email_verified?: boolean;
+    firebase?: { sign_in_provider?: string };
+  };
 }
 
 interface MockRequest {
@@ -21,7 +25,7 @@ const ID_REGEX = /^[a-zA-Z0-9_\-]+$/;
 const USERNAME_REGEX = /^[a-zA-Z0-9_\-\. ]+$/;
 const VALID_SLOTS = new Set(['slot_1', 'slot_2', 'slot_3']);
 const USER_KEYS = ['uid', 'username', 'authProvider', 'createdAt', 'updatedAt'];
-const SAVE_KEYS = [
+const SUMMARY_KEYS = [
   'ownerId',
   'slotId',
   'version',
@@ -33,13 +37,28 @@ const SAVE_KEYS = [
   'turnCount',
   'gold',
   'locationName',
+  'clientTimestamp',
+  'payloadSchemaVersion',
+  'createdAt',
+  'updatedAt',
+];
+const PAYLOAD_KEYS = [
+  'ownerId',
+  'slotId',
+  'version',
+  'clientTimestamp',
   'savePayload',
   'createdAt',
   'updatedAt',
 ];
 
-function isValidUserProfile(data: Record<string, unknown>, req: MockRequest, userId: string): boolean {
+function isNonAnonymousSignedIn(req: MockRequest): boolean {
   if (!req.auth) return false;
+  return req.auth.token?.firebase?.sign_in_provider !== 'anonymous';
+}
+
+function isValidUserProfile(data: Record<string, unknown>, req: MockRequest, userId: string): boolean {
+  if (!isNonAnonymousSignedIn(req) || !req.auth) return false;
   const keys = Object.keys(data);
   if (!USER_KEYS.every((k) => keys.includes(k)) || !keys.every((k) => USER_KEYS.includes(k))) {
     return false;
@@ -60,15 +79,15 @@ function isValidUserProfile(data: Record<string, unknown>, req: MockRequest, use
   return typeof data.createdAt === 'number' && typeof data.updatedAt === 'number';
 }
 
-function isValidCloudSaveSlot(
+function isValidCloudSaveSummary(
   data: Record<string, unknown>,
   req: MockRequest,
   userId: string,
   slotId: string
 ): boolean {
-  if (!req.auth) return false;
+  if (!isNonAnonymousSignedIn(req) || !req.auth) return false;
   const keys = Object.keys(data);
-  if (!SAVE_KEYS.every((k) => keys.includes(k)) || !keys.every((k) => SAVE_KEYS.includes(k))) {
+  if (!SUMMARY_KEYS.every((k) => keys.includes(k)) || !keys.every((k) => SUMMARY_KEYS.includes(k))) {
     return false;
   }
   if (
@@ -81,6 +100,14 @@ function isValidCloudSaveSlot(
   }
   if (!VALID_SLOTS.has(slotId) || data.slotId !== slotId) return false;
   if (!Number.isInteger(data.version) || data.version !== 7) return false;
+  if (!Number.isInteger(data.payloadSchemaVersion) || data.payloadSchemaVersion !== 7) return false;
+  if (
+    !Number.isInteger(data.clientTimestamp) ||
+    (data.clientTimestamp as number) < 0 ||
+    (data.clientTimestamp as number) > 9999999999999
+  ) {
+    return false;
+  }
   if (typeof data.characterName !== 'string' || data.characterName.length < 1 || data.characterName.length > 32) {
     return false;
   }
@@ -98,9 +125,40 @@ function isValidCloudSaveSlot(
     return false;
   }
   if (!Number.isInteger(data.level) || (data.level as number) < 1 || (data.level as number) > 99) return false;
-  if (!Number.isInteger(data.turnCount) || (data.turnCount as number) < 0) return false;
-  if (!Number.isInteger(data.gold) || (data.gold as number) < 0) return false;
+  if (!Number.isInteger(data.turnCount) || (data.turnCount as number) < 0 || (data.turnCount as number) > 1000000) return false;
+  if (!Number.isInteger(data.gold) || (data.gold as number) < 0 || (data.gold as number) > 100000000) return false;
   if (typeof data.locationName !== 'string' || data.locationName.length < 1 || data.locationName.length > 80) {
+    return false;
+  }
+  return typeof data.createdAt === 'number' && typeof data.updatedAt === 'number';
+}
+
+function isValidCloudSavePayload(
+  data: Record<string, unknown>,
+  req: MockRequest,
+  userId: string,
+  slotId: string
+): boolean {
+  if (!isNonAnonymousSignedIn(req) || !req.auth) return false;
+  const keys = Object.keys(data);
+  if (!PAYLOAD_KEYS.every((k) => keys.includes(k)) || !keys.every((k) => PAYLOAD_KEYS.includes(k))) {
+    return false;
+  }
+  if (
+    typeof data.ownerId !== 'string' ||
+    !ID_REGEX.test(data.ownerId) ||
+    data.ownerId !== req.auth.uid ||
+    data.ownerId !== userId
+  ) {
+    return false;
+  }
+  if (!VALID_SLOTS.has(slotId) || data.slotId !== slotId) return false;
+  if (!Number.isInteger(data.version) || data.version !== 7) return false;
+  if (
+    !Number.isInteger(data.clientTimestamp) ||
+    (data.clientTimestamp as number) < 0 ||
+    (data.clientTimestamp as number) > 9999999999999
+  ) {
     return false;
   }
   if (typeof data.savePayload !== 'object' || data.savePayload === null || Array.isArray(data.savePayload)) {
@@ -111,22 +169,40 @@ function isValidCloudSaveSlot(
   return typeof data.createdAt === 'number' && typeof data.updatedAt === 'number';
 }
 
-describe('Firestore Security Rules & Blueprint Verification (Dirty Dozen)', () => {
-  it('enforces all Eight Pillars structurally in firestore.rules and matches firebase-blueprint.json', () => {
+describe('Firestore Security Rules, Indexes & Blueprint Verification (Dirty Dozen)', () => {
+  it('enforces all Eight Pillars structurally in firestore.rules and syncs blueprint + composite indexes', () => {
     assert.ok(rulesText.includes("rules_version = '2';"));
     assert.ok(rulesText.includes('match /{document=**} {\n      allow read, write: if false;'));
+    assert.ok(rulesText.includes("sign_in_provider != 'anonymous'"));
     assert.ok(rulesText.includes('allow list: if false;'));
     assert.ok(rulesText.includes('isValidUserProfile(incoming(), userId)'));
-    assert.ok(rulesText.includes('isValidCloudSaveSlot(incoming(), userId, slotId)'));
+    assert.ok(rulesText.includes('isValidCloudSaveSummary(incoming(), userId, slotId)'));
+    assert.ok(rulesText.includes('isValidCloudSavePayload(incoming(), userId, slotId)'));
     assert.ok(rulesText.includes('exists(/databases/$(database)/documents/users/$(userId))'));
+    assert.ok(rulesText.includes('existsAfter(/databases/$(database)/documents/users/$(userId)/savePayloads/$(slotId))'));
+    assert.ok(rulesText.includes('existsAfter(/databases/$(database)/documents/users/$(userId)/saves/$(slotId))'));
     assert.ok(rulesText.includes('resource.data.ownerId == request.auth.uid'));
     assert.ok(rulesText.includes('request.auth.token.email_verified == true'));
+
     assert.ok(blueprint.firestore['/users/{userId}']);
     assert.ok(blueprint.firestore['/users/{userId}/saves/{slotId}']);
+    assert.ok(blueprint.firestore['/users/{userId}/savePayloads/{slotId}']);
+
+    assert.ok(Array.isArray(indexes.indexes));
+    const savesIdx = indexes.indexes.find((idx: any) => idx.collectionGroup === 'saves');
+    assert.ok(savesIdx, 'Composite index for saves subcollection must exist');
+    assert.deepEqual(
+      savesIdx.fields.map((f: any) => f.fieldPath),
+      ['ownerId', 'updatedAt', '__name__']
+    );
   });
 
-  it('rejects all Dirty Dozen adversarial payloads', () => {
+  it('rejects all Dirty Dozen adversarial payloads across summary & payload collections', () => {
     const now = 1700000000;
+    const validAuth: MockAuth = {
+      uid: 'u1',
+      token: { email_verified: true, firebase: { sign_in_provider: 'google.com' } },
+    };
     const validUser = {
       uid: 'u1',
       username: 'Valerius_01',
@@ -134,7 +210,7 @@ describe('Firestore Security Rules & Blueprint Verification (Dirty Dozen)', () =
       createdAt: now,
       updatedAt: now,
     };
-    const validSave = {
+    const validSummary = {
       ownerId: 'u1',
       slotId: 'slot_1',
       version: 7,
@@ -146,6 +222,16 @@ describe('Firestore Security Rules & Blueprint Verification (Dirty Dozen)', () =
       turnCount: 0,
       gold: 120,
       locationName: 'The Crossroads',
+      clientTimestamp: 1765000000123,
+      payloadSchemaVersion: 7,
+      createdAt: now,
+      updatedAt: now,
+    };
+    const validPayloadDoc = {
+      ownerId: 'u1',
+      slotId: 'slot_1',
+      version: 7,
+      clientTimestamp: 1765000000123,
       savePayload: {
         agents: {},
         worldNodes: {},
@@ -158,44 +244,61 @@ describe('Firestore Security Rules & Blueprint Verification (Dirty Dozen)', () =
     };
 
     // Valid baseline succeeds
-    assert.equal(
-      isValidUserProfile(validUser, { auth: { uid: 'u1', token: { email_verified: true } }, time: now }, 'u1'),
-      true
-    );
-    assert.equal(
-      isValidCloudSaveSlot(validSave, { auth: { uid: 'u1', token: { email_verified: true } }, time: now }, 'u1', 'slot_1'),
-      true
-    );
+    assert.equal(isValidUserProfile(validUser, { auth: validAuth, time: now }, 'u1'), true);
+    assert.equal(isValidCloudSaveSummary(validSummary, { auth: validAuth, time: now }, 'u1', 'slot_1'), true);
+    assert.equal(isValidCloudSavePayload(validPayloadDoc, { auth: validAuth, time: now }, 'u1', 'slot_1'), true);
 
-    // 1. Unauthenticated caller
+    // 1. Unauthenticated / anonymous caller
     assert.equal(isValidUserProfile(validUser, { auth: null, time: now }, 'u1'), false);
-    // 3. Identity spoofing
     assert.equal(
-      isValidUserProfile({ ...validUser, uid: 'u2' }, { auth: { uid: 'u1', token: { email_verified: true } }, time: now }, 'u1'),
+      isValidCloudSaveSummary(
+        validSummary,
+        { auth: { uid: 'u1', token: { firebase: { sign_in_provider: 'anonymous' } } }, time: now },
+        'u1',
+        'slot_1'
+      ),
       false
     );
-    // 4. Shadow field injection
+    // 3. Identity spoofing
     assert.equal(
-      isValidUserProfile({ ...validUser, isAdmin: true }, { auth: { uid: 'u1', token: { email_verified: true } }, time: now }, 'u1'),
+      isValidUserProfile({ ...validUser, uid: 'u2' }, { auth: validAuth, time: now }, 'u1'),
+      false
+    );
+    assert.equal(
+      isValidCloudSavePayload({ ...validPayloadDoc, ownerId: 'u2' }, { auth: validAuth, time: now }, 'u1', 'slot_1'),
+      false
+    );
+    // 4. Shadow field injection (including sneaking inline savePayload back into summary)
+    assert.equal(
+      isValidUserProfile({ ...validUser, isAdmin: true }, { auth: validAuth, time: now }, 'u1'),
+      false
+    );
+    assert.equal(
+      isValidCloudSaveSummary({ ...validSummary, savePayload: {} }, { auth: validAuth, time: now }, 'u1', 'slot_1'),
       false
     );
     // 5. Path ID poisoning (invalid slotId)
     assert.equal(
-      isValidCloudSaveSlot({ ...validSave, slotId: 'slot_99' }, { auth: { uid: 'u1' }, time: now }, 'u1', 'slot_99'),
+      isValidCloudSaveSummary({ ...validSummary, slotId: 'slot_99' }, { auth: validAuth, time: now }, 'u1', 'slot_99'),
+      false
+    );
+    // 7. Negative or forged clientTimestamp
+    assert.equal(
+      isValidCloudSaveSummary({ ...validSummary, clientTimestamp: -1 }, { auth: validAuth, time: now }, 'u1', 'slot_1'),
       false
     );
     // 9. Oversized username
     assert.equal(
-      isValidUserProfile({ ...validUser, username: 'a'.repeat(50) }, { auth: { uid: 'u1', token: { email_verified: true } }, time: now }, 'u1'),
+      isValidUserProfile({ ...validUser, username: 'a'.repeat(50) }, { auth: validAuth, time: now }, 'u1'),
       false
     );
     // 10. Value type poisoning (raw JSON string in savePayload, string level)
     assert.equal(
-      isValidCloudSaveSlot({ ...validSave, savePayload: '{"hacked":true}' }, { auth: { uid: 'u1' }, time: now }, 'u1', 'slot_1'),
+      isValidCloudSavePayload({ ...validPayloadDoc, savePayload: '{"hacked":true}' }, { auth: validAuth, time: now }, 'u1', 'slot_1'),
       false
     );
     assert.equal(
-      isValidCloudSaveSlot({ ...validSave, level: '99' }, { auth: { uid: 'u1' }, time: now }, 'u1', 'slot_1'),
+      isValidCloudSaveSummary({ ...validSummary, level: '99' }, { auth: validAuth, time: now }, 'u1', 'slot_1'),
       false
     );
     // 11. Unverified Google email claim spoof

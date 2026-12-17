@@ -39,7 +39,7 @@
     },
     "CloudSaveSlot": {
       "title": "CloudSaveSlot",
-      "description": "Cloud-synced Side Story save slot storing hero summary metadata and native world state map.",
+      "description": "Lightweight cloud-synced save slot summary storing hero metadata and client timestamp for freshness comparison without fetching the full world payload.",
       "type": "object",
       "properties": {
         "ownerId": {
@@ -100,9 +100,13 @@
           "maxLength": 80,
           "description": "Current world location display name."
         },
-        "savePayload": {
-          "type": "object",
-          "description": "Native Firestore map of the v7 game state (agents, worldNodes, quests, storyTree, variables)."
+        "clientTimestamp": {
+          "type": "integer",
+          "description": "Client epoch millisecond timestamp used to skip downloading unchanged payloads."
+        },
+        "payloadSchemaVersion": {
+          "type": "integer",
+          "description": "Schema version of the paired CloudSavePayload document."
         },
         "createdAt": {
           "type": "string",
@@ -127,6 +131,57 @@
         "turnCount",
         "gold",
         "locationName",
+        "clientTimestamp",
+        "payloadSchemaVersion",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CloudSavePayload": {
+      "title": "CloudSavePayload",
+      "description": "Owner-only full Side Story world state payload paired atomically with its CloudSaveSlot summary.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the save owner."
+        },
+        "slotId": {
+          "type": "string",
+          "enum": ["slot_1", "slot_2", "slot_3"],
+          "description": "Fixed save profile slot identifier."
+        },
+        "version": {
+          "type": "integer",
+          "description": "Save schema version (v7)."
+        },
+        "clientTimestamp": {
+          "type": "integer",
+          "description": "Matching client epoch millisecond timestamp synced atomically with CloudSaveSlot."
+        },
+        "savePayload": {
+          "type": "object",
+          "description": "Native Firestore map of the v7 game state (agents, worldNodes, quests, storyTree, variables)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the payload document was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the payload document was last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "slotId",
+        "version",
+        "clientTimestamp",
         "savePayload",
         "createdAt",
         "updatedAt"
@@ -144,7 +199,13 @@
       "schema": {
         "$ref": "#/entities/CloudSaveSlot"
       },
-      "description": "Owner-only cloud save slots (slot_1, slot_2, slot_3) synced per player account."
+      "description": "Owner-only lightweight cloud save slot summaries (slot_1, slot_2, slot_3) synced per player account."
+    },
+    "/users/{userId}/savePayloads/{slotId}": {
+      "schema": {
+        "$ref": "#/entities/CloudSavePayload"
+      },
+      "description": "Owner-only full save state documents fetched on demand when summary clientTimestamp is newer than local storage."
     }
   }
 }
