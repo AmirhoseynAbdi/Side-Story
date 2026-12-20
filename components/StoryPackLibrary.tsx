@@ -1131,14 +1131,14 @@ export const StoryPackLibrary: React.FC<StoryPackLibraryProps> = ({
                 <article
                   key={pack.id}
                   data-testid={`story-pack-card-${pack.id}`}
-                  className={`bg-[#1b1612]/96 rounded-3xl overflow-hidden flex flex-col justify-between border transition-colors shadow-lg ${
+                  className={`bg-[var(--bg-surface)] rounded-3xl overflow-hidden flex flex-col justify-between border transition-colors shadow-lg ${
                     isActive
-                      ? 'border-[#dfb563]/65'
-                      : 'border-[#e8ce9e]/14 hover:border-[#dfb563]/40'
+                      ? 'border-[var(--accent-gold)]'
+                      : 'border-[var(--border-pixel)] hover:border-[var(--accent-gold)]'
                   }`}
                 >
                   {/* Pack-Scoped World Vista Banner */}
-                  <div className="relative h-28 w-full bg-[#120f0c] overflow-hidden shrink-0 border-b border-[#e8ce9e]/10">
+                  <div className="relative h-28 w-full bg-[var(--bg-canvas)] overflow-hidden shrink-0 border-b border-[var(--border-pixel)]">
                     <img
                       data-testid={`story-pack-cover-${pack.id}`}
                       src={packCoverUrl}

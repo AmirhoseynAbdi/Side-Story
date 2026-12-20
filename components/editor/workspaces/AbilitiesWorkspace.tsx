@@ -33,7 +33,7 @@ export const AbilitiesWorkspace: React.FC<AbilitiesWorkspaceProps> = ({
   }, [activeTab]);
 
   return (
-    <div data-testid="abilities-workspace" className="h-full flex flex-col overflow-hidden bg-[#eceff4]">
+    <div data-testid="abilities-workspace" className="h-full flex flex-col overflow-hidden bg-[var(--bg-canvas)]">
       <WorkspaceTabBar
         title="Abilities"
         icon={<Wand2 size={16} />}

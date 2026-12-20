@@ -161,12 +161,12 @@ export const EditorDashboard: React.FC<EditorDashboardProps> = ({
       tooltip: 'Bestiary stats & regional Spawn Pools',
     },
     {
-      id: 'events',
+      id: 'actions',
       label: 'Actions',
       count: counts.swipes + counts.actionLogic,
       icon: <Dices size={20} />,
-      subLabel: `${counts.swipes} sets · ${counts.actionLogic} logic`,
-      tooltip: 'Swipe Sets & reusable D20 Action Logic',
+      subLabel: `${counts.actionLogic} actions · ${counts.swipes} sets`,
+      tooltip: 'Define actions, D20 checks & swipe sets',
     },
     {
       id: 'classes',
@@ -197,13 +197,13 @@ export const EditorDashboard: React.FC<EditorDashboardProps> = ({
   return (
     <div
       data-testid="editor-dashboard"
-      className="h-full overflow-y-auto bg-[#eceff4] text-[#1a2230]"
+      className="h-full overflow-y-auto bg-[var(--bg-canvas)] text-[var(--text-primary)]"
     >
       <div className="max-w-6xl mx-auto px-5 py-7 md:px-8 md:py-9 space-y-8">
-        {/* Crisp Matte Pack Header */}
-        <section className="flex flex-col md:flex-row md:items-end justify-between gap-5 pb-6 border-b border-slate-200/90">
+        {/* Clean Theme-Aware Pack Header */}
+        <section className="flex flex-col md:flex-row md:items-end justify-between gap-5 pb-6 border-b border-[var(--border-pixel)]">
           <div className="space-y-1.5">
-            <div className="flex items-center gap-2 text-xs text-slate-500">
+            <div className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
               <span>{activeStoryPack?.author || 'Built-in Pack'}</span>
               {activeStoryPack?.version && (
                 <>
@@ -216,7 +216,7 @@ export const EditorDashboard: React.FC<EditorDashboardProps> = ({
             </div>
             <h1
               data-testid="editor-studio-heading"
-              className="text-2xl md:text-3xl font-display font-bold text-slate-900 tracking-tight"
+              className="text-2xl md:text-3xl font-display font-bold text-[var(--text-primary)] tracking-tight"
               style={{ textWrap: 'balance' }}
             >
               <span data-testid="editor-active-pack-name">
@@ -230,7 +230,8 @@ export const EditorDashboard: React.FC<EditorDashboardProps> = ({
               type="button"
               data-testid="editor-open-quest-studio-btn"
               onClick={() => onSelectCategory('quests')}
-              className="h-10 px-4 rounded-xl bg-[#2b5b9e] hover:bg-[#234a82] text-white text-xs font-semibold flex items-center gap-2 shadow-[0_2px_0_#1d3e6e] active:translate-y-[1px] transition-all cursor-pointer whitespace-nowrap"
+              className="h-10 px-4 rounded-xl bg-[var(--accent-gold)] hover:bg-[var(--accent-hover)] text-[var(--accent-on)] text-xs font-semibold flex items-center gap-2 active:translate-y-[1px] transition-all cursor-pointer whitespace-nowrap"
+              style={{ boxShadow: '0 2px 0 var(--accent-deep)' }}
             >
               <ScrollText size={15} />
               <span>Quests</span>
@@ -242,7 +243,8 @@ export const EditorDashboard: React.FC<EditorDashboardProps> = ({
                 data-testid="editor-instant-playtest-btn"
                 onClick={onOpenPlaytest}
                 title="Test pack live"
-                className="h-10 px-4 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
+                className="h-10 px-4 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
+                style={{ color: 'var(--accent-secondary)' }}
               >
                 <Play size={15} />
                 <span>Playtest</span>
@@ -254,9 +256,9 @@ export const EditorDashboard: React.FC<EditorDashboardProps> = ({
               data-testid="editor-master-registry-btn"
               onClick={() => onSelectCategory('manager')}
               title="Browse all entities"
-              className="h-10 px-4 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
+              className="h-10 px-4 rounded-xl bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] border border-[var(--border-pixel)] text-[var(--text-primary)] text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
             >
-              <Layers size={15} className="text-[#2b5b9e]" />
+              <Layers size={15} className="text-[var(--accent-gold)]" />
               <span>Registry</span>
             </button>
 
@@ -265,9 +267,9 @@ export const EditorDashboard: React.FC<EditorDashboardProps> = ({
               data-testid="editor-story-pack-btn"
               onClick={() => onOpenStoryPacks('export')}
               title="Import or export JSON"
-              className="h-10 px-4 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
+              className="h-10 px-4 rounded-xl bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] border border-[var(--border-pixel)] text-[var(--text-primary)] text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
             >
-              <FileJson size={15} className="text-slate-500" />
+              <FileJson size={15} className="text-[var(--text-secondary)]" />
               <span>Packs</span>
             </button>
           </div>
@@ -275,7 +277,7 @@ export const EditorDashboard: React.FC<EditorDashboardProps> = ({
 
         {/* 10 Unique Zero-Overlap Workspaces Grid */}
         <section className="space-y-3">
-          <h2 className="text-xs font-semibold text-slate-500">Workspaces</h2>
+          <h2 className="text-xs font-semibold text-[var(--text-secondary)]">Workspaces</h2>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
             {workspaces.map((ws) => (
               <button
@@ -284,23 +286,24 @@ export const EditorDashboard: React.FC<EditorDashboardProps> = ({
                 data-testid={`editor-category-${ws.id}`}
                 title={ws.tooltip}
                 onClick={() => onSelectCategory(ws.id)}
-                className="p-4 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200 hover:border-[#2b5b9e]/50 shadow-[0_2px_0_rgba(15,23,42,0.05)] text-left transition-all group flex flex-col gap-3 cursor-pointer"
+                className="p-4 rounded-2xl bg-[var(--bg-surface)] hover:bg-[var(--bg-elevated)] border border-[var(--border-pixel)] hover:border-[var(--accent-gold)] text-left transition-all group flex flex-col gap-3 cursor-pointer"
+                style={{ boxShadow: '0 2px 0 rgba(0,0,0,0.06)' }}
               >
                 <div className="flex items-start justify-between gap-2">
-                  <div className="w-10 h-10 rounded-xl bg-slate-100 group-hover:bg-[#2b5b9e]/10 text-slate-600 group-hover:text-[#2b5b9e] flex items-center justify-center transition-colors shrink-0">
+                  <div className="w-10 h-10 rounded-xl bg-[var(--bg-elevated)] text-[var(--text-secondary)] group-hover:text-[var(--accent-gold)] flex items-center justify-center transition-colors shrink-0">
                     {ws.icon}
                   </div>
-                  <span className="font-mono text-base font-bold text-slate-900 tabular-nums">
+                  <span className="font-mono text-base font-bold text-[var(--text-primary)] tabular-nums">
                     {ws.count}
                   </span>
                 </div>
 
                 <div>
-                  <div className="font-display font-bold text-sm text-slate-900 group-hover:text-[#2b5b9e] transition-colors">
+                  <div className="font-display font-bold text-sm text-[var(--text-primary)] group-hover:text-[var(--accent-gold)] transition-colors">
                     {ws.label}
                   </div>
                   {ws.subLabel && (
-                    <div className="text-[11px] text-slate-500 mt-0.5 truncate">{ws.subLabel}</div>
+                    <div className="text-[11px] text-[var(--text-secondary)] mt-0.5 truncate">{ws.subLabel}</div>
                   )}
                 </div>
               </button>
@@ -312,11 +315,11 @@ export const EditorDashboard: React.FC<EditorDashboardProps> = ({
         {recentQuests.length > 0 && (
           <section className="space-y-3">
             <div className="flex items-center justify-between gap-4">
-              <h2 className="text-xs font-semibold text-slate-500">Storylines</h2>
+              <h2 className="text-xs font-semibold text-[var(--text-secondary)]">Storylines</h2>
               <button
                 type="button"
                 onClick={() => onSelectCategory('quests')}
-                className="text-xs font-semibold text-[#2b5b9e] hover:text-[#234a82] flex items-center gap-1 transition-colors cursor-pointer"
+                className="text-xs font-semibold text-[var(--accent-gold)] hover:text-[var(--accent-hover)] flex items-center gap-1 transition-colors cursor-pointer"
               >
                 <span>All {counts.quests}</span>
                 <ArrowRight size={13} />
@@ -329,17 +332,18 @@ export const EditorDashboard: React.FC<EditorDashboardProps> = ({
                   key={q.id}
                   type="button"
                   onClick={() => onSelectCategory('quests', q.id)}
-                  className="p-4 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200 hover:border-[#2b5b9e]/50 shadow-[0_2px_0_rgba(15,23,42,0.05)] text-left transition-all flex flex-col justify-between gap-2.5 group cursor-pointer"
+                  className="p-4 rounded-2xl bg-[var(--bg-surface)] hover:bg-[var(--bg-elevated)] border border-[var(--border-pixel)] hover:border-[var(--accent-gold)] text-left transition-all flex flex-col justify-between gap-2.5 group cursor-pointer"
+                  style={{ boxShadow: '0 2px 0 rgba(0,0,0,0.06)' }}
                 >
                   <div className="space-y-1">
-                    <div className="text-[11px] font-mono tabular-nums text-slate-500">
+                    <div className="text-[11px] font-mono tabular-nums text-[var(--text-muted)]">
                       {q.steps.length} ch · +{q.rewards?.gold || 0}g
                     </div>
-                    <h3 className="text-sm font-display font-bold text-slate-900 group-hover:text-[#2b5b9e] transition-colors truncate">
+                    <h3 className="text-sm font-display font-bold text-[var(--text-primary)] group-hover:text-[var(--accent-gold)] transition-colors truncate">
                       {q.title}
                     </h3>
                   </div>
-                  <div className="text-[11px] font-semibold text-slate-500 group-hover:text-[#2b5b9e] flex items-center gap-1 transition-colors">
+                  <div className="text-[11px] font-semibold text-[var(--text-secondary)] group-hover:text-[var(--accent-gold)] flex items-center gap-1 transition-colors">
                     <span>Open</span>
                     <ArrowRight size={12} />
                   </div>

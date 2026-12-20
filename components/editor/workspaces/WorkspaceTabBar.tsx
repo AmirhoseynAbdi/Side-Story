@@ -29,31 +29,31 @@ export function WorkspaceTabBar<T extends string>({
   rightSlot,
 }: WorkspaceTabBarProps<T>) {
   return (
-    <div className="h-12 px-3 md:px-4 border-b border-slate-200 bg-white flex items-center justify-between gap-3 shrink-0 z-20">
+    <div className="h-12 px-3 md:px-4 border-b border-[var(--border-pixel)] bg-[var(--bg-surface)] flex items-center justify-between gap-3 shrink-0 z-20">
       <div className="flex items-center gap-2.5 min-w-0">
         <button
           type="button"
           onClick={onBack}
           title="Back to Overview"
           aria-label="Back to Overview"
-          className="h-8 w-8 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 hover:text-slate-900 flex items-center justify-center transition-colors shrink-0 cursor-pointer"
+          className="h-8 w-8 rounded-lg border border-[var(--border-pixel)] bg-[var(--bg-canvas)] hover:bg-[var(--bg-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center transition-colors shrink-0 cursor-pointer"
         >
           <ArrowLeft size={15} />
         </button>
 
         <div className="flex items-center gap-2 min-w-0">
-          <span className="text-[#2b5b9e] shrink-0">{icon}</span>
-          <h2 className="font-display font-bold text-sm text-slate-900 whitespace-nowrap truncate">
+          <span className="text-[var(--accent-gold)] shrink-0">{icon}</span>
+          <h2 className="font-display font-bold text-sm text-[var(--text-primary)] whitespace-nowrap truncate">
             {title}
           </h2>
         </div>
 
-        <span className="h-5 w-px bg-slate-200 mx-1 hidden sm:block shrink-0" aria-hidden="true" />
+        <span className="h-5 w-px bg-[var(--border-pixel)] mx-1 hidden sm:block shrink-0" aria-hidden="true" />
 
         <nav
           role="tablist"
           aria-label={`${title} views`}
-          className="flex items-center gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200/80 overflow-x-auto no-scrollbar"
+          className="flex items-center gap-1 p-1 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-pixel)] overflow-x-auto no-scrollbar"
         >
           {tabs.map((tab) => {
             const active = tab.id === activeTab;
@@ -68,16 +68,16 @@ export function WorkspaceTabBar<T extends string>({
                 onClick={() => onTabChange(tab.id)}
                 className={`h-7 px-3 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                   active
-                    ? 'bg-white text-[#2b5b9e] shadow-sm border border-slate-200/80'
-                    : 'text-slate-600 hover:text-slate-900 border border-transparent'
+                    ? 'bg-[var(--bg-surface)] text-[var(--accent-gold)] shadow-sm border border-[var(--border-pixel)]'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-transparent'
                 }`}
               >
-                <span className={active ? 'text-[#2b5b9e]' : 'text-slate-400'}>{tab.icon}</span>
+                <span className={active ? 'text-[var(--accent-gold)]' : 'text-[var(--text-muted)]'}>{tab.icon}</span>
                 <span>{tab.label}</span>
                 {tab.count !== undefined && (
                   <span
                     className={`font-mono text-[11px] tabular-nums ${
-                      active ? 'text-[#2b5b9e]/80' : 'text-slate-400'
+                      active ? 'text-[var(--accent-gold)]' : 'text-[var(--text-muted)]'
                     }`}
                   >
                     {tab.count}

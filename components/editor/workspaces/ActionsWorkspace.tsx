@@ -14,7 +14,7 @@ interface ActionsWorkspaceProps {
 }
 
 export const ActionsWorkspace: React.FC<ActionsWorkspaceProps> = ({
-  initialTab = 'swipes',
+  initialTab = 'logic',
   initialSelectedId = null,
   onBack,
 }) => {
@@ -29,13 +29,13 @@ export const ActionsWorkspace: React.FC<ActionsWorkspaceProps> = ({
   const counts = useMemo(() => {
     const mods = modService.loadMods();
     return {
-      swipes: modService.getMergedEvents(mods).length,
       logic: Object.keys(modService.getMergedActions(mods)).length,
+      swipes: modService.getMergedEvents(mods).length,
     };
   }, [activeTab]);
 
   return (
-    <div data-testid="actions-workspace" className="h-full flex flex-col overflow-hidden bg-[#eceff4]">
+    <div data-testid="actions-workspace" className="h-full flex flex-col overflow-hidden bg-[var(--bg-canvas)]">
       <WorkspaceTabBar
         title="Actions"
         icon={<Dices size={16} />}
@@ -44,23 +44,25 @@ export const ActionsWorkspace: React.FC<ActionsWorkspaceProps> = ({
         onBack={onBack}
         tabs={[
           {
+            id: 'logic',
+            label: 'Define Actions',
+            icon: <SlidersHorizontal size={13} />,
+            count: counts.logic,
+            title: 'Define action labels, D20 checks, costs, and outcomes',
+          },
+          {
             id: 'swipes',
             label: 'Swipe Sets',
             icon: <Layers size={13} />,
             count: counts.swipes,
-            title: 'Assign 1–4 directional card slots to actions',
-          },
-          {
-            id: 'logic',
-            label: 'Action Logic',
-            icon: <SlidersHorizontal size={13} />,
-            count: counts.logic,
-            title: 'Edit action labels, D20 checks, costs, and outcomes',
+            title: 'Assign 1–4 defined actions to directional card slots',
           },
         ]}
       />
       <div className="flex-1 min-h-0 overflow-hidden">
-        {activeTab === 'swipes' ? (
+        {activeTab === 'logic' ? (
+          <ActionEditor initialSelectedId={selectedActionId} onBack={onBack} />
+        ) : (
           <EventEditor
             initialSelectedId={selectedEventId}
             onBack={onBack}
@@ -68,9 +70,11 @@ export const ActionsWorkspace: React.FC<ActionsWorkspaceProps> = ({
               setSelectedActionId(actionId);
               setActiveTab('logic');
             }}
+            onCreateAction={() => {
+              setSelectedActionId('__NEW__');
+              setActiveTab('logic');
+            }}
           />
-        ) : (
-          <ActionEditor initialSelectedId={selectedActionId} onBack={onBack} />
         )}
       </div>
     </div>

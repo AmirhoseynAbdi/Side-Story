@@ -1,6 +1,7 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  Check,
   Crown,
   Dices,
   FileJson,
@@ -9,6 +10,7 @@ import {
   Layers,
   Map as MapIcon,
   Package,
+  Palette,
   PanelLeftClose,
   PanelLeftOpen,
   Play,
@@ -18,15 +20,19 @@ import {
   Skull,
   Users,
   Wand2,
+  X,
 } from 'lucide-react';
 import { modService } from '../../services/modService';
-import { Agent } from '../../types';
+import { COLOR_THEMES, resolveColorTheme } from '../../services/themeService';
+import { Agent, ColorThemeId } from '../../types';
 import { StudioCommandPalette } from './StudioCommandPalette';
 
 export interface StudioShellProps {
   activeEditorState: string;
   packName: string;
   packRefreshKey?: number;
+  activeColorTheme?: ColorThemeId;
+  onChangeColorTheme?: (themeId: ColorThemeId) => void;
   onSelectCategory: (category: string, targetId?: string | null) => void;
   onOpenStoryPacks: (tab?: 'export' | 'import') => void;
   onOpenPlaytest?: () => void;
@@ -146,10 +152,10 @@ const SIDEBAR_SECTIONS: SidebarSection[] = [
     title: 'Cards',
     items: [
       {
-        category: 'events',
+        category: 'actions',
         editorState: 'ACTIONS_WORKSPACE',
         label: 'Actions',
-        tooltip: 'Swipe sets & reusable D20 action logic',
+        tooltip: 'Define actions, D20 checks & swipe sets',
         icon: <Dices size={16} />,
         countKey: 'actions',
       },
@@ -190,6 +196,8 @@ export const StudioShell: React.FC<StudioShellProps> = ({
   activeEditorState,
   packName,
   packRefreshKey = 0,
+  activeColorTheme,
+  onChangeColorTheme,
   onSelectCategory,
   onOpenStoryPacks,
   onOpenPlaytest,
@@ -200,6 +208,20 @@ export const StudioShell: React.FC<StudioShellProps> = ({
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [isPaletteOpen, setIsPaletteOpen] = useState(false);
+  const [isThemeMenuOpen, setIsThemeMenuOpen] = useState(false);
+  const themeMenuRef = useRef<HTMLDivElement>(null);
+  const activeTheme = useMemo(() => resolveColorTheme(activeColorTheme), [activeColorTheme]);
+
+  useEffect(() => {
+    if (!isThemeMenuOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (themeMenuRef.current && !themeMenuRef.current.contains(e.target as Node)) {
+        setIsThemeMenuOpen(false);
+      }
+    };
+    window.addEventListener('mousedown', handleOutside);
+    return () => window.removeEventListener('mousedown', handleOutside);
+  }, [isThemeMenuOpen]);
 
   const counts = useMemo<StudioCounts>(() => {
     const mods = modService.loadMods();
@@ -271,10 +293,10 @@ export const StudioShell: React.FC<StudioShellProps> = ({
   return (
     <div
       data-testid="studio-shell"
-      className="studio-atelier h-full w-full flex flex-col bg-[#eceff4] text-[#1a2230] overflow-hidden"
+      className="studio-atelier h-full w-full flex flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)] overflow-hidden"
     >
-      {/* Clean Single-Row Matte Header */}
-      <header className="h-12 px-3 md:px-4 border-b border-slate-200 bg-white flex items-center justify-between gap-4 shrink-0 z-20">
+      {/* Clean Single-Row Theme-Aware Header */}
+      <header className="h-12 px-3 md:px-4 border-b border-[var(--border-pixel)] bg-[var(--bg-surface)] flex items-center justify-between gap-4 shrink-0 z-20">
         <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
@@ -287,7 +309,7 @@ export const StudioShell: React.FC<StudioShellProps> = ({
             }}
             title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             aria-label={sidebarCollapsed ? 'Expand studio sidebar' : 'Collapse studio sidebar'}
-            className="h-8 w-8 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+            className="h-8 w-8 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] flex items-center justify-center transition-colors cursor-pointer shrink-0"
           >
             {sidebarCollapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}
           </button>
@@ -299,21 +321,21 @@ export const StudioShell: React.FC<StudioShellProps> = ({
             <button
               type="button"
               onClick={() => handleNavClick('dashboard')}
-              className="font-display font-bold text-sm text-slate-900 hover:text-[#2b5b9e] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="font-display font-bold text-sm text-[var(--text-primary)] hover:text-[var(--accent-gold)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               Side Story Studio
             </button>
-            <span className="text-slate-300 shrink-0" aria-hidden="true">/</span>
+            <span className="text-[var(--text-muted)] shrink-0" aria-hidden="true">/</span>
             <span
               data-testid="studio-shell-pack-name"
-              className="text-[#2b5b9e] font-semibold truncate max-w-[160px] sm:max-w-[220px]"
+              className="text-[var(--accent-gold)] font-semibold truncate max-w-[160px] sm:max-w-[220px]"
             >
               {packName}
             </span>
             {activeEditorState !== 'DASHBOARD' && (
               <>
-                <span className="text-slate-300 hidden sm:inline shrink-0" aria-hidden="true">/</span>
-                <span className="text-slate-500 font-medium hidden sm:inline truncate">
+                <span className="text-[var(--text-muted)] hidden sm:inline shrink-0" aria-hidden="true">/</span>
+                <span className="text-[var(--text-secondary)] font-medium hidden sm:inline truncate">
                   {currentSectionLabel}
                 </span>
               </>
@@ -326,13 +348,13 @@ export const StudioShell: React.FC<StudioShellProps> = ({
           data-testid="studio-quick-jump-btn"
           onClick={() => setIsPaletteOpen(true)}
           title="Quick jump (⌘K)"
-          className="hidden md:flex items-center justify-between gap-3 w-64 lg:w-72 px-3 py-1.5 rounded-lg bg-slate-100 border border-slate-200 hover:border-[#2b5b9e]/50 text-xs text-slate-500 hover:text-slate-800 transition-colors cursor-pointer shrink-0"
+          className="hidden md:flex items-center justify-between gap-3 w-64 lg:w-72 px-3 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-pixel)] hover:border-[var(--accent-gold)] text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer shrink-0"
         >
           <span className="flex items-center gap-2 truncate">
-            <Search size={13} className="text-[#2b5b9e] shrink-0" />
+            <Search size={13} className="text-[var(--accent-gold)] shrink-0" />
             <span className="truncate">Search...</span>
           </span>
-          <span className="font-mono text-[11px] text-slate-400 shrink-0">⌘K</span>
+          <span className="font-mono text-[11px] text-[var(--text-muted)] shrink-0">⌘K</span>
         </button>
 
         <div className="flex items-center gap-2 shrink-0">
@@ -340,10 +362,109 @@ export const StudioShell: React.FC<StudioShellProps> = ({
             type="button"
             onClick={() => setIsPaletteOpen(true)}
             aria-label="Quick search"
-            className="md:hidden h-8 w-8 rounded-lg text-slate-600 hover:bg-slate-100 flex items-center justify-center cursor-pointer"
+            className="md:hidden h-8 w-8 rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] flex items-center justify-center cursor-pointer"
           >
             <Search size={15} />
           </button>
+
+          {onChangeColorTheme && (
+            <div ref={themeMenuRef} className="relative">
+              <button
+                type="button"
+                data-testid="studio-theme-btn"
+                onClick={() => setIsThemeMenuOpen((v) => !v)}
+                title={`Theme: ${activeTheme.name}`}
+                aria-label={`Change theme (current: ${activeTheme.name})`}
+                className="h-8 px-2.5 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-pixel)] text-xs font-semibold text-[var(--text-primary)] flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Palette size={13} className="text-[var(--accent-gold)] shrink-0" />
+                <span
+                  className="w-3 h-3 rounded-full border border-black/15 shrink-0 hidden sm:inline-block"
+                  style={{ background: activeTheme.previewGradientCss }}
+                  aria-hidden="true"
+                />
+              </button>
+
+              {isThemeMenuOpen && (
+                <div
+                  data-testid="studio-theme-popover"
+                  className="absolute right-0 mt-2 w-[310px] sm:w-[340px] max-w-[calc(100vw-1.5rem)] z-50 bg-[var(--bg-surface)] border border-[var(--border-pixel)] rounded-2xl p-3.5 shadow-2xl space-y-2.5"
+                >
+                  <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border-pixel)]">
+                    <div className="min-w-0">
+                      <div className="text-xs font-display font-bold text-[var(--text-primary)]">
+                        Theme Palette
+                      </div>
+                      <div className="text-[11px] text-[var(--text-muted)] truncate">
+                        {activeTheme.name} · {activeTheme.mode === 'light' ? 'Light' : 'Dark'}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setIsThemeMenuOpen(false)}
+                      aria-label="Close theme picker"
+                      className="p-1 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+
+                  <div className="max-h-[340px] overflow-y-auto space-y-3 pr-0.5">
+                    {([
+                      { key: 'game', label: 'Game Palettes' },
+                      { key: 'other', label: 'Classic & Studies' },
+                    ] as const).map((group) => {
+                      const items =
+                        group.key === 'game'
+                          ? COLOR_THEMES.filter((t) => t.category === 'game')
+                          : COLOR_THEMES.filter((t) => t.category !== 'game');
+                      return (
+                        <div key={group.key} className="space-y-1.5">
+                          <div className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)] px-0.5">
+                            {group.label}
+                          </div>
+                          <div className="grid grid-cols-2 gap-1.5">
+                            {items.map((theme) => {
+                              const selected = theme.id === activeTheme.id;
+                              return (
+                                <button
+                                  key={theme.id}
+                                  type="button"
+                                  data-testid={`studio-theme-option-${theme.id}`}
+                                  onClick={() => {
+                                    onChangeColorTheme(theme.id);
+                                    setIsThemeMenuOpen(false);
+                                  }}
+                                  className={`p-1.5 rounded-xl border text-left transition-all cursor-pointer ${
+                                    selected
+                                      ? 'bg-[var(--bg-elevated)] border-[var(--accent-gold)]'
+                                      : 'bg-[var(--bg-canvas)] border-[var(--border-pixel)] hover:border-[var(--accent-gold)]'
+                                  }`}
+                                >
+                                  <div
+                                    className="h-3.5 w-full rounded-md mb-1.5"
+                                    style={{ background: theme.previewGradientCss }}
+                                  />
+                                  <div className="flex items-center justify-between gap-1">
+                                    <span className="text-[11px] font-semibold text-[var(--text-primary)] truncate">
+                                      {theme.name}
+                                    </span>
+                                    {selected && (
+                                      <Check size={11} className="text-[var(--accent-gold)] shrink-0" />
+                                    )}
+                                  </div>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
 
           {onOpenPlaytest && (
             <button
@@ -351,7 +472,8 @@ export const StudioShell: React.FC<StudioShellProps> = ({
               data-testid="studio-shell-playtest-btn"
               onClick={onOpenPlaytest}
               title="Run instant playtest"
-              className="h-8 px-3 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-xs font-semibold text-emerald-800 flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="h-8 px-3 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              style={{ color: activeTheme.mode === 'dark' ? '#6ee7b7' : '#065f46' }}
             >
               <Play size={13} />
               <span className="hidden sm:inline">Test</span>
@@ -363,9 +485,9 @@ export const StudioShell: React.FC<StudioShellProps> = ({
             data-testid="studio-shell-export-btn"
             onClick={() => onOpenStoryPacks('export')}
             title="Import or export story pack JSON"
-            className="h-8 px-3 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-200 text-xs font-semibold text-slate-700 flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="h-8 px-3 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-pixel)] text-xs font-semibold text-[var(--text-primary)] flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <FileJson size={13} className="text-[#2b5b9e]" />
+            <FileJson size={13} className="text-[var(--accent-gold)]" />
             <span className="hidden sm:inline">Packs</span>
           </button>
 
@@ -374,7 +496,7 @@ export const StudioShell: React.FC<StudioShellProps> = ({
             data-testid="studio-shell-exit-btn"
             onClick={onExitToPackMenu}
             title="Exit editor and play pack"
-            className="h-8 px-3.5 rounded-lg bg-[#2b5b9e] hover:bg-[#234a82] text-white text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="h-8 px-3.5 rounded-lg bg-[var(--accent-gold)] hover:bg-[var(--accent-hover)] text-[var(--accent-on)] text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <ArrowLeft size={13} />
             <span>Play</span>
@@ -385,23 +507,23 @@ export const StudioShell: React.FC<StudioShellProps> = ({
       <div className="flex-1 flex min-h-0 overflow-hidden relative">
         {mobileNavOpen && (
           <div
-            className="fixed inset-0 bg-slate-900/30 z-30 lg:hidden"
+            className="fixed inset-0 bg-black/40 z-30 lg:hidden"
             onClick={() => setMobileNavOpen(false)}
           />
         )}
 
-        {/* Slim 10-Workspace Matte Sidebar */}
+        {/* Slim 10-Workspace Theme-Aware Sidebar */}
         <aside
           data-testid="studio-sidebar"
           className={`
             ${mobileNavOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
             ${sidebarCollapsed ? 'lg:w-[58px]' : 'lg:w-[216px]'}
             fixed lg:static inset-y-12 left-0 z-40 w-[232px]
-            bg-white border-r border-slate-200 flex flex-col shrink-0
+            bg-[var(--bg-surface)] border-r border-[var(--border-pixel)] flex flex-col shrink-0
             transition-[width,transform] duration-150 ease-out overflow-hidden
           `}
         >
-          <div className="p-2 border-b border-slate-100 space-y-0.5">
+          <div className="p-2 border-b border-[var(--border-pixel)] space-y-0.5">
             <button
               type="button"
               data-testid="studio-nav-dashboard"
@@ -409,9 +531,14 @@ export const StudioShell: React.FC<StudioShellProps> = ({
               title="Overview"
               className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                 activeEditorState === 'DASHBOARD'
-                  ? 'bg-[#2b5b9e]/10 text-[#2b5b9e]'
-                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                  ? 'text-[var(--accent-gold)]'
+                  : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
               }`}
+              style={
+                activeEditorState === 'DASHBOARD'
+                  ? { backgroundColor: 'rgba(var(--theme-accent-rgb), 0.14)' }
+                  : undefined
+              }
             >
               <span className="flex items-center gap-2.5 min-w-0">
                 <Home size={16} className="shrink-0" />
@@ -426,16 +553,21 @@ export const StudioShell: React.FC<StudioShellProps> = ({
               title="Browse all entities"
               className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                 activeEditorState === 'ENTITY_MANAGER'
-                  ? 'bg-[#2b5b9e]/10 text-[#2b5b9e]'
-                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                  ? 'text-[var(--accent-gold)]'
+                  : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
               }`}
+              style={
+                activeEditorState === 'ENTITY_MANAGER'
+                  ? { backgroundColor: 'rgba(var(--theme-accent-rgb), 0.14)' }
+                  : undefined
+              }
             >
               <span className="flex items-center gap-2.5 min-w-0">
                 <Layers size={16} className="shrink-0" />
                 {!sidebarCollapsed && <span className="truncate">Registry</span>}
               </span>
               {!sidebarCollapsed && (
-                <span className="font-mono text-[11px] text-slate-400 tabular-nums">
+                <span className="font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
                   {counts.total}
                 </span>
               )}
@@ -446,7 +578,7 @@ export const StudioShell: React.FC<StudioShellProps> = ({
             {SIDEBAR_SECTIONS.map((section) => (
               <div key={section.title} className="space-y-0.5">
                 {!sidebarCollapsed && (
-                  <div className="px-2.5 pb-1 text-[11px] font-medium text-slate-400">
+                  <div className="px-2.5 pb-1 text-[11px] font-medium text-[var(--text-muted)]">
                     {section.title}
                   </div>
                 )}
@@ -462,12 +594,17 @@ export const StudioShell: React.FC<StudioShellProps> = ({
                       title={item.tooltip}
                       className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                         isActive
-                          ? 'bg-[#2b5b9e]/10 text-[#2b5b9e]'
-                          : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                          ? 'text-[var(--accent-gold)]'
+                          : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
                       }`}
+                      style={
+                        isActive
+                          ? { backgroundColor: 'rgba(var(--theme-accent-rgb), 0.14)' }
+                          : undefined
+                      }
                     >
                       <span className="flex items-center gap-2.5 min-w-0">
-                        <span className={`shrink-0 ${isActive ? 'text-[#2b5b9e]' : 'text-slate-400'}`}>
+                        <span className={`shrink-0 ${isActive ? 'text-[var(--accent-gold)]' : 'text-[var(--text-muted)]'}`}>
                           {item.icon}
                         </span>
                         {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
@@ -475,7 +612,7 @@ export const StudioShell: React.FC<StudioShellProps> = ({
                       {!sidebarCollapsed && countVal !== undefined && (
                         <span
                           className={`font-mono text-[11px] tabular-nums ${
-                            isActive ? 'text-[#2b5b9e]' : 'text-slate-400'
+                            isActive ? 'text-[var(--accent-gold)]' : 'text-[var(--text-muted)]'
                           }`}
                         >
                           {countVal}
@@ -488,21 +625,21 @@ export const StudioShell: React.FC<StudioShellProps> = ({
             ))}
           </div>
 
-          <div className="p-2 border-t border-slate-100">
+          <div className="p-2 border-t border-[var(--border-pixel)]">
             <button
               type="button"
               data-testid="studio-nav-library"
               onClick={onBackToLibrary}
               title="Switch story pack"
-              className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer whitespace-nowrap"
+              className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors cursor-pointer whitespace-nowrap"
             >
-              <Package size={16} className="shrink-0 text-[#2b5b9e]" />
+              <Package size={16} className="shrink-0 text-[var(--accent-gold)]" />
               {!sidebarCollapsed && <span className="truncate">Library</span>}
             </button>
           </div>
         </aside>
 
-        <main className="flex-1 min-w-0 h-full overflow-hidden bg-[#eceff4]">{children}</main>
+        <main className="flex-1 min-w-0 h-full overflow-hidden bg-[var(--bg-canvas)]">{children}</main>
       </div>
 
       <StudioCommandPalette

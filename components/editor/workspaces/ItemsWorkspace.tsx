@@ -29,7 +29,7 @@ export const ItemsWorkspace: React.FC<ItemsWorkspaceProps> = ({
   }, [activeTab]);
 
   return (
-    <div data-testid="items-workspace" className="h-full flex flex-col overflow-hidden bg-[#eceff4]">
+    <div data-testid="items-workspace" className="h-full flex flex-col overflow-hidden bg-[var(--bg-canvas)]">
       <WorkspaceTabBar
         title="Items"
         icon={<Package size={16} />}

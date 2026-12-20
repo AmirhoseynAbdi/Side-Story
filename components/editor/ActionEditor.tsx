@@ -542,7 +542,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({ onBack, initialSelec
             <ArrowLeft size={16} /> Back
           </button>
           <h2 className="text-base md:text-lg font-serif font-bold text-rpg-gold tracking-widest uppercase flex items-center gap-2">
-            <Terminal size={18} /> Card Actions
+            <Terminal size={18} /> Define Actions
           </h2>
         </div>
 
@@ -601,7 +601,13 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({ onBack, initialSelec
           </div>
           <div className="p-2 space-y-1">
             {Object.entries(templates)
-              .filter(([id]) => id.toLowerCase().includes(searchTerm.toLowerCase()))
+              .filter(([id, act]: [string, ActionDefinition]) => {
+                const q = searchTerm.toLowerCase();
+                return (
+                  id.toLowerCase().includes(q) ||
+                  (act.label || '').toLowerCase().includes(q)
+                );
+              })
               .map(([id, act]: [string, ActionDefinition]) => {
                 const sCount = hasConfiguredOutcome(act.successAlt) ? 2 : 1;
                 const fCount = hasConfiguredOutcome(act.failureAlt) ? 2 : 1;
@@ -619,7 +625,14 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({ onBack, initialSelec
                     }}
                   >
                     <div className="min-w-0">
-                      <div className="font-bold text-xs truncate font-mono">{id}</div>
+                      <div className="font-bold text-xs truncate">
+                        {act.label || id}
+                      </div>
+                      {act.label && (
+                        <div className="text-[10px] text-stone-500 font-mono truncate">
+                          {id}
+                        </div>
+                      )}
                       {act.isCheck && (
                         <div className="text-[10px] text-amber-400 flex gap-1.5 items-center mt-0.5 font-mono">
                           <span className="flex items-center gap-0.5 uppercase">

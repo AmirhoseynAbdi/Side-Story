@@ -29,7 +29,7 @@ export const EnemiesWorkspace: React.FC<EnemiesWorkspaceProps> = ({
   }, [activeTab]);
 
   return (
-    <div data-testid="enemies-workspace" className="h-full flex flex-col overflow-hidden bg-[#eceff4]">
+    <div data-testid="enemies-workspace" className="h-full flex flex-col overflow-hidden bg-[var(--bg-canvas)]">
       <WorkspaceTabBar
         title="Enemies"
         icon={<Skull size={16} />}

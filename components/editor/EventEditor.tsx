@@ -33,6 +33,7 @@ interface EventEditorProps {
   onBack: () => void;
   initialSelectedId?: string | null;
   onEditAction?: (actionId: string) => void;
+  onCreateAction?: () => void;
 }
 
 const DIRECTION_SLOTS: Array<{
@@ -118,6 +119,7 @@ export const EventEditor: React.FC<EventEditorProps> = ({
   onBack,
   initialSelectedId,
   onEditAction,
+  onCreateAction,
 }) => {
   const { actions } = useGame();
   const [events, setEvents] = useState<EventDefinition[]>([]);
@@ -374,10 +376,10 @@ export const EventEditor: React.FC<EventEditorProps> = ({
           </button>
           <div>
             <h2 className="text-base md:text-lg font-serif font-bold text-rpg-gold tracking-widest uppercase flex items-center gap-2">
-              <Book size={18} /> Action Templates
+              <Book size={18} /> Swipe Sets
             </h2>
             <p className="text-[11px] text-stone-400 hidden sm:block">
-              Map 1–4 Card Actions to swipe directions (← → ↑ ↓) · Attach conditionally in NPC Designer
+              Arrange 1–4 actions on card directions (← → ↑ ↓)
             </p>
           </div>
         </div>
@@ -545,21 +547,37 @@ export const EventEditor: React.FC<EventEditorProps> = ({
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-stone-800">
                   <div>
                     <h3 className="text-xs font-bold uppercase tracking-wider text-rpg-gold flex items-center gap-1.5">
-                      <ArrowRightLeft size={14} /> Directional Card Actions ({selectedEvent.options.length}/4)
+                      <ArrowRightLeft size={14} /> Swipe Slots ({selectedEvent.options.length}/4)
                     </h3>
                     <p className="text-[11px] text-stone-400 mt-0.5">
-                      Assign 1 to 4 Card Actions and choose which swipe direction triggers each action. All outcomes, dice checks, triggers &amp; effects live in <strong>Card Actions</strong>.
+                      Pick which defined action runs on each swipe direction. Edit behavior in <strong>Define Actions</strong>.
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    data-testid="add-directional-action-btn"
-                    onClick={addDirectionalAction}
-                    disabled={selectedEvent.options.length >= 4}
-                    className="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 disabled:opacity-40 text-amber-200 border border-amber-600/40 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
-                  >
-                    <Plus size={14} /> Add Direction
-                  </button>
+                  <div className="flex items-center gap-2">
+                    {onCreateAction && (
+                      <button
+                        type="button"
+                        data-testid="create-action-from-swipe-btn"
+                        onClick={() => {
+                          modService.saveAllEvents(events, deletedIds);
+                          actions.reloadMods();
+                          onCreateAction();
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-stone-800 hover:bg-stone-700 text-stone-200 border border-stone-600 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                      >
+                        <Plus size={14} /> New Action
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      data-testid="add-directional-action-btn"
+                      onClick={addDirectionalAction}
+                      disabled={selectedEvent.options.length >= 4}
+                      className="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 disabled:opacity-40 text-amber-200 border border-amber-600/40 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                    >
+                      <Plus size={14} /> Add Slot
+                    </button>
+                  </div>
                 </div>
 
                 <div className="space-y-3">
@@ -682,7 +700,7 @@ export const EventEditor: React.FC<EventEditorProps> = ({
                               }}
                               className="text-[11px] font-semibold text-amber-300 hover:text-amber-200 inline-flex items-center gap-1 cursor-pointer shrink-0"
                             >
-                              Edit Card Action <ExternalLink size={11} />
+                              Edit Action <ExternalLink size={11} />
                             </button>
                           )}
                         </div>

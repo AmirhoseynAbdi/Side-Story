@@ -309,9 +309,9 @@ const App: React.FC = () => {
   const renderContent = () => {
     if (isLoading || !isAuthReady) {
       return (
-        <div className="h-full bg-[#eceff4] flex items-center justify-center flex-col gap-3">
-          <div className="w-7 h-7 border-2 border-[#2b5b9e] border-t-transparent rounded-full animate-spin" />
-          <p className="text-[#475569] text-xs font-medium tracking-wide">
+        <div className="h-full bg-[var(--bg-canvas)] flex items-center justify-center flex-col gap-3">
+          <div className="w-7 h-7 border-2 border-[var(--accent-gold)] border-t-transparent rounded-full animate-spin" />
+          <p className="text-[var(--text-secondary)] text-xs font-medium tracking-wide">
             Loading world...
           </p>
         </div>
@@ -491,8 +491,8 @@ const App: React.FC = () => {
         if (editorState === 'ACTIONS_WORKSPACE') {
           return (
             <ActionsWorkspace
-              key={`actions-${editorSubTab || 'swipes'}-${editorTargetId || ''}`}
-              initialTab={editorSubTab === 'logic' ? 'logic' : 'swipes'}
+              key={`actions-${editorSubTab || 'logic'}-${editorTargetId || ''}`}
+              initialTab={editorSubTab === 'swipes' ? 'swipes' : 'logic'}
               initialSelectedId={editorTargetId}
               onBack={() => setEditorState('DASHBOARD')}
             />
@@ -541,6 +541,15 @@ const App: React.FC = () => {
             activeEditorState={editorState}
             packName={activeStoryPack?.name || 'Chronicles of Tymeria'}
             packRefreshKey={storyPackVersionTick + state.packVersion}
+            activeColorTheme={gameSettings.colorTheme}
+            onChangeColorTheme={(colorTheme) =>
+              actions.setGameSettings((prev) => ({
+                ...prev,
+                colorTheme,
+                screenBackdrop:
+                  prev.screenBackdrop === 'custom' ? 'custom' : 'theme_match',
+              }))
+            }
             onSelectCategory={(cat, targetId) => openCategoryEditor(cat, targetId || null)}
             onOpenStoryPacks={(tab) => openStoryPacks(tab || 'export')}
             onOpenPlaytest={() =>
@@ -563,7 +572,7 @@ const App: React.FC = () => {
           >
             <Suspense
               fallback={
-                <div className="flex-1 h-full flex items-center justify-center bg-[#eceff4] text-xs text-slate-500">
+                <div className="flex-1 h-full flex items-center justify-center bg-[var(--bg-canvas)] text-xs text-[var(--text-secondary)]">
                   Loading workspace...
                 </div>
               }
