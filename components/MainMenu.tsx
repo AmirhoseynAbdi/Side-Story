@@ -141,8 +141,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
         className="fixed inset-0 bg-cover bg-center opacity-48 pointer-events-none"
         style={{ backgroundImage: `url("${assetService.getWorldMapUrl()}")` }}
       />
-      <div className="fixed inset-0 pixel-scanlines opacity-40 pointer-events-none" />
-      <div className="fixed inset-0 bg-gradient-to-b from-[#0d0a08]/75 via-[#120f0c]/45 to-[#0d0a08]/92 pointer-events-none" />
+      <div className="fixed inset-0 rpg-backdrop-scrim pointer-events-none" />
 
       {/* Top Bar: Story Library Switcher + Menu Music Toggle + Account Bar */}
       <div
@@ -155,10 +154,11 @@ export const MainMenu: React.FC<MainMenuProps> = ({
               type="button"
               data-testid="menu-back-to-library-btn"
               onClick={() => handleAction(onBackToLibrary)}
-              className="inline-flex items-center gap-2 text-xs bg-[#1b1612]/94 border border-[#e8ce9e]/18 hover:border-[#dfb563]/60 text-[#f4ead5] rounded-full px-4 py-2 transition-colors cursor-pointer whitespace-nowrap"
+              title="Story Packs Library"
+              className="inline-flex items-center gap-1.5 text-xs bg-[#1b1612]/94 border border-[#e8ce9e]/18 hover:border-[#dfb563]/60 text-[#f4ead5] rounded-full px-3.5 py-2 transition-colors cursor-pointer whitespace-nowrap"
             >
               <ArrowLeft size={13} className="text-[#dfb563] shrink-0" />
-              <span className="font-medium">Story Library</span>
+              <span className="font-medium">Library</span>
             </button>
           )}
           <button
@@ -194,9 +194,9 @@ export const MainMenu: React.FC<MainMenuProps> = ({
             )}
             <span className="font-medium">
               {isMusicMuted
-                ? 'Music Muted'
+                ? 'Muted'
                 : musicSnapshot.waitingForInteraction
-                  ? 'Play Music'
+                  ? 'Music'
                   : RETRO_MENU_TRACKS[musicSnapshot.trackId].shortLabel}
             </span>
           </button>
@@ -215,13 +215,14 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                 {cloudSyncState === 'syncing'
                   ? 'Syncing'
                   : cloudSyncState === 'error'
-                    ? 'Local Cache'
-                    : 'Cloud Synced'}
+                    ? 'Local'
+                    : 'Synced'}
               </span>
             </div>
             <button
               type="button"
               data-testid="menu-signout-btn"
+              title="Sign Out"
               onClick={() => handleAction(() => void signOutAccount())}
               className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#b6a68d] hover:text-[#f4ead5] pl-2 border-l border-[#e8ce9e]/14 transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
@@ -230,11 +231,12 @@ export const MainMenu: React.FC<MainMenuProps> = ({
             </button>
           </div>
         ) : (
-          <div className="flex items-center gap-3 text-xs text-[#b6a68d] bg-[#1b1612]/94 border border-[#e8ce9e]/16 rounded-full px-4 py-2">
-            <span className="whitespace-nowrap">Guest Mode · Local Saves</span>
+          <div className="flex items-center gap-2.5 text-xs text-[#b6a68d] bg-[#1b1612]/94 border border-[#e8ce9e]/16 rounded-full px-3.5 py-2">
+            <span className="whitespace-nowrap" title="Guest Mode — saves stored locally">Local</span>
             <button
               type="button"
               data-testid="menu-signin-btn"
+              title="Sign in to sync saves"
               onClick={() => handleAction(onOpenAuth)}
               className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#dfb563] hover:text-[#ecc981] pl-2.5 border-l border-[#e8ce9e]/14 transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
@@ -330,7 +332,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
             fill="none"
             aria-hidden="true"
             shapeRendering="crispEdges"
-            className="mb-3 drop-shadow-[3px_3px_0_#080605]"
+            className="mb-3 rpg-drop-shadow"
           >
             <rect x="7" y="1" width="2" height="2" fill="#dfb563" />
             <rect x="5" y="3" width="2" height="2" fill="#dfb563" />
@@ -358,18 +360,17 @@ export const MainMenu: React.FC<MainMenuProps> = ({
           >
             {activeStoryPack?.name || 'Chronicles of Tymeria'}
           </h1>
-          <p className="mt-2.5 text-xs sm:text-sm font-medium tracking-wide text-[#ddd0b8] drop-shadow-[2px_2px_0_#080605]">
-            {activeStoryPack?.description ||
-              'Chart your fate across the realm — continue your active hero or open a fresh chronicle'}
+          <p className="mt-2 text-xs sm:text-sm font-medium text-[#ddd0b8] rpg-drop-shadow line-clamp-2">
+            {activeStoryPack?.description || 'Pick a save slot or start a fresh run.'}
           </p>
           <p
             data-testid="menu-engine-attribution"
-            className="mt-2 text-[11px] font-mono text-[#b6a68d] drop-shadow-[2px_2px_0_#080605]"
+            className="mt-1.5 text-[11px] font-mono text-[#b6a68d] rpg-drop-shadow"
           >
-            {activeStoryPack?.author ? `by ${activeStoryPack.author}` : 'Built-in Story Pack'}
+            {activeStoryPack?.author ? `by ${activeStoryPack.author}` : 'Built-in Pack'}
             {activeStoryPack?.version ? ` · v${activeStoryPack.version}` : ''}
             {' · '}
-            <span className="text-[#dfb563]">Powered by Side Story</span>
+            <span className="text-[#dfb563]">Side Story</span>
           </p>
         </div>
 
@@ -391,8 +392,8 @@ export const MainMenu: React.FC<MainMenuProps> = ({
               {quickPlayProfile.isEmpty ? <Plus size={16} /> : <Play size={15} />}
               <span>
                 {quickPlayProfile.isEmpty
-                  ? 'Begin New Adventure'
-                  : `Continue as ${quickPlayProfile.characterName} · Lv.${quickPlayProfile.level}`}
+                  ? 'Start Game'
+                  : `Continue · ${quickPlayProfile.characterName} Lv.${quickPlayProfile.level}`}
               </span>
             </button>
           </div>
@@ -444,8 +445,8 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                       <div className="text-base font-serif font-semibold text-[#f4ead5]">
                         Empty Slot
                       </div>
-                      <p className="text-xs text-[#b6a68d] leading-relaxed">
-                        Start a separate world state, quest log, and hero progression.
+                      <p className="text-xs text-[#b6a68d]">
+                        Ready for a new hero.
                       </p>
                     </div>
                   ) : (
@@ -495,7 +496,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                     }`}
                   >
                     <Plus size={14} />
-                    <span>Start New Journey</span>
+                    <span>New Game</span>
                   </button>
                 ) : isConfirmOverwrite ? (
                   <div className="space-y-2">
@@ -607,43 +608,47 @@ export const MainMenu: React.FC<MainMenuProps> = ({
           <button
             type="button"
             data-testid="title-tutorials-btn"
+            title="How to play & interactive guides"
             onClick={() => handleAction(onTutorials)}
             className="w-full min-h-[42px] py-2.5 px-4 rounded-full bg-[#1b1612] hover:bg-[#241d17] text-[#dfb563] hover:text-[#ecc981] border border-[#dfb563]/30 text-xs font-medium flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
           >
             <BookOpen size={14} className="shrink-0" />
-            <span>Tutorials</span>
+            <span>Guides</span>
           </button>
           <button
             type="button"
             data-testid="title-story-packs-btn"
+            title="Manage, import & export story packs"
             onClick={() => handleAction(() => onStoryPacks?.())}
             className="w-full min-h-[42px] py-2.5 px-4 rounded-full bg-[#1b1612] hover:bg-[#241d17] text-[#f4ead5] border border-[#dfb563]/28 hover:border-[#dfb563]/55 text-xs font-medium flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
           >
             <Package size={14} className="text-[#dfb563] shrink-0" />
-            <span>Story Packs</span>
+            <span>Packs</span>
           </button>
           <button
             type="button"
             data-testid="title-settings-btn"
+            title="Audio, theme, font & display settings"
             onClick={() => handleAction(() => onSettings?.())}
             className="w-full min-h-[42px] py-2.5 px-4 rounded-full bg-[#1b1612] hover:bg-[#241d17] text-[#f4ead5] border border-[#e8ce9e]/14 text-xs font-medium flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
           >
             <SlidersHorizontal size={14} className="text-[#b6a68d] shrink-0" />
-            <span>Sound &amp; Settings</span>
+            <span>Settings</span>
           </button>
           <button
             type="button"
             data-testid="title-editor-studio-btn"
+            title="Open Story Studio Editor"
             onClick={() => handleAction(onTools)}
             className="w-full min-h-[42px] py-2.5 px-4 rounded-full bg-[#1b1612] hover:bg-[#241d17] text-[#ddd0b8] hover:text-[#f4ead5] border border-[#e8ce9e]/14 text-xs font-medium flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
           >
             <Wrench size={14} className="text-[#dfb563] shrink-0" />
-            <span>Editor Studio</span>
+            <span>Editor</span>
           </button>
         </div>
 
-        <p className="mt-5 text-[11px] text-[#9d8e77] text-center">
-          Press Enter for last active profile · Switch profiles anytime from Title
+        <p className="mt-4 text-[11px] text-[#9d8e77] text-center">
+          Press Enter to continue
         </p>
       </motion.div>
     </div>

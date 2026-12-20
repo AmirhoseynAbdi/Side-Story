@@ -2,7 +2,6 @@ import React, { useState, useEffect, useMemo } from 'react';
 import {
   ActionDefinition,
   Agent,
-  AgentType,
   AgentRole,
   Attribute,
   DamageType,
@@ -152,10 +151,13 @@ export const AgentEditor: React.FC<AgentEditorProps> = ({ onBack, initialSelecte
       return;
     }
 
+    const isEditableNpc = (a: Agent) => a.type !== 'MONSTER' && a.type !== 'CITY';
     const targetId =
-      selectId && allAgents[selectId]
+      selectId && allAgents[selectId] && isEditableNpc(allAgents[selectId])
         ? selectId
-        : Object.keys(allAgents).find(id => id !== 'player') || null;
+        : Object.keys(allAgents).find(
+            id => id !== 'player' && isEditableNpc(allAgents[id])
+          ) || null;
 
     if (targetId && allAgents[targetId]) {
       setSelectedId(targetId);
@@ -290,8 +292,12 @@ export const AgentEditor: React.FC<AgentEditorProps> = ({ onBack, initialSelecte
 
   const filteredAgents = useMemo(() => {
     return (Object.values(agentsMap) as Agent[])
-      .filter(a => a.id !== 'player')
-      .filter(a => (typeFilter === 'ALL' ? true : a.type === typeFilter))
+      .filter(a => a.id !== 'player' && a.type !== 'MONSTER' && a.type !== 'CITY')
+      .filter(a => {
+        if (typeFilter === 'GATHER') return isResourceNpc(a);
+        if (typeFilter === 'STANDARD') return !isResourceNpc(a);
+        return true;
+      })
       .filter(
         a =>
           a.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -315,7 +321,7 @@ export const AgentEditor: React.FC<AgentEditorProps> = ({ onBack, initialSelecte
             <ArrowLeft size={16} /> Back
           </button>
           <h2 className="text-base md:text-lg font-serif font-bold text-rpg-gold tracking-widest uppercase flex items-center gap-2">
-            <User size={18} /> Cards: NPCs & Mobs Manager
+            <User size={18} /> NPCs
           </h2>
         </div>
 
@@ -331,7 +337,7 @@ export const AgentEditor: React.FC<AgentEditorProps> = ({ onBack, initialSelecte
             onClick={handleCreateNew}
             className="bg-stone-800 hover:bg-stone-700 text-amber-400 border border-amber-700/50 px-3 py-1.5 rounded-lg flex items-center gap-1.5 font-bold text-xs uppercase tracking-wider transition-all"
           >
-            <Plus size={15} /> New Card
+            <Plus size={15} /> New
           </button>
           {agentsMap[agent.id] && agent.id !== 'player' && (
             <button
@@ -347,26 +353,26 @@ export const AgentEditor: React.FC<AgentEditorProps> = ({ onBack, initialSelecte
             onClick={handleSave}
             className="bg-emerald-700 hover:bg-emerald-600 text-white px-4 py-1.5 rounded-lg flex items-center gap-1.5 font-bold text-xs uppercase tracking-wider shadow-lg transition-all"
           >
-            <Save size={15} /> Save Card
+            <Save size={15} /> Save
           </button>
         </div>
       </div>
 
       {/* Main Split View */}
       <div className="flex-1 flex overflow-hidden">
-        {/* LEFT SIDEBAR: EXISTING CARDS (NPCS, MOBS, LANDMARKS) */}
+        {/* LEFT SIDEBAR: NPCs */}
         <div className="w-64 md:w-72 bg-stone-900 border-r border-stone-800 flex flex-col shrink-0 overflow-hidden">
           <div className="p-3 border-b border-stone-800 space-y-2 bg-stone-900/90">
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-bold uppercase tracking-wider text-stone-400">
-                Existing Cards ({filteredAgents.length})
+                NPCs ({filteredAgents.length})
               </span>
               <button
                 type="button"
                 onClick={handleCreateNew}
-                className="text-[11px] font-bold text-rpg-gold hover:underline flex items-center gap-1"
+                className="text-[11px] font-bold text-rpg-gold hover:underline flex items-center gap-1 cursor-pointer"
               >
-                <Plus size={12} /> Add New
+                <Plus size={12} /> New
               </button>
             </div>
             <div className="relative">
@@ -375,26 +381,24 @@ export const AgentEditor: React.FC<AgentEditorProps> = ({ onBack, initialSelecte
                 type="text"
                 value={searchTerm}
                 onChange={e => setSearchTerm(e.target.value)}
-                placeholder="Search NPCs, mobs..."
+                placeholder="Search NPCs..."
                 className="w-full bg-stone-950 border border-stone-800 rounded-lg pl-7 pr-2 py-1.5 text-xs text-white outline-none focus:border-rpg-gold"
               />
             </div>
             <div className="flex flex-wrap gap-1">
               {[
                 { key: 'ALL', label: 'All' },
-                { key: 'NPC', label: 'NPC' },
-                { key: 'RESOURCE_NPC', label: 'Resource' },
-                { key: 'MONSTER', label: 'Mob' },
-                { key: 'CITY', label: 'City' },
+                { key: 'STANDARD', label: 'People' },
+                { key: 'GATHER', label: 'Gather' },
               ].map(t => (
                 <button
                   key={t.key}
                   type="button"
                   onClick={() => setTypeFilter(t.key)}
-                  className={`flex-1 py-1 px-1.5 rounded text-[10px] font-bold uppercase border whitespace-nowrap ${
+                  className={`flex-1 py-1 px-1.5 rounded text-[10px] font-bold uppercase border whitespace-nowrap cursor-pointer ${
                     typeFilter === t.key
                       ? 'bg-stone-800 text-white border-stone-600'
-                      : 'bg-stone-950 text-stone-500 border-stone-800'
+                      : 'bg-stone-950 text-stone-500 border-stone-800 hover:text-stone-300'
                   }`}
                 >
                   {t.label}
@@ -406,6 +410,7 @@ export const AgentEditor: React.FC<AgentEditorProps> = ({ onBack, initialSelecte
           <div className="flex-1 overflow-y-auto p-2 space-y-1">
             {filteredAgents.map(item => {
               const isSelected = selectedId === item.id || agent.id === item.id;
+              const gatherable = isResourceNpc(item);
               return (
                 <div
                   key={item.id}
@@ -417,17 +422,27 @@ export const AgentEditor: React.FC<AgentEditorProps> = ({ onBack, initialSelecte
                   }`}
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <img
-                      src={assetService.getAvatarUrl(item.icon)}
-                      alt={item.name}
-                      className="w-9 h-9 rounded-md object-cover border border-stone-700 shrink-0"
-                    />
+                    <div className="relative shrink-0">
+                      <img
+                        src={assetService.getAvatarUrl(item.icon)}
+                        alt={item.name}
+                        className="w-9 h-9 rounded-md object-cover border border-stone-700"
+                      />
+                      {gatherable && (
+                        <span
+                          title="Gatherable NPC"
+                          className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-emerald-600 border border-white flex items-center justify-center text-white shadow-sm"
+                        >
+                          <Pickaxe size={9} />
+                        </span>
+                      )}
+                    </div>
                     <div className="min-w-0">
                       <div className="text-xs font-bold truncate">{item.name}</div>
                       <div className="text-[10px] text-stone-500 flex items-center gap-1.5">
-                        <span className="uppercase">{item.type}</span>
-                        <span>•</span>
-                        <span className="uppercase">{item.role}</span>
+                        <span className="uppercase">
+                          {gatherable ? 'Gather' : item.role}
+                        </span>
                       </div>
                     </div>
                   </div>
@@ -523,29 +538,36 @@ export const AgentEditor: React.FC<AgentEditorProps> = ({ onBack, initialSelecte
 
               <div>
                 <label className="block text-xs font-bold text-stone-500 uppercase mb-1">
-                  Card Type
+                  Harvest Option
                 </label>
-                <select
-                  data-testid="agent-editor-type-select"
-                  value={agent.type}
-                  onChange={e => {
-                    const nextType = e.target.value as AgentType;
+                <button
+                  type="button"
+                  data-testid="agent-editor-gatherable-toggle"
+                  aria-pressed={isResourceNpc(agent)}
+                  onClick={() => {
+                    const nextGather = !isResourceNpc(agent);
                     setAgent({
                       ...agent,
-                      type: nextType,
-                      resourceConfig:
-                        nextType === 'RESOURCE_NPC'
-                          ? normalizeResourceConfig(agent.resourceConfig || DEFAULT_RESOURCE_CONFIG)
-                          : agent.resourceConfig,
+                      type: nextGather ? 'RESOURCE_NPC' : 'NPC',
+                      resourceConfig: nextGather
+                        ? normalizeResourceConfig(agent.resourceConfig || DEFAULT_RESOURCE_CONFIG)
+                        : agent.resourceConfig,
                     });
                   }}
-                  className="w-full bg-stone-950 border border-stone-700 rounded p-2.5 text-sm text-white focus:border-rpg-gold outline-none"
+                  className={`w-full rounded p-2.5 text-sm font-bold border flex items-center justify-between transition-colors cursor-pointer ${
+                    isResourceNpc(agent)
+                      ? 'bg-emerald-950/70 border-emerald-500 text-emerald-200'
+                      : 'bg-stone-950 border-stone-700 text-stone-400 hover:border-stone-500 hover:text-stone-200'
+                  }`}
                 >
-                  <option value="NPC">NPC</option>
-                  <option value="RESOURCE_NPC">Resource NPC (resource_npc)</option>
-                  <option value="MONSTER">Monster</option>
-                  <option value="CITY">Landmark / City</option>
-                </select>
+                  <span className="inline-flex items-center gap-2">
+                    <Pickaxe size={15} />
+                    <span>Gatherable</span>
+                  </span>
+                  <span className="font-mono text-[10px] uppercase tracking-wider">
+                    {isResourceNpc(agent) ? 'On' : 'Off'}
+                  </span>
+                </button>
               </div>
 
               <div>
@@ -644,11 +666,11 @@ export const AgentEditor: React.FC<AgentEditorProps> = ({ onBack, initialSelecte
                   <div className="flex items-center gap-2">
                     <Pickaxe size={17} className="text-emerald-400" />
                     <h3 className="text-emerald-300 font-serif font-bold tracking-wider uppercase text-sm">
-                      Resource Station Configuration (resource_npc)
+                      Harvest Yield
                     </h3>
                   </div>
                   <span className="text-[11px] font-mono text-stone-400">
-                    Yields {cfg.minAmount}–{cfg.maxAmount} materials (+{(cfg.scalingStat || 'str').toUpperCase()} bonus)
+                    {cfg.minAmount}–{cfg.maxAmount} (+{(cfg.scalingStat || 'str').toUpperCase()})
                   </span>
                 </div>
 
@@ -806,11 +828,8 @@ export const AgentEditor: React.FC<AgentEditorProps> = ({ onBack, initialSelecte
                   <HeartHandshake size={18} className="text-rpg-gold" />
                   <div>
                     <h3 className="text-rpg-gold font-serif font-bold tracking-wider uppercase text-sm">
-                      Relationship &amp; Personal Variables
+                      Relationship
                     </h3>
-                    <p className="text-[11px] text-stone-400">
-                      Card options read these values to unlock or morph choices, and actions can modify them dynamically.
-                    </p>
                   </div>
                 </div>
                 <span
@@ -1093,15 +1112,12 @@ export const AgentEditor: React.FC<AgentEditorProps> = ({ onBack, initialSelecte
           <div className="bg-stone-900/60 p-4 md:p-6 rounded-xl border border-stone-800 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 pb-2">
               <h3 className="text-rpg-gold font-serif font-bold tracking-wider text-sm">
-                NPC Dialogue Lines (Skippable Speech Sequence)
+                Dialogue Lines
               </h3>
               <span className="text-[11px] font-mono text-stone-400">
-                {(agent.dialogues || []).filter(Boolean).length} custom line(s)
+                {(agent.dialogues || []).filter(Boolean).length} lines
               </span>
             </div>
-            <p className="text-xs text-stone-400">
-              Enter one dialogue line per row. Players can click &ldquo;Next ▸&rdquo; on the encounter speech bubble to cycle through these lines, and Action Outcomes can silently replace them for future encounters.
-            </p>
             <textarea
               rows={3}
               data-testid="agent-dialogues-textarea"
@@ -1120,8 +1136,8 @@ export const AgentEditor: React.FC<AgentEditorProps> = ({ onBack, initialSelecte
 
           {/* SECTION 2: STATS */}
           <div className="bg-stone-900/60 p-4 md:p-6 rounded-xl border border-stone-800">
-            <h3 className="text-rpg-gold font-serif font-bold tracking-wider mb-6 border-b border-stone-800 pb-2">
-              Attributes & Combat Vitals
+            <h3 className="text-rpg-gold font-serif font-bold tracking-wider mb-5 border-b border-stone-800 pb-2 text-sm uppercase">
+              Stats
             </h3>
 
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-x-4 gap-y-6 mb-6">
@@ -1233,7 +1249,7 @@ export const AgentEditor: React.FC<AgentEditorProps> = ({ onBack, initialSelecte
             </div>
             <div className="bg-stone-900/60 p-4 rounded-xl border border-stone-800">
               <TagSelector
-                label="Factions (monsters/bandits = hostile)"
+                label="Factions"
                 options={FACTIONS}
                 selected={agent.factions}
                 onChange={tags => setAgent({ ...agent, factions: tags as any })}

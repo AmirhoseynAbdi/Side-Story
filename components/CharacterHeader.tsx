@@ -5,8 +5,11 @@ import { splitPortraitIndicators } from '../services/statusEffectService';
 import {
   ArrowUpCircle,
   BookOpen,
+  Coins,
   Compass,
+  Droplet,
   FastForward,
+  Heart,
   HelpCircle,
   LogOut,
   Map as MapIcon,
@@ -14,8 +17,10 @@ import {
   RotateCcw,
   ScrollText,
   Settings,
+  Shield,
   Shuffle,
   User,
+  Zap,
 } from 'lucide-react';
 
 interface CharacterHeaderProps {
@@ -129,7 +134,8 @@ export const CharacterHeader: React.FC<CharacterHeaderProps> = ({
             </div>
 
             <div className="space-y-1">
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1.5" title={`Health: ${stats.hp}/${stats.maxHp}`}>
+                <Heart size={10} className="text-[#cf564e] shrink-0" />
                 <div className="flex-1 h-2.5 pixel-bar-track overflow-hidden">
                   <div
                     className="h-full bg-[#cf564e] pixel-bar-fill transition-all duration-200"
@@ -141,7 +147,8 @@ export const CharacterHeader: React.FC<CharacterHeaderProps> = ({
                 </span>
               </div>
 
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1.5" title={`Mana: ${stats.mana}/${stats.maxMana}`}>
+                <Droplet size={10} className="text-[#6c9be8] shrink-0" />
                 <div className="flex-1 h-2 pixel-bar-track overflow-hidden">
                   <div
                     className="h-full bg-[#6c9be8] pixel-bar-fill transition-all duration-200"
@@ -149,11 +156,12 @@ export const CharacterHeader: React.FC<CharacterHeaderProps> = ({
                   />
                 </div>
                 <span className="hidden sm:inline font-mono text-[10px] text-[#b6a68d] w-11 text-right tabular-nums">
-                  {stats.mana}mp
+                  {stats.mana}
                 </span>
               </div>
 
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1.5" title={`Stamina: ${stats.stamina}/${stats.maxStamina}`}>
+                <Zap size={10} className="text-[#dfb563] shrink-0" />
                 <div className="flex-1 h-2 pixel-bar-track overflow-hidden">
                   <div
                     className="h-full bg-[#dfb563] pixel-bar-fill transition-all duration-200"
@@ -161,16 +169,24 @@ export const CharacterHeader: React.FC<CharacterHeaderProps> = ({
                   />
                 </div>
                 <span className="hidden sm:inline font-mono text-[10px] text-[#b6a68d] w-11 text-right tabular-nums">
-                  {stats.stamina}st
+                  {stats.stamina}
                 </span>
               </div>
             </div>
 
             <div className="hidden sm:flex items-center justify-between text-[10px] font-mono text-[#b6a68d] tabular-nums pt-0.5">
-              <span>AC {stats.ac}</span>
-              <span className="text-[#dfb563]">{agent.gold}g</span>
+              <span className="inline-flex items-center gap-1" title="Armor Class">
+                <Shield size={10} className="text-[#b6a68d]" />
+                {stats.ac}
+              </span>
+              <span className="inline-flex items-center gap-1 text-[#dfb563]" title="Gold">
+                <Coins size={10} />
+                {agent.gold}
+              </span>
               {activeConditions.length > 0 && (
-                <span className="text-[#dfb563]">· {activeConditions.length}fx</span>
+                <span className="text-[#dfb563]" title="Active Status Effects">
+                  {activeConditions.length}fx
+                </span>
               )}
             </div>
           </div>
@@ -205,16 +221,18 @@ export const CharacterHeader: React.FC<CharacterHeaderProps> = ({
           <button
             type="button"
             data-testid="hud-character-btn"
+            title="Hero — Stats, Gear & Spells"
             onClick={() => runAction(onOpenHero)}
             className="min-h-[36px] sm:min-h-[40px] px-2.5 sm:px-3.5 py-1.5 rounded-full hover:bg-[#241d17] text-[#f4ead5] hover:text-[#dfb563] text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
           >
             <User size={14} className="text-[#dfb563] shrink-0" />
-            <span className="hidden sm:inline">Character</span>
+            <span className="hidden sm:inline">Hero</span>
           </button>
 
           <button
             type="button"
             data-testid="menu-story-quests-btn"
+            title="Journal — Quests & Log"
             onClick={() => runAction(onOpenQuests)}
             className="min-h-[36px] sm:min-h-[40px] px-2.5 sm:px-3.5 py-1.5 rounded-full hover:bg-[#241d17] text-[#f4ead5] hover:text-[#dfb563] text-xs font-medium inline-flex items-center gap-1 sm:gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
           >
@@ -361,7 +379,7 @@ export const CharacterHeader: React.FC<CharacterHeaderProps> = ({
             </div>
 
             {location && (
-              <div className="px-3.5 py-2 text-[11px] text-[#8f806b] flex items-center gap-1.5 bg-[#120f0c]/60">
+              <div className="px-3.5 py-2 text-[11px] text-[#8f806b] flex items-center gap-1.5 border-t border-[#e8ce9e]/10">
                 <Compass size={12} className="text-[#dfb563] shrink-0" />
                 <span className="truncate">{location.name}</span>
               </div>

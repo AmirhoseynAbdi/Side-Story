@@ -668,7 +668,7 @@ export const EntityManager: React.FC<EntityManagerProps> = ({
                     <div className="flex items-center gap-2 pt-1 border-t border-stone-800/80">
                       <button
                         type="button"
-                        onClick={() => onOpenEditor('agents', agent.id)}
+                        onClick={() => onOpenEditor(agent.type === 'CITY' ? 'cities' : 'agents', agent.id)}
                         className="flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-lg bg-stone-800 hover:bg-stone-700 text-stone-200 text-xs font-bold transition-colors"
                       >
                         <Edit3 size={13} /> Edit Card

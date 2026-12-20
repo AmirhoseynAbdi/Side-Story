@@ -241,7 +241,7 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({
         className="fixed inset-0 bg-cover bg-center opacity-14 sepia-[30%] pointer-events-none"
         style={{ backgroundImage: `url("${assetService.getWorldMapUrl()}")` }}
       />
-      <div className="fixed inset-0 bg-gradient-to-b from-[#120f0c]/92 via-[#120f0c]/88 to-[#120f0c] pointer-events-none" />
+      <div className="fixed inset-0 rpg-backdrop-scrim pointer-events-none" />
 
       {/* Top Header Bar */}
       <header className="relative z-10 px-4 sm:px-8 py-3 bg-[#191410]/95 flex items-center justify-between gap-4 shrink-0">

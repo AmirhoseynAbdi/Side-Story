@@ -12,7 +12,7 @@ export interface FontPresetDefinition {
   pixelSmoothing: boolean;
 }
 
-export const DEFAULT_FONT_PRESET: FontPresetId = 'pixel';
+export const DEFAULT_FONT_PRESET: FontPresetId = 'classic';
 
 export const FONT_PRESETS: FontPresetDefinition[] = [
   {
@@ -40,11 +40,11 @@ export const FONT_PRESETS: FontPresetDefinition[] = [
   {
     id: 'classic',
     name: 'Crisp Modern',
-    description: 'High-clarity clean reading sans',
+    description: 'Clean indie display & readable sans',
     sampleText: 'A Blade of Ash & Gold',
-    sansStack: '"Inter", ui-sans-serif, system-ui, sans-serif',
-    serifStack: '"Merriweather", Georgia, serif',
-    displayStack: '"Merriweather", Georgia, serif',
+    sansStack: '"Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif',
+    serifStack: '"Outfit", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif',
+    displayStack: '"Outfit", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif',
     monoStack: '"JetBrains Mono", ui-monospace, monospace',
     pixelSmoothing: false,
   },

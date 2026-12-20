@@ -20,10 +20,36 @@ const EXPECTED_STUDY_STOPS: Record<string, string[]> = {
   riviera: ['#FFF2DF', '#FBFF81', '#3EFFF9', '#0008ED'],
 };
 
-test('COLOR_THEMES includes Classic plus all 10 gradient study palettes with exact reference hex stops', () => {
-  assert.equal(COLOR_THEMES.length, 11);
+const EXPECTED_GAME_IDS = [
+  'hyrule',
+  'midgar',
+  'bonfire',
+  'phantom',
+  'hollow',
+  'underworld',
+  'cybercity',
+  'pipboy',
+  'gameboy',
+  'stardew',
+];
+
+test('COLOR_THEMES includes Classic, 10 game-inspired palettes, and all 10 gradient study palettes with exact reference hex stops', () => {
+  assert.equal(COLOR_THEMES.length, 21);
   assert.equal(resolveColorTheme(undefined).id, DEFAULT_COLOR_THEME);
   assert.equal(resolveColorTheme('unknown-id').id, DEFAULT_COLOR_THEME);
+
+  const gameThemes = COLOR_THEMES.filter((t) => t.category === 'game');
+  assert.deepEqual(
+    gameThemes.map((t) => t.id),
+    EXPECTED_GAME_IDS
+  );
+  for (const theme of gameThemes) {
+    assert.equal(theme.stops.length, 4);
+    assert.ok(theme.badge && theme.badge.length > 0, `Game theme "${theme.id}" should have a badge`);
+    assert.ok(theme.mode === 'light' || theme.mode === 'dark');
+    assert.ok(theme.previewGradientCss.length > 20);
+    assert.ok(theme.stageBackdropCss.length > 20);
+  }
 
   for (const [id, expectedHexes] of Object.entries(EXPECTED_STUDY_STOPS)) {
     const theme = resolveColorTheme(id);

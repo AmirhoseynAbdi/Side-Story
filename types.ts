@@ -791,6 +791,16 @@ export interface DiceRollRequest {
 export type FontPresetId = 'pixel' | 'fantasy' | 'classic' | 'mono' | 'arcade';
 export type ColorThemeId =
   | 'classic'
+  | 'hyrule'
+  | 'midgar'
+  | 'bonfire'
+  | 'phantom'
+  | 'hollow'
+  | 'underworld'
+  | 'cybercity'
+  | 'pipboy'
+  | 'gameboy'
+  | 'stardew'
   | 'horizon'
   | 'sorbet'
   | 'aurora'

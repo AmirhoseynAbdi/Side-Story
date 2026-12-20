@@ -49,19 +49,14 @@ const StudioShell = lazyWithRetry(() => import('./components/editor/StudioShell'
 const EntityManager = lazyWithRetry(() => import('./components/editor/EntityManager').then((m) => ({ default: m.EntityManager })));
 const FactionEditor = lazyWithRetry(() => import('./components/editor/FactionEditor').then((m) => ({ default: m.FactionEditor })));
 const AgentEditor = lazyWithRetry(() => import('./components/editor/AgentEditor').then((m) => ({ default: m.AgentEditor })));
-const ItemEditor = lazyWithRetry(() => import('./components/editor/ItemEditor').then((m) => ({ default: m.ItemEditor })));
-const SpellEditor = lazyWithRetry(() => import('./components/editor/SpellEditor').then((m) => ({ default: m.SpellEditor })));
-const AbilityEditor = lazyWithRetry(() => import('./components/editor/AbilityEditor').then((m) => ({ default: m.AbilityEditor })));
+const ActionsWorkspace = lazyWithRetry(() => import('./components/editor/workspaces/ActionsWorkspace').then((m) => ({ default: m.ActionsWorkspace })));
+const EnemiesWorkspace = lazyWithRetry(() => import('./components/editor/workspaces/EnemiesWorkspace').then((m) => ({ default: m.EnemiesWorkspace })));
+const ItemsWorkspace = lazyWithRetry(() => import('./components/editor/workspaces/ItemsWorkspace').then((m) => ({ default: m.ItemsWorkspace })));
+const AbilitiesWorkspace = lazyWithRetry(() => import('./components/editor/workspaces/AbilitiesWorkspace').then((m) => ({ default: m.AbilitiesWorkspace })));
 const WorldEditor = lazyWithRetry(() => import('./components/editor/WorldEditor').then((m) => ({ default: m.WorldEditor })));
-const SpawnEditor = lazyWithRetry(() => import('./components/editor/SpawnEditor').then((m) => ({ default: m.SpawnEditor })));
-const ActionEditor = lazyWithRetry(() => import('./components/editor/ActionEditor').then((m) => ({ default: m.ActionEditor })));
-const EventEditor = lazyWithRetry(() => import('./components/editor/EventEditor').then((m) => ({ default: m.EventEditor })));
 const QuestEditor = lazyWithRetry(() => import('./components/editor/QuestEditor').then((m) => ({ default: m.QuestEditor })));
-const BestiaryEditor = lazyWithRetry(() => import('./components/editor/BestiaryEditor').then((m) => ({ default: m.BestiaryEditor })));
 const NarrativeEditor = lazyWithRetry(() => import('./components/editor/NarrativeEditor').then((m) => ({ default: m.NarrativeEditor })));
 const HeroCreatorEditor = lazyWithRetry(() => import('./components/editor/HeroCreatorEditor').then((m) => ({ default: m.HeroCreatorEditor })));
-const SkillTreeEditor = lazyWithRetry(() => import('./components/editor/SkillTreeEditor').then((m) => ({ default: m.SkillTreeEditor })));
-const RecipeEditor = lazyWithRetry(() => import('./components/editor/RecipeEditor').then((m) => ({ default: m.RecipeEditor })));
 const EditorPlaytestModal = lazyWithRetry(() => import('./components/editor/EditorPlaytestModal').then((m) => ({ default: m.EditorPlaytestModal })));
 
 type ViewState = 'LIBRARY' | 'MENU' | 'CHARACTER_CREATOR' | 'GAME' | 'EDITOR';
@@ -69,20 +64,15 @@ type EditorState =
   | 'DASHBOARD'
   | 'ENTITY_MANAGER'
   | 'FACTION_EDITOR'
-  | 'BESTIARY_EDITOR'
+  | 'ENEMIES_WORKSPACE'
   | 'AGENT_EDITOR'
-  | 'ITEM_EDITOR'
-  | 'SPELL_EDITOR'
-  | 'ABILITY_EDITOR'
+  | 'ITEMS_WORKSPACE'
+  | 'ABILITIES_WORKSPACE'
   | 'WORLD_EDITOR'
-  | 'SPAWN_EDITOR'
-  | 'ACTION_EDITOR'
-  | 'EVENT_EDITOR'
+  | 'ACTIONS_WORKSPACE'
   | 'QUEST_EDITOR'
   | 'NARRATIVE_EDITOR'
-  | 'CLASS_EDITOR'
-  | 'SKILL_TREE_EDITOR'
-  | 'RECIPE_EDITOR';
+  | 'CLASS_EDITOR';
 
 const App: React.FC = () => {
   const { state, actions } = useGame();
@@ -98,6 +88,7 @@ const App: React.FC = () => {
   const [pendingNewProfileId, setPendingNewProfileId] = useState<SaveProfileId>('slot_1');
   const [showAuthOverlay, setShowAuthOverlay] = useState(false);
   const [editorState, setEditorState] = useState<EditorState>('DASHBOARD');
+  const [editorSubTab, setEditorSubTab] = useState<string | null>(null);
   const [editorTargetId, setEditorTargetId] = useState<string | null>(null);
   const [showLog, setShowLog] = useState(false);
   const [characterHubTab, setCharacterHubTab] = useState<CharacterHubTab>('stats');
@@ -286,32 +277,42 @@ const App: React.FC = () => {
 
   const openCategoryEditor = (cat: string, targetId: string | null = null) => {
     setEditorTargetId(targetId);
-    if (cat === 'dashboard') setEditorState('DASHBOARD');
-    else if (cat === 'manager') setEditorState('ENTITY_MANAGER');
-    else if (cat === 'factions') setEditorState('FACTION_EDITOR');
-    else if (cat === 'bestiary') setEditorState('BESTIARY_EDITOR');
-    else if (cat === 'quests') setEditorState('QUEST_EDITOR');
-    else if (cat === 'agents') setEditorState('AGENT_EDITOR');
-    else if (cat === 'items') setEditorState('ITEM_EDITOR');
-    else if (cat === 'spells') setEditorState('SPELL_EDITOR');
-    else if (cat === 'skills') setEditorState('ABILITY_EDITOR');
-    else if (cat === 'world') setEditorState('WORLD_EDITOR');
-    else if (cat === 'mobs') setEditorState('SPAWN_EDITOR');
-    else if (cat === 'actions') setEditorState('ACTION_EDITOR');
-    else if (cat === 'events') setEditorState('EVENT_EDITOR');
-    else if (cat === 'narratives') setEditorState('NARRATIVE_EDITOR');
-    else if (cat === 'classes') setEditorState('CLASS_EDITOR');
-    else if (cat === 'skillTree') setEditorState('SKILL_TREE_EDITOR');
-    else if (cat === 'recipes') setEditorState('RECIPE_EDITOR');
+    if (cat === 'dashboard') { setEditorSubTab(null); setEditorState('DASHBOARD'); }
+    else if (cat === 'manager') { setEditorSubTab(null); setEditorState('ENTITY_MANAGER'); }
+    else if (cat === 'factions') { setEditorSubTab(null); setEditorState('FACTION_EDITOR'); }
+    else if (cat === 'bestiary' || cat === 'enemies') { setEditorSubTab('bestiary'); setEditorState('ENEMIES_WORKSPACE'); }
+    else if (cat === 'mobs' || cat === 'spawns') { setEditorSubTab('spawns'); setEditorState('ENEMIES_WORKSPACE'); }
+    else if (cat === 'quests') { setEditorSubTab(null); setEditorState('QUEST_EDITOR'); }
+    else if (cat === 'agents' || cat === 'characters' || cat === 'npcs') {
+      const targetEntity = targetId ? state.agents[targetId] : null;
+      if (targetEntity && targetEntity.type === 'CITY') {
+        setEditorSubTab('cities');
+        setEditorState('WORLD_EDITOR');
+      } else {
+        setEditorSubTab(null);
+        setEditorState('AGENT_EDITOR');
+      }
+    }
+    else if (cat === 'cities') { setEditorSubTab('cities'); setEditorState('WORLD_EDITOR'); }
+    else if (cat === 'items' || cat === 'gear') { setEditorSubTab('gear'); setEditorState('ITEMS_WORKSPACE'); }
+    else if (cat === 'recipes' || cat === 'alchemy') { setEditorSubTab('alchemy'); setEditorState('ITEMS_WORKSPACE'); }
+    else if (cat === 'spells' || cat === 'abilities') { setEditorSubTab('spells'); setEditorState('ABILITIES_WORKSPACE'); }
+    else if (cat === 'skills') { setEditorSubTab('skills'); setEditorState('ABILITIES_WORKSPACE'); }
+    else if (cat === 'skillTree' || cat === 'tree') { setEditorSubTab('tree'); setEditorState('ABILITIES_WORKSPACE'); }
+    else if (cat === 'world') { setEditorSubTab('map'); setEditorState('WORLD_EDITOR'); }
+    else if (cat === 'events' || cat === 'swipes') { setEditorSubTab('swipes'); setEditorState('ACTIONS_WORKSPACE'); }
+    else if (cat === 'actions' || cat === 'logic') { setEditorSubTab('logic'); setEditorState('ACTIONS_WORKSPACE'); }
+    else if (cat === 'narratives') { setEditorSubTab(null); setEditorState('NARRATIVE_EDITOR'); }
+    else if (cat === 'classes') { setEditorSubTab(null); setEditorState('CLASS_EDITOR'); }
   };
 
   const renderContent = () => {
     if (isLoading || !isAuthReady) {
       return (
-        <div className="h-full bg-[#120f0c] flex items-center justify-center flex-col gap-3">
-          <div className="w-7 h-7 border-2 border-[#dfb563] border-t-transparent rounded-full animate-spin" />
-          <p className="text-[#b6a68d] text-xs font-medium tracking-wide">
-            Preparing realm...
+        <div className="h-full bg-[#eceff4] flex items-center justify-center flex-col gap-3">
+          <div className="w-7 h-7 border-2 border-[#2b5b9e] border-t-transparent rounded-full animate-spin" />
+          <p className="text-[#475569] text-xs font-medium tracking-wide">
+            Loading world...
           </p>
         </div>
       );
@@ -421,9 +422,11 @@ const App: React.FC = () => {
             />
           );
         }
-        if (editorState === 'BESTIARY_EDITOR') {
+        if (editorState === 'ENEMIES_WORKSPACE') {
           return (
-            <BestiaryEditor
+            <EnemiesWorkspace
+              key={`enemies-${editorSubTab || 'bestiary'}-${editorTargetId || ''}`}
+              initialTab={editorSubTab === 'spawns' ? 'spawns' : 'bestiary'}
               initialSelectedId={editorTargetId}
               onBack={() => setEditorState('DASHBOARD')}
             />
@@ -446,57 +449,51 @@ const App: React.FC = () => {
             />
           );
         }
-        if (editorState === 'ITEM_EDITOR') {
+        if (editorState === 'ITEMS_WORKSPACE') {
           return (
-            <ItemEditor
+            <ItemsWorkspace
+              key={`items-${editorSubTab || 'gear'}-${editorTargetId || ''}`}
+              initialTab={editorSubTab === 'alchemy' ? 'alchemy' : 'gear'}
               initialSelectedId={editorTargetId}
               onBack={() => setEditorState('DASHBOARD')}
             />
           );
         }
-        if (editorState === 'SPELL_EDITOR') {
+        if (editorState === 'ABILITIES_WORKSPACE') {
           return (
-            <SpellEditor
+            <AbilitiesWorkspace
+              key={`abilities-${editorSubTab || 'spells'}-${editorTargetId || ''}`}
+              initialTab={
+                editorSubTab === 'skills'
+                  ? 'skills'
+                  : editorSubTab === 'tree'
+                    ? 'tree'
+                    : 'spells'
+              }
               initialSelectedId={editorTargetId}
               onBack={() => setEditorState('DASHBOARD')}
-            />
-          );
-        }
-        if (editorState === 'ABILITY_EDITOR') {
-          return (
-            <AbilityEditor
-              initialSelectedId={editorTargetId}
-              onBack={() => setEditorState('DASHBOARD')}
+              onSaved={() => {
+                actions.reloadMods();
+                setStoryPackVersionTick((t) => t + 1);
+              }}
             />
           );
         }
         if (editorState === 'WORLD_EDITOR') {
           return (
             <WorldEditor
+              initialTab={editorSubTab === 'cities' ? 'cities' : 'map'}
               initialSelectedId={editorTargetId}
               onBack={() => setEditorState('DASHBOARD')}
             />
           );
         }
-        if (editorState === 'SPAWN_EDITOR') {
-          return <SpawnEditor onBack={() => setEditorState('DASHBOARD')} />;
-        }
-        if (editorState === 'ACTION_EDITOR') {
+        if (editorState === 'ACTIONS_WORKSPACE') {
           return (
-            <ActionEditor
+            <ActionsWorkspace
+              key={`actions-${editorSubTab || 'swipes'}-${editorTargetId || ''}`}
+              initialTab={editorSubTab === 'logic' ? 'logic' : 'swipes'}
               initialSelectedId={editorTargetId}
-              onBack={() => setEditorState('DASHBOARD')}
-            />
-          );
-        }
-        if (editorState === 'EVENT_EDITOR') {
-          return (
-            <EventEditor
-              initialSelectedId={editorTargetId}
-              onEditAction={(actionId) => {
-                setEditorTargetId(actionId);
-                setEditorState('ACTION_EDITOR');
-              }}
               onBack={() => setEditorState('DASHBOARD')}
             />
           );
@@ -512,26 +509,6 @@ const App: React.FC = () => {
         if (editorState === 'CLASS_EDITOR') {
           return (
             <HeroCreatorEditor
-              initialSelectedId={editorTargetId}
-              onBack={() => setEditorState('DASHBOARD')}
-            />
-          );
-        }
-        if (editorState === 'SKILL_TREE_EDITOR') {
-          return (
-            <SkillTreeEditor
-              initialSelectedId={editorTargetId}
-              onBack={() => setEditorState('DASHBOARD')}
-              onSaved={() => {
-                actions.reloadMods();
-                setStoryPackVersionTick((t) => t + 1);
-              }}
-            />
-          );
-        }
-        if (editorState === 'RECIPE_EDITOR') {
-          return (
-            <RecipeEditor
               initialSelectedId={editorTargetId}
               onBack={() => setEditorState('DASHBOARD')}
             />
@@ -586,8 +563,8 @@ const App: React.FC = () => {
           >
             <Suspense
               fallback={
-                <div className="flex-1 h-full flex items-center justify-center bg-[#0f0d0b] text-xs text-[#b6a68d] tracking-wider">
-                  Loading studio module...
+                <div className="flex-1 h-full flex items-center justify-center bg-[#eceff4] text-xs text-slate-500">
+                  Loading workspace...
                 </div>
               }
             >

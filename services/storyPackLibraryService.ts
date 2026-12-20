@@ -253,6 +253,16 @@ function computeMergedCounts(payload: ModStorageData): StoryPackEntityCounts {
   return countDesignedEntities(modService.getCompleteDesignedData(payload));
 }
 
+export function isBuiltInPayloadWiped(payload: ModStorageData): boolean {
+  const counts = computeMergedCounts(payload);
+  return (
+    counts.locations <= 1 &&
+    counts.quests === 0 &&
+    counts.mobs === 0 &&
+    counts.factions === 0
+  );
+}
+
 function generateUniquePackId(name: string, existingIds: Set<string>, preferredId?: string): string {
   if (
     preferredId &&
@@ -468,10 +478,13 @@ class StoryPackLibraryService {
       this.writePayloadLocalSync(migratedId, migratedPayload);
       activePackId = migratedId;
     } else {
-      const defaultPayload: ModStorageData = {
+      const candidatePayload: ModStorageData = {
         ...clone(currentMods),
         activeStoryPack: defaultManifest,
       };
+      const defaultPayload: ModStorageData = isBuiltInPayloadWiped(candidatePayload)
+        ? { activeStoryPack: defaultManifest }
+        : candidatePayload;
       entries.push({
         id: DEFAULT_STORY_PACK_ID,
         manifest: defaultManifest,
@@ -504,11 +517,31 @@ class StoryPackLibraryService {
 
     storageService.setStoryPackId(activeEntry.id);
 
-    // Ensure modService carries activeStoryPack manifest so UI always knows active pack name
+    // Ensure modService carries activeStoryPack manifest so UI always knows active pack name,
+    // and never stamp foreign/blank-pack deletedIds onto the built-in Chronicles of Tymeria pack.
     const currentMods = modService.loadMods();
-    if (!currentMods.activeStoryPack || currentMods.activeStoryPack.id !== activeEntry.id) {
-      const hydrated = {
+    const isForeignOrMissingManifest =
+      !currentMods.activeStoryPack || currentMods.activeStoryPack.id !== activeEntry.id;
+    const isBuiltInWiped =
+      activeEntry.id === DEFAULT_STORY_PACK_ID &&
+      isBuiltInPayloadWiped({
         ...currentMods,
+        activeStoryPack: clone(activeEntry.manifest),
+      });
+
+    if (isForeignOrMissingManifest || isBuiltInWiped) {
+      let basePayload: ModStorageData = currentMods;
+      if (activeEntry.id === DEFAULT_STORY_PACK_ID && (isForeignOrMissingManifest || isBuiltInWiped)) {
+        const storedDefault = this.readPayloadLocalSync(DEFAULT_STORY_PACK_ID);
+        if (storedDefault && !isBuiltInPayloadWiped(storedDefault)) {
+          basePayload = storedDefault;
+        } else if (isBuiltInWiped || isBuiltInPayloadWiped(currentMods)) {
+          basePayload = {};
+        }
+      }
+
+      const hydrated: ModStorageData = {
+        ...clone(basePayload),
         activeStoryPack: clone(activeEntry.manifest),
       };
       this.isSwitchingPack = true;
@@ -517,7 +550,12 @@ class StoryPackLibraryService {
       } finally {
         this.isSwitchingPack = false;
       }
+      activeEntry.counts = computeMergedCounts(hydrated);
+      this.writeIndex(index);
       this.writePayloadLocalSync(activeEntry.id, hydrated);
+      if (isBuiltInWiped) {
+        void idbPutPayload(activeEntry.id, hydrated);
+      }
     } else {
       assetService.setPackAssetTheme(resolvePackAssetTheme(activeEntry.manifest));
     }
@@ -599,10 +637,18 @@ class StoryPackLibraryService {
 
     // 2. Load target pack payload and activate it in modService + storageService
     const targetPayload = await this.loadPayload(target.id);
-    const hydratedTarget: ModStorageData = {
+    const candidateTarget: ModStorageData = {
       ...clone(targetPayload),
       activeStoryPack: clone(target.manifest),
     };
+    const isTargetBuiltInWiped =
+      target.id === DEFAULT_STORY_PACK_ID && isBuiltInPayloadWiped(candidateTarget);
+    const hydratedTarget: ModStorageData = isTargetBuiltInWiped
+      ? { activeStoryPack: clone(target.manifest) }
+      : candidateTarget;
+    if (isTargetBuiltInWiped) {
+      await this.persistPayload(target.id, hydratedTarget);
+    }
 
     this.isSwitchingPack = true;
     try {

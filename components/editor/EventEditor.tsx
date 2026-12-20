@@ -321,13 +321,6 @@ export const EventEditor: React.FC<EventEditorProps> = ({
     updateSelected({ options: nextOpts });
   };
 
-  const updateDirectionalOption = (idx: number, patch: Partial<EventOption>) => {
-    if (!selectedEvent) return;
-    const nextOpts = [...selectedEvent.options];
-    nextOpts[idx] = { ...nextOpts[idx], ...patch };
-    updateSelected({ options: nextOpts });
-  };
-
   const handleSelectDirection = (idx: number, nextSlot: CardSwipeSlot) => {
     if (!selectedEvent) return;
     const nextOpts = [...selectedEvent.options];
@@ -588,8 +581,8 @@ export const EventEditor: React.FC<EventEditorProps> = ({
                       >
                         <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-end">
                           {/* Swipe Direction Picker */}
-                          <div className="md:col-span-3">
-                            <label className="block text-[10px] font-bold uppercase text-stone-500 mb-1">
+                          <div className="md:col-span-4">
+                            <label className="block text-[11px] font-semibold text-stone-400 mb-1">
                               Swipe Direction
                             </label>
                             <div className="flex items-center gap-1.5">
@@ -615,10 +608,13 @@ export const EventEditor: React.FC<EventEditorProps> = ({
                             </div>
                           </div>
 
-                          {/* Card Action Picker */}
-                          <div className="md:col-span-5">
-                            <label className="block text-[10px] font-bold uppercase text-stone-500 mb-1">
-                              Card Action (Behavior)
+                          {/* Linked Action Picker (single owner of label, checks, costs & outcomes) */}
+                          <div className="md:col-span-7">
+                            <label
+                              className="block text-[11px] font-semibold text-stone-400 mb-1"
+                              title="Button label, D20 check, costs, and outcomes are edited once in the Action Logic tab."
+                            >
+                              Linked Action
                             </label>
                             <select
                               data-testid={`template-action-select-${idx}`}
@@ -628,7 +624,7 @@ export const EventEditor: React.FC<EventEditorProps> = ({
                             >
                               {!linkedTemplate && linkedActionId && (
                                 <option value={linkedActionId}>
-                                  {linkedActionId} (Inline / Custom)
+                                  {linkedActionId} (Inline)
                                 </option>
                               )}
                               {allActionsList.map((act) => (
@@ -639,22 +635,6 @@ export const EventEditor: React.FC<EventEditorProps> = ({
                             </select>
                           </div>
 
-                          {/* Swipe Display Label */}
-                          <div className="md:col-span-3">
-                            <label className="block text-[10px] font-bold uppercase text-stone-500 mb-1">
-                              Button / Swipe Label
-                            </label>
-                            <input
-                              data-testid={`template-label-input-${idx}`}
-                              value={opt.label}
-                              onChange={(e) =>
-                                updateDirectionalOption(idx, { label: e.target.value })
-                              }
-                              placeholder={linkedTemplate?.label || 'Inherits Action label'}
-                              className="w-full bg-stone-900 border border-stone-700 focus:border-rpg-gold outline-none rounded-lg px-2.5 py-2 text-xs text-white"
-                            />
-                          </div>
-
                           {/* Delete Row */}
                           <div className="md:col-span-1 flex justify-end">
                             <button
@@ -662,6 +642,7 @@ export const EventEditor: React.FC<EventEditorProps> = ({
                               onClick={() => removeDirectionalAction(idx)}
                               disabled={selectedEvent.options.length <= 1}
                               aria-label={`Remove direction ${idx + 1}`}
+                              title="Remove slot"
                               className="p-2 rounded-lg bg-stone-900 border border-stone-800 text-stone-500 hover:text-red-400 disabled:opacity-35 cursor-pointer"
                             >
                               <Trash2 size={14} />

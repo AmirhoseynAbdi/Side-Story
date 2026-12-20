@@ -378,7 +378,7 @@ export const BestiaryEditor: React.FC<BestiaryEditorProps> = ({
       }
     };
 
-    modService.upsertMobTemplate(cleanMob, assignedLocations);
+    modService.upsertMobTemplate(cleanMob);
     actions.reloadMods();
     loadData(cleanMob.id);
     showToast(`Saved monster template "${cleanMob.name}" (${cleanMob.id})`);
@@ -444,12 +444,6 @@ export const BestiaryEditor: React.FC<BestiaryEditorProps> = ({
       quantity
     }));
     setSimulatedLootResult(summary);
-  };
-
-  const toggleLocationSpawn = (nodeId: string) => {
-    setAssignedLocations(prev =>
-      prev.includes(nodeId) ? prev.filter(id => id !== nodeId) : [...prev, nodeId]
-    );
   };
 
   const toggleKnownAbility = (abilityId: string) => {
@@ -1497,40 +1491,14 @@ export const BestiaryEditor: React.FC<BestiaryEditorProps> = ({
                   />
                 </div>
 
-                {/* Regional Spawn Table Assignment */}
-                <div className="pt-2 border-t border-stone-800">
-                  <label className="block text-xs font-bold text-stone-300 uppercase mb-2 flex items-center gap-1.5">
-                    <MapPin size={14} className="text-emerald-400" /> Assigned Regional Spawn Pools (
-                    {assignedLocations.length} Regions)
-                  </label>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
-                    {Object.values(nodesMap).map((node: WorldNode) => {
-                      const active = assignedLocations.includes(node.id);
-                      return (
-                        <button
-                          key={node.id}
-                          type="button"
-                          onClick={() => toggleLocationSpawn(node.id)}
-                          className={`p-2.5 rounded-lg border text-left transition-all flex items-center justify-between ${
-                            active
-                              ? 'bg-emerald-950/60 border-emerald-500/80 text-emerald-200'
-                              : 'bg-stone-950 border-stone-800 text-stone-400 hover:border-stone-700'
-                          }`}
-                        >
-                          <div className="min-w-0 pr-2">
-                            <div className="text-xs font-bold truncate">{node.name}</div>
-                            <div className="text-[9px] uppercase text-stone-500">{node.type}</div>
-                          </div>
-                          <input
-                            type="checkbox"
-                            readOnly
-                            checked={active}
-                            className="accent-emerald-500 shrink-0"
-                          />
-                        </button>
-                      );
-                    })}
-                  </div>
+                {/* Spawn locations are owned exclusively by Enemies → Spawn Pools */}
+                <div className="pt-2 border-t border-stone-800 flex items-center gap-2 text-xs text-stone-400">
+                  <MapPin size={14} className="text-emerald-600 shrink-0" />
+                  <span>
+                    Active in <strong className="font-mono tabular-nums text-stone-200">{assignedLocations.length}</strong>{' '}
+                    {assignedLocations.length === 1 ? 'zone' : 'zones'} — manage placements in the{' '}
+                    <strong>Spawn Pools</strong> tab.
+                  </span>
                 </div>
               </div>
             )}

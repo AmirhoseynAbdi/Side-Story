@@ -1,23 +1,17 @@
 import React, { useMemo } from 'react';
 import {
   ArrowRight,
-  Clapperboard,
-  Compass,
   Crown,
   Dices,
   FileJson,
   Film,
-  FlaskConical,
-  GitBranch,
   Layers,
   Map as MapIcon,
-  MessageSquareText,
   Package,
   Play,
   ScrollText,
   Shield,
   Skull,
-  Swords,
   Users,
   Wand2,
 } from 'lucide-react';
@@ -33,20 +27,13 @@ interface EditorDashboardProps {
   packRefreshKey?: number;
 }
 
-interface StudioModuleItem {
+interface WorkspaceCard {
   id: string;
   label: string;
-  count?: number;
-  unit?: string;
+  count: number;
   icon: React.ReactNode;
-  summary: string;
-}
-
-interface StudioShelf {
-  id: string;
-  title: string;
-  subtitle: string;
-  modules: StudioModuleItem[];
+  tooltip: string;
+  subLabel?: string;
 }
 
 export const EditorDashboard: React.FC<EditorDashboardProps> = ({
@@ -60,228 +47,164 @@ export const EditorDashboard: React.FC<EditorDashboardProps> = ({
     const questsList = modService.getMergedQuests(mods);
     const factions = modService.getMergedFactions(mods).length;
     const narratives = modService.getMergedNarratives(mods).length;
-    const agents = (Object.values(modService.getAllAgentsAndMobs(mods)) as Agent[]).filter(
-      (a) => a.id !== 'player'
+    const allEntities = Object.values(modService.getAllAgentsAndMobs(mods)) as Agent[];
+    const cities = allEntities.filter((a) => a.type === 'CITY').length;
+    const standardNpcs = allEntities.filter(
+      (a) => a.id !== 'player' && a.type !== 'MONSTER' && a.type !== 'CITY' && a.type !== 'RESOURCE_NPC'
     ).length;
+    const gatherNpcs = allEntities.filter((a) => a.type === 'RESOURCE_NPC').length;
+    const characters = standardNpcs + gatherNpcs;
     const items = Object.keys(modService.getMergedItems(mods)).length;
+    const recipes = modService.getMergedRecipes(mods).length;
     const world = Object.keys(modService.getMergedWorldNodes(mods)).length;
-    const actionsCount = Object.keys(modService.getMergedActions(mods)).length;
-    const events = modService.getMergedEvents(mods).length;
+    const swipes = modService.getMergedEvents(mods).length;
+    const actionLogic = Object.keys(modService.getMergedActions(mods)).length;
     const quests = questsList.length;
     const spells = Object.keys(modService.getMergedSpells(mods)).length;
     const skills = Object.keys(modService.getMergedAbilities(mods)).length;
-    const bestiary = Object.keys(modService.getMergedMobs(mods)).length;
-    const spawnLocations = Object.keys(modService.getMergedSpawnTable(mods)).length;
-    const heroClasses = modService.getMergedHeroClasses(mods).length;
-    const heroOrigins = modService.getMergedHeroOrigins(mods).length;
-    const skillTreeNodes = modService.getMergedSkillTree(mods).nodes.length;
-    const recipes = modService.getMergedRecipes(mods).length;
+    const skillTree = modService.getMergedSkillTree(mods).nodes.length;
+    const enemies = Object.keys(modService.getMergedMobs(mods)).length;
+    const spawns = Object.keys(modService.getMergedSpawnTable(mods)).length;
+    const classes =
+      modService.getMergedHeroClasses(mods).length +
+      modService.getMergedHeroOrigins(mods).length;
 
     return {
       activeStoryPack: mods.activeStoryPack || null,
       recentQuests: questsList.slice(0, 4),
       counts: {
-        factions,
-        narratives,
-        agents,
-        items,
-        world,
-        actions: actionsCount,
-        events,
         quests,
+        narratives,
+        world,
+        cities,
+        factions,
+        standardNpcs,
+        gatherNpcs,
+        characters,
+        enemies,
+        spawns,
+        swipes,
+        actionLogic,
+        classes,
+        items,
+        recipes,
         spells,
         skills,
-        bestiary,
-        spawnLocations,
-        heroClasses: heroClasses + heroOrigins,
-        skillTreeNodes,
-        recipes,
+        skillTree,
         total:
-          factions +
-          narratives +
-          agents +
-          items +
-          world +
-          actionsCount +
-          events +
           quests +
+          narratives +
+          world +
+          cities +
+          factions +
+          characters +
+          enemies +
+          swipes +
+          actionLogic +
+          classes +
+          items +
+          recipes +
           spells +
           skills +
-          bestiary +
-          heroClasses +
-          heroOrigins +
-          skillTreeNodes +
-          recipes,
+          skillTree,
       },
     };
   }, [packRefreshKey]);
 
-  const shelves: StudioShelf[] = [
+  const workspaces: WorkspaceCard[] = [
     {
-      id: 'story',
-      title: 'Story & Narrative',
-      subtitle: 'Write branching quest arcs, playable in-world prologues, and staged PNG cutscenes.',
-      modules: [
-        {
-          id: 'quests',
-          label: 'Quests & Storylines',
-          count: counts.quests,
-          unit: 'quests',
-          icon: <ScrollText size={18} />,
-          summary:
-            'Visual branching chapter graph, live swipe-card preview, D20 checks, prologue unlocks, and world consequences.',
-        },
-        {
-          id: 'narratives',
-          label: 'Cutscene Studio',
-          count: counts.narratives,
-          unit: 'scenes',
-          icon: <Film size={18} />,
-          summary:
-            'Stage multi-actor portraits, camera motion, backdrops, and timed dialogue beats.',
-        },
-      ],
+      id: 'quests',
+      label: 'Quests',
+      count: counts.quests,
+      icon: <ScrollText size={20} />,
+      subLabel: 'Story arcs',
+      tooltip: 'Branching chapters, checks & rewards',
+    },
+    {
+      id: 'narratives',
+      label: 'Cutscenes',
+      count: counts.narratives,
+      icon: <Film size={20} />,
+      subLabel: 'Scenes',
+      tooltip: 'Multi-actor dialogue & camera staging',
     },
     {
       id: 'world',
-      title: 'World & Diplomacy',
-      subtitle: 'Shape map locations, card decks, regional encounters, and realm factions.',
-      modules: [
-        {
-          id: 'world',
-          label: 'Locations & Decks',
-          count: counts.world,
-          unit: 'regions',
-          icon: <MapIcon size={18} />,
-          summary: 'Map coordinates, travel roads, biome backdrops, and per-location card decks.',
-        },
-        {
-          id: 'factions',
-          label: 'Factions & Diplomacy',
-          count: counts.factions,
-          unit: 'powers',
-          icon: <Shield size={18} />,
-          summary: 'Realm powers, reputation scales, rivalries, and diplomatic standing thresholds.',
-        },
-        {
-          id: 'mobs',
-          label: 'Spawn Tables',
-          count: counts.spawnLocations,
-          unit: 'zones',
-          icon: <Compass size={18} />,
-          summary: 'Regional monster encounter rosters and encounter weight probabilities.',
-        },
-      ],
+      label: 'Locations',
+      count: counts.world + counts.cities,
+      icon: <MapIcon size={20} />,
+      subLabel: `${counts.world} map · ${counts.cities} cities`,
+      tooltip: 'Map nodes, roads & city cards',
     },
     {
-      id: 'cast',
-      title: 'Cast & Card Interactions',
-      subtitle: 'Author characters, hostile encounters, and 4-direction card action mechanics.',
-      modules: [
-        {
-          id: 'agents',
-          label: 'NPCs & Mobs',
-          count: counts.agents,
-          unit: 'cards',
-          icon: <Users size={18} />,
-          summary: 'Characters, envoys, monsters, portraits, personal variables, and attached events.',
-        },
-        {
-          id: 'events',
-          label: 'Action Templates',
-          count: counts.events,
-          unit: 'templates',
-          icon: <MessageSquareText size={18} />,
-          summary: 'Map 1–4 card choices onto directional swipe slots (Right, Left, Down, Up).',
-        },
-        {
-          id: 'actions',
-          label: 'Card Actions',
-          count: counts.actions,
-          unit: 'actions',
-          icon: <Dices size={18} />,
-          summary: 'Reusable D20 checks, trade/combat triggers, audio cues, and world mutations.',
-        },
-      ],
+      id: 'factions',
+      label: 'Factions',
+      count: counts.factions,
+      icon: <Shield size={20} />,
+      subLabel: 'Diplomacy',
+      tooltip: 'Powers, standing tiers & rivalries',
     },
     {
-      id: 'systems',
-      title: 'Hero & Combat Systems',
-      subtitle: 'Balance playable classes, equipment loot, enemy AI, spells, and martial techniques.',
-      modules: [
-        {
-          id: 'classes',
-          label: 'Hero Classes & Stats',
-          count: counts.heroClasses,
-          unit: 'presets',
-          icon: <Crown size={18} />,
-          summary: 'Hero archetypes, base attributes, starting origins, and stat point budgets.',
-        },
-        {
-          id: 'skillTree',
-          label: 'Skill Tree',
-          count: counts.skillTreeNodes,
-          unit: 'nodes',
-          icon: <GitBranch size={18} />,
-          summary: 'Visual skill branches with adjustable Level-Up SP, XP, and consumable item upgrades.',
-        },
-        {
-          id: 'items',
-          label: 'Items & Gear',
-          count: counts.items,
-          unit: 'items',
-          icon: <Package size={18} />,
-          summary: 'Weapons, armor, potions, quest relics, and merchant economy values.',
-        },
-        {
-          id: 'bestiary',
-          label: 'Bestiary & AI',
-          count: counts.bestiary,
-          unit: 'enemies',
-          icon: <Skull size={18} />,
-          summary: 'Monster stat templates, loot drop tables, resistances, and telegraphed intents.',
-        },
-        {
-          id: 'spells',
-          label: 'Spells & Grimoire',
-          count: counts.spells,
-          unit: 'spells',
-          icon: <Wand2 size={18} />,
-          summary: 'Arcane spells, mana costs, scaling attributes, and elemental status effects.',
-        },
-        {
-          id: 'skills',
-          label: 'Combat Skills',
-          count: counts.skills,
-          unit: 'skills',
-          icon: <Swords size={18} />,
-          summary: 'Martial techniques, stamina costs, defensive stances, and tactical buffs.',
-        },
-        {
-          id: 'recipes',
-          label: 'Alchemy Recipes',
-          count: counts.recipes,
-          unit: 'recipes',
-          icon: <FlaskConical size={18} />,
-          summary: 'Cauldron potion formulas, ingredient grids, discovery odds, and custom brews.',
-        },
-      ],
+      id: 'agents',
+      label: 'NPCs',
+      count: counts.characters,
+      icon: <Users size={20} />,
+      subLabel: `${counts.standardNpcs} people · ${counts.gatherNpcs} gather`,
+      tooltip: 'People & gatherable NPCs',
+    },
+    {
+      id: 'bestiary',
+      label: 'Enemies',
+      count: counts.enemies,
+      icon: <Skull size={20} />,
+      subLabel: `${counts.spawns} spawn zones`,
+      tooltip: 'Bestiary stats & regional Spawn Pools',
+    },
+    {
+      id: 'events',
+      label: 'Actions',
+      count: counts.swipes + counts.actionLogic,
+      icon: <Dices size={20} />,
+      subLabel: `${counts.swipes} sets · ${counts.actionLogic} logic`,
+      tooltip: 'Swipe Sets & reusable D20 Action Logic',
+    },
+    {
+      id: 'classes',
+      label: 'Classes',
+      count: counts.classes,
+      icon: <Crown size={20} />,
+      subLabel: 'Origins & rules',
+      tooltip: 'Playable archetypes, origins & stat budgets',
+    },
+    {
+      id: 'items',
+      label: 'Items',
+      count: counts.items + counts.recipes,
+      icon: <Package size={20} />,
+      subLabel: `${counts.items} gear · ${counts.recipes} alchemy`,
+      tooltip: 'Equipment catalog & potion recipes',
+    },
+    {
+      id: 'spells',
+      label: 'Abilities',
+      count: counts.spells + counts.skills + counts.skillTree,
+      icon: <Wand2 size={20} />,
+      subLabel: `${counts.spells} spells · ${counts.skills} skills`,
+      tooltip: 'Spells, Combat Skills & Skill Tree',
     },
   ];
 
   return (
     <div
       data-testid="editor-dashboard"
-      className="h-full overflow-y-auto bg-[#100d0b] text-[#f3ead8]"
+      className="h-full overflow-y-auto bg-[#eceff4] text-[#1a2230]"
     >
-      <div className="max-w-6xl mx-auto px-5 py-7 md:px-8 md:py-9 space-y-10">
-        {/* Editorial Studio Hero */}
-        <section className="border-b border-[#e8ce9e]/12 pb-8 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
-          <div className="space-y-3 max-w-2xl">
-            <div className="flex flex-wrap items-center gap-2 text-xs text-[#a6967f]">
-              <span className="text-[#dfb563] font-medium">Active Story Pack</span>
-              <span aria-hidden="true">·</span>
-              <span>{activeStoryPack?.author ? `by ${activeStoryPack.author}` : 'Built-in Realm'}</span>
+      <div className="max-w-6xl mx-auto px-5 py-7 md:px-8 md:py-9 space-y-8">
+        {/* Crisp Matte Pack Header */}
+        <section className="flex flex-col md:flex-row md:items-end justify-between gap-5 pb-6 border-b border-slate-200/90">
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2 text-xs text-slate-500">
+              <span>{activeStoryPack?.author || 'Built-in Pack'}</span>
               {activeStoryPack?.version && (
                 <>
                   <span aria-hidden="true">·</span>
@@ -289,35 +212,28 @@ export const EditorDashboard: React.FC<EditorDashboardProps> = ({
                 </>
               )}
               <span aria-hidden="true">·</span>
-              <span className="font-mono tabular-nums">{counts.total} total entities</span>
+              <span className="font-mono tabular-nums">{counts.total} entries</span>
             </div>
-
             <h1
               data-testid="editor-studio-heading"
-              className="text-2xl md:text-3xl font-serif font-semibold text-[#f3ead8] tracking-tight"
+              className="text-2xl md:text-3xl font-display font-bold text-slate-900 tracking-tight"
               style={{ textWrap: 'balance' }}
             >
               <span data-testid="editor-active-pack-name">
                 {activeStoryPack?.name || 'Chronicles of Tymeria'}
               </span>
             </h1>
-
-            <p className="text-sm text-[#a6967f] leading-relaxed">
-              Design quest-driven stories, location decks, characters, and combat systems in one
-              workspace. Press <span className="font-mono text-[#d9cbb4]">⌘K</span> anytime to jump
-              directly to any entity.
-            </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
               type="button"
               data-testid="editor-open-quest-studio-btn"
               onClick={() => onSelectCategory('quests')}
-              className="px-4 py-2.5 rounded-lg bg-[#dfb563] hover:bg-[#ecc981] text-[#100d0b] text-xs font-semibold flex items-center gap-2 transition-colors whitespace-nowrap cursor-pointer"
+              className="h-10 px-4 rounded-xl bg-[#2b5b9e] hover:bg-[#234a82] text-white text-xs font-semibold flex items-center gap-2 shadow-[0_2px_0_#1d3e6e] active:translate-y-[1px] transition-all cursor-pointer whitespace-nowrap"
             >
               <ScrollText size={15} />
-              <span>Open Quest Studio</span>
+              <span>Quests</span>
             </button>
 
             {onOpenPlaytest && (
@@ -325,10 +241,11 @@ export const EditorDashboard: React.FC<EditorDashboardProps> = ({
                 type="button"
                 data-testid="editor-instant-playtest-btn"
                 onClick={onOpenPlaytest}
-                className="px-4 py-2.5 rounded-lg bg-[#18291e] hover:bg-[#213829] border border-[#59a976]/45 text-[#8be0aa] text-xs font-semibold flex items-center gap-2 transition-colors whitespace-nowrap cursor-pointer"
+                title="Test pack live"
+                className="h-10 px-4 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
               >
                 <Play size={15} />
-                <span>Instant Playtest</span>
+                <span>Playtest</span>
               </button>
             )}
 
@@ -336,40 +253,72 @@ export const EditorDashboard: React.FC<EditorDashboardProps> = ({
               type="button"
               data-testid="editor-master-registry-btn"
               onClick={() => onSelectCategory('manager')}
-              className="px-4 py-2.5 rounded-lg bg-[#1c1713] hover:bg-[#261f19] border border-[#e8ce9e]/14 text-[#f3ead8] text-xs font-medium flex items-center gap-2 transition-colors whitespace-nowrap cursor-pointer"
+              title="Browse all entities"
+              className="h-10 px-4 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
             >
-              <Layers size={15} className="text-[#dfb563]" />
-              <span>Master Registry</span>
+              <Layers size={15} className="text-[#2b5b9e]" />
+              <span>Registry</span>
             </button>
 
             <button
               type="button"
               data-testid="editor-story-pack-btn"
               onClick={() => onOpenStoryPacks('export')}
-              className="px-4 py-2.5 rounded-lg bg-[#1c1713] hover:bg-[#261f19] border border-[#e8ce9e]/14 text-[#d9cbb4] text-xs font-medium flex items-center gap-2 transition-colors whitespace-nowrap cursor-pointer"
+              title="Import or export JSON"
+              className="h-10 px-4 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
             >
-              <FileJson size={15} className="text-[#a6967f]" />
-              <span>Export / Import</span>
+              <FileJson size={15} className="text-slate-500" />
+              <span>Packs</span>
             </button>
           </div>
         </section>
 
-        {/* Active Storylines Quick Strip */}
+        {/* 10 Unique Zero-Overlap Workspaces Grid */}
+        <section className="space-y-3">
+          <h2 className="text-xs font-semibold text-slate-500">Workspaces</h2>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+            {workspaces.map((ws) => (
+              <button
+                key={ws.id}
+                type="button"
+                data-testid={`editor-category-${ws.id}`}
+                title={ws.tooltip}
+                onClick={() => onSelectCategory(ws.id)}
+                className="p-4 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200 hover:border-[#2b5b9e]/50 shadow-[0_2px_0_rgba(15,23,42,0.05)] text-left transition-all group flex flex-col gap-3 cursor-pointer"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="w-10 h-10 rounded-xl bg-slate-100 group-hover:bg-[#2b5b9e]/10 text-slate-600 group-hover:text-[#2b5b9e] flex items-center justify-center transition-colors shrink-0">
+                    {ws.icon}
+                  </div>
+                  <span className="font-mono text-base font-bold text-slate-900 tabular-nums">
+                    {ws.count}
+                  </span>
+                </div>
+
+                <div>
+                  <div className="font-display font-bold text-sm text-slate-900 group-hover:text-[#2b5b9e] transition-colors">
+                    {ws.label}
+                  </div>
+                  {ws.subLabel && (
+                    <div className="text-[11px] text-slate-500 mt-0.5 truncate">{ws.subLabel}</div>
+                  )}
+                </div>
+              </button>
+            ))}
+          </div>
+        </section>
+
+        {/* Recent Storylines Quick Strip */}
         {recentQuests.length > 0 && (
           <section className="space-y-3">
             <div className="flex items-center justify-between gap-4">
-              <div>
-                <h2 className="text-sm font-semibold text-[#f3ead8]">Storylines in this Pack</h2>
-                <p className="text-xs text-[#8d7e69] mt-0.5">
-                  Jump directly into the visual chapter graph and card preview.
-                </p>
-              </div>
+              <h2 className="text-xs font-semibold text-slate-500">Storylines</h2>
               <button
                 type="button"
                 onClick={() => onSelectCategory('quests')}
-                className="text-xs font-medium text-[#dfb563] hover:text-[#ecc981] flex items-center gap-1 transition-colors whitespace-nowrap cursor-pointer"
+                className="text-xs font-semibold text-[#2b5b9e] hover:text-[#234a82] flex items-center gap-1 transition-colors cursor-pointer"
               >
-                <span>All {counts.quests} quests</span>
+                <span>All {counts.quests}</span>
                 <ArrowRight size={13} />
               </button>
             </div>
@@ -380,22 +329,18 @@ export const EditorDashboard: React.FC<EditorDashboardProps> = ({
                   key={q.id}
                   type="button"
                   onClick={() => onSelectCategory('quests', q.id)}
-                  className="p-4 rounded-xl bg-[#191512] hover:bg-[#221c17] border border-[#e8ce9e]/10 hover:border-[#dfb563]/40 text-left transition-colors flex flex-col justify-between gap-3 group cursor-pointer"
+                  className="p-4 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200 hover:border-[#2b5b9e]/50 shadow-[0_2px_0_rgba(15,23,42,0.05)] text-left transition-all flex flex-col justify-between gap-2.5 group cursor-pointer"
                 >
-                  <div className="space-y-1.5">
-                    <div className="text-[11px] font-mono tabular-nums text-[#a6967f]">
-                      {q.steps.length} {q.steps.length === 1 ? 'chapter' : 'chapters'} · +
-                      {q.rewards?.gold || 0}g
+                  <div className="space-y-1">
+                    <div className="text-[11px] font-mono tabular-nums text-slate-500">
+                      {q.steps.length} ch · +{q.rewards?.gold || 0}g
                     </div>
-                    <h3 className="text-sm font-serif font-semibold text-[#f3ead8] group-hover:text-[#dfb563] transition-colors line-clamp-1">
+                    <h3 className="text-sm font-display font-bold text-slate-900 group-hover:text-[#2b5b9e] transition-colors truncate">
                       {q.title}
                     </h3>
-                    <p className="text-xs text-[#8d7e69] line-clamp-2 leading-relaxed">
-                      {q.summary}
-                    </p>
                   </div>
-                  <div className="text-[11px] text-[#a6967f] group-hover:text-[#dfb563] flex items-center gap-1 transition-colors">
-                    <span>Edit storyline</span>
+                  <div className="text-[11px] font-semibold text-slate-500 group-hover:text-[#2b5b9e] flex items-center gap-1 transition-colors">
+                    <span>Open</span>
                     <ArrowRight size={12} />
                   </div>
                 </button>
@@ -403,48 +348,6 @@ export const EditorDashboard: React.FC<EditorDashboardProps> = ({
             </div>
           </section>
         )}
-
-        {/* Grouped Creative Pillar Shelves */}
-        <div className="space-y-9">
-          {shelves.map((shelf) => (
-            <section key={shelf.id} className="space-y-3.5">
-              <div className="border-b border-[#e8ce9e]/8 pb-2.5">
-                <h2 className="text-sm font-semibold text-[#f3ead8]">{shelf.title}</h2>
-                <p className="text-xs text-[#8d7e69] mt-0.5">{shelf.subtitle}</p>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-                {shelf.modules.map((mod) => (
-                  <button
-                    key={mod.id}
-                    type="button"
-                    data-testid={`editor-category-${mod.id}`}
-                    onClick={() => onSelectCategory(mod.id)}
-                    className="p-4 rounded-xl bg-[#191512] hover:bg-[#221c17] border border-[#e8ce9e]/10 hover:border-[#dfb563]/45 text-left transition-colors group flex flex-col justify-between gap-3 cursor-pointer"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="w-9 h-9 rounded-lg bg-[#120f0c] border border-[#e8ce9e]/10 text-[#a6967f] group-hover:text-[#dfb563] group-hover:border-[#dfb563]/30 flex items-center justify-center transition-colors shrink-0">
-                        {mod.icon}
-                      </div>
-                      {mod.count !== undefined && (
-                        <span className="text-xs font-mono tabular-nums text-[#8d7e69] group-hover:text-[#dfb563] transition-colors">
-                          {mod.count} {mod.unit}
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="space-y-1">
-                      <h3 className="text-sm font-semibold text-[#f3ead8] group-hover:text-[#dfb563] transition-colors">
-                        {mod.label}
-                      </h3>
-                      <p className="text-xs text-[#8d7e69] leading-relaxed">{mod.summary}</p>
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </section>
-          ))}
-        </div>
       </div>
     </div>
   );

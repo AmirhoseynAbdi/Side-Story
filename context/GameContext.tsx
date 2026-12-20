@@ -346,7 +346,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     combatDucking: true,
     isVibrationEnabled: true,
     fontSize: 'normal',
-    fontFamily: 'pixel',
+    fontFamily: 'classic',
     colorTheme: 'classic',
     ...(storageService.loadGlobalSettings() || {}),
   }));

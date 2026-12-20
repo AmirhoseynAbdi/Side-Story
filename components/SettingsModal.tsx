@@ -396,60 +396,86 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </span>
             </div>
             <p className="text-[11px] text-[#b6a68d] leading-snug">
-              Switch the interface palette, chrome highlights, and stage backdrop across 10 gradient studies or Classic Obsidian Gold.
+              Game-inspired palettes, gradient studies, and Matte Slate.
             </p>
-            <div className="grid grid-cols-2 gap-2" data-testid="settings-color-theme-grid">
-              {COLOR_THEMES.map((theme) => {
-                const isSelected = activeColorTheme.id === theme.id;
-                return (
-                  <button
-                    key={theme.id}
-                    type="button"
-                    data-testid={`color-theme-${theme.id}`}
-                    aria-pressed={isSelected}
-                    onClick={() => handleColorThemeChange(theme.id)}
-                    className={`group overflow-hidden rounded-2xl border text-left transition-colors cursor-pointer flex flex-col ${
-                      isSelected
-                        ? 'bg-[#241d17] border-[#dfb563] text-[#f4ead5]'
-                        : 'bg-[#120f0c] border-[#e8ce9e]/12 text-[#d6c7ae] hover:border-[#e8ce9e]/30 hover:text-[#f4ead5]'
-                    }`}
-                  >
-                    <div
-                      className="h-3.5 w-full shrink-0 border-b border-black/35"
-                      style={{ background: theme.previewGradientCss }}
-                    />
-                    <div className="p-2.5 flex flex-col gap-1.5">
-                      <div className="flex items-center justify-between gap-1.5">
-                        <span className="text-xs font-semibold leading-tight truncate">
-                          {theme.name}
-                        </span>
-                        {isSelected ? (
-                          <Check size={12} className="text-[#dfb563] shrink-0" />
-                        ) : (
-                          <span className="font-mono text-[10px] text-[#877762] shrink-0">
-                            {theme.studyIndex || '00'}
-                          </span>
-                        )}
-                      </div>
-                      <div className="flex items-center justify-between gap-1">
-                        <div className="flex items-center gap-1">
-                          {theme.stops.map((stop, idx) => (
-                            <span
-                              key={`${theme.id}-stop-${idx}`}
-                              className="w-2.5 h-2.5 rounded-full border border-white/25 shrink-0"
-                              style={{ backgroundColor: stop.hex }}
-                              title={stop.hex}
-                            />
-                          ))}
-                        </div>
-                        <span className="font-mono text-[9px] uppercase tracking-wider text-[#877762]">
-                          {theme.id === 'classic' ? 'Default' : theme.gradientStyle}
-                        </span>
-                      </div>
-                    </div>
-                  </button>
-                );
-              })}
+            <div className="space-y-3" data-testid="settings-color-theme-grid">
+              {[
+                {
+                  key: 'game',
+                  title: 'Game Palettes',
+                  items: COLOR_THEMES.filter((t) => t.category === 'game'),
+                },
+                {
+                  key: 'classic_study',
+                  title: 'Classic & Studies',
+                  items: COLOR_THEMES.filter((t) => t.category !== 'game'),
+                },
+              ].map((group) => (
+                <div key={group.key} className="space-y-1.5">
+                  <div className="flex items-center justify-between px-0.5">
+                    <span className="font-mono text-[10px] uppercase tracking-wider text-[#9d8e77]">
+                      {group.title}
+                    </span>
+                    <span className="font-mono text-[10px] text-[#7a6b58]">
+                      {group.items.length}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    {group.items.map((theme) => {
+                      const isSelected = activeColorTheme.id === theme.id;
+                      return (
+                        <button
+                          key={theme.id}
+                          type="button"
+                          data-testid={`color-theme-${theme.id}`}
+                          aria-pressed={isSelected}
+                          title={theme.subtitle}
+                          onClick={() => handleColorThemeChange(theme.id)}
+                          className={`group overflow-hidden rounded-2xl border text-left transition-colors cursor-pointer flex flex-col ${
+                            isSelected
+                              ? 'bg-[#241d17] border-[#dfb563] text-[#f4ead5]'
+                              : 'bg-[#120f0c] border-[#e8ce9e]/12 text-[#d6c7ae] hover:border-[#e8ce9e]/30 hover:text-[#f4ead5]'
+                          }`}
+                        >
+                          <div
+                            className="h-3.5 w-full shrink-0 border-b border-black/35"
+                            style={{ background: theme.previewGradientCss }}
+                          />
+                          <div className="p-2.5 flex flex-col gap-1.5">
+                            <div className="flex items-center justify-between gap-1.5">
+                              <span className="text-xs font-semibold leading-tight truncate">
+                                {theme.name}
+                              </span>
+                              {isSelected ? (
+                                <Check size={12} className="text-[#dfb563] shrink-0" />
+                              ) : (
+                                <span className="font-mono text-[10px] text-[#877762] shrink-0">
+                                  {theme.badge || theme.studyIndex || '00'}
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex items-center justify-between gap-1">
+                              <div className="flex items-center gap-1">
+                                {theme.stops.map((stop, idx) => (
+                                  <span
+                                    key={`${theme.id}-stop-${idx}`}
+                                    className="w-2.5 h-2.5 rounded-full border border-white/25 shrink-0"
+                                    style={{ backgroundColor: stop.hex }}
+                                    title={stop.hex}
+                                  />
+                                ))}
+                              </div>
+                              <span className="font-mono text-[9px] uppercase tracking-wider text-[#877762]">
+                                {theme.mode === 'light' ? 'Light' : 'Dark'}
+                              </span>
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
 

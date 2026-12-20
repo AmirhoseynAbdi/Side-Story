@@ -19,11 +19,13 @@ import { audioService } from '../../services/audioService';
 import { readAndCompressBackgroundImage } from '../../utils/imageUpload';
 import { useGame } from '../../context/GameContext';
 import { BackgroundPicker } from './BackgroundPicker';
+import { CityCardsPanel } from './CityCardsPanel';
 import {
   Save,
   ArrowLeft,
   Plus,
   Map as MapIcon,
+  Building2,
   Link as LinkIcon,
   Upload,
   Trash2,
@@ -37,13 +39,19 @@ import {
 interface WorldEditorProps {
   onBack: () => void;
   initialSelectedId?: string | null;
+  initialTab?: 'map' | 'cities';
 }
 
 const NODE_TYPES = ['CITY', 'VILLAGE', 'LANDMARK', 'DUNGEON'];
 const FACTIONS = ['kingdom', 'empire', 'bandits', 'neutral', 'elves', 'dwarves'];
 
-export const WorldEditor: React.FC<WorldEditorProps> = ({ onBack, initialSelectedId }) => {
+export const WorldEditor: React.FC<WorldEditorProps> = ({
+  onBack,
+  initialSelectedId,
+  initialTab = 'map',
+}) => {
   const { state, actions } = useGame();
+  const [activeTab, setActiveTab] = useState<'map' | 'cities'>(initialTab);
   const [nodes, setNodes] = useState<Record<string, WorldNode>>({});
   const [agentsMap, setAgentsMap] = useState<Record<string, Agent>>({});
   const [customBackgrounds, setCustomBackgrounds] = useState<CustomBackgroundAsset[]>([]);
@@ -56,6 +64,17 @@ export const WorldEditor: React.FC<WorldEditorProps> = ({ onBack, initialSelecte
   const [isInspectorOpen, setIsInspectorOpen] = useState(true);
   const [cardToAdd, setCardToAdd] = useState<string>('');
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    setActiveTab(initialTab);
+  }, [initialTab]);
+
+  const cityCardsCount = (Object.values(agentsMap) as Agent[]).filter(a => a.type === 'CITY').length;
+
+  const refreshAgentsFromMods = () => {
+    const mods = modService.loadMods();
+    setAgentsMap(modService.getAllAgentsAndMobs(mods));
+  };
 
   useEffect(() => {
     setNodeIdDraft(selectedNodeId || '');
@@ -383,8 +402,34 @@ export const WorldEditor: React.FC<WorldEditorProps> = ({ onBack, initialSelecte
             <ArrowLeft size={16} /> Back
           </button>
           <h2 className="text-base md:text-lg font-serif font-bold text-rpg-gold tracking-widest uppercase flex items-center gap-2">
-            <MapIcon size={18} /> Locations & Card Decks
+            <MapIcon size={18} /> Locations
           </h2>
+          <div className="flex items-center gap-1 bg-stone-950 p-1 rounded-lg border border-stone-800">
+            <button
+              type="button"
+              data-testid="world-tab-map"
+              onClick={() => setActiveTab('map')}
+              className={`px-2.5 py-1 rounded-md text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer border ${
+                activeTab === 'map'
+                  ? 'bg-stone-800 border-[#dfb563] text-[#dfb563]'
+                  : 'border-transparent text-stone-400 hover:text-stone-200'
+              }`}
+            >
+              <MapIcon size={13} /> Map ({Object.keys(nodes).length})
+            </button>
+            <button
+              type="button"
+              data-testid="world-tab-cities"
+              onClick={() => setActiveTab('cities')}
+              className={`px-2.5 py-1 rounded-md text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer border ${
+                activeTab === 'cities'
+                  ? 'bg-stone-800 border-[#dfb563] text-[#dfb563]'
+                  : 'border-transparent text-stone-400 hover:text-stone-200'
+              }`}
+            >
+              <Building2 size={13} /> Cities ({cityCardsCount})
+            </button>
+          </div>
         </div>
 
         <div className="flex items-center gap-2">
@@ -394,23 +439,34 @@ export const WorldEditor: React.FC<WorldEditorProps> = ({ onBack, initialSelecte
               <span>{statusMsg}</span>
             </div>
           )}
-          <button
-            type="button"
-            onClick={addNode}
-            className="bg-stone-800 hover:bg-stone-700 text-amber-400 border border-amber-700/50 px-3 py-1.5 rounded-lg flex items-center gap-1.5 font-bold text-xs uppercase tracking-wider"
-          >
-            <Plus size={15} /> Add Location
-          </button>
-          <button
-            type="button"
-            onClick={handleSave}
-            className="bg-emerald-700 hover:bg-emerald-600 text-white px-4 py-1.5 rounded-lg flex items-center gap-1.5 font-bold text-xs uppercase tracking-wider shadow-lg transition-all"
-          >
-            <Save size={15} /> Save Map
-          </button>
+          {activeTab === 'map' && (
+            <>
+              <button
+                type="button"
+                onClick={addNode}
+                className="bg-stone-800 hover:bg-stone-700 text-amber-400 border border-amber-700/50 px-3 py-1.5 rounded-lg flex items-center gap-1.5 font-bold text-xs uppercase tracking-wider cursor-pointer"
+              >
+                <Plus size={15} /> Add Location
+              </button>
+              <button
+                type="button"
+                onClick={handleSave}
+                className="bg-emerald-700 hover:bg-emerald-600 text-white px-4 py-1.5 rounded-lg flex items-center gap-1.5 font-bold text-xs uppercase tracking-wider shadow-lg transition-all cursor-pointer"
+              >
+                <Save size={15} /> Save Map
+              </button>
+            </>
+          )}
         </div>
       </div>
 
+      {activeTab === 'cities' ? (
+        <CityCardsPanel
+          initialSelectedId={initialTab === 'cities' ? initialSelectedId : null}
+          onChanged={refreshAgentsFromMods}
+          onToast={showToast}
+        />
+      ) : (
       <div className="flex-1 flex overflow-hidden relative">
         {/* LEFT SIDEBAR: EXISTING LOCATIONS LIST */}
         <div className="hidden md:flex flex-col w-60 bg-stone-900 border-r border-stone-800 shrink-0 overflow-y-auto">
@@ -1065,6 +1121,7 @@ export const WorldEditor: React.FC<WorldEditorProps> = ({ onBack, initialSelecte
           )}
         </div>
       </div>
+      )}
     </div>
   );
 };

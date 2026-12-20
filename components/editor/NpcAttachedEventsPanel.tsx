@@ -31,6 +31,7 @@ export interface NpcAttachedEventsPanelProps {
   actionsMap: Record<string, ActionDefinition>;
   factions: FactionDefinition[];
   narratives: NarrativeScene[];
+  subjectLabel?: string;
 }
 
 const SLOT_ARROWS: Record<string, string> = {
@@ -48,6 +49,7 @@ export const NpcAttachedEventsPanel: React.FC<NpcAttachedEventsPanelProps> = ({
   eventsList,
   actionsMap,
   factions,
+  subjectLabel = 'NPC',
 }) => {
   const [expandedEvents, setExpandedEvents] = useState<Record<string, boolean>>({});
 
@@ -96,7 +98,7 @@ export const NpcAttachedEventsPanel: React.FC<NpcAttachedEventsPanelProps> = ({
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="text-rpg-gold font-serif font-bold tracking-wider uppercase text-sm">
-                Attach Event to NPC
+                Attach Event to {subjectLabel}
               </h3>
               <span className="text-[11px] font-mono text-stone-400 bg-stone-950/80 px-2 py-0.5 rounded-md">
                 {attachedEvents.length} attached template{attachedEvents.length === 1 ? '' : 's'}
@@ -115,7 +117,7 @@ export const NpcAttachedEventsPanel: React.FC<NpcAttachedEventsPanelProps> = ({
           disabled={eventsList.length === 0}
           className="px-3.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 disabled:opacity-40 text-amber-200 text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
         >
-          <Plus size={14} /> Attach Event to NPC
+          <Plus size={14} /> Attach Event to {subjectLabel}
         </button>
       </div>
 

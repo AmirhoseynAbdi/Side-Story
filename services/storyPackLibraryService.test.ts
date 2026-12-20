@@ -263,3 +263,45 @@ test('storyPackLibraryService migrates pre-existing custom activeStoryPack from 
     assert.equal(storyPackLibraryService.getActivePackId(), active.id);
   });
 });
+
+test('storyPackLibraryService heals built-in Chronicles of Tymeria if stale blank-pack deletedIds wiped dungeon_mods', async () => {
+  await withMockStorage(async () => {
+    const first = storyPackLibraryService.bootstrapSync();
+    assert.equal(first.counts.locations, 16);
+    assert.equal(first.counts.quests, 13);
+
+    // Simulate blank-pack deletedIds accidentally persisted into default_tymeria
+    const blankPack = await storyPackLibraryService.createPack({
+      name: 'Temp Blank',
+      template: 'BLANK',
+    });
+    await storyPackLibraryService.selectPack(blankPack.id);
+    const blankMods = modService.loadMods();
+
+    // Corrupt dungeon_mods by leaving blank deletedIds under default_tymeria id
+    modService.saveMods(
+      {
+        ...blankMods,
+        activeStoryPack: {
+          ...first.manifest,
+          id: DEFAULT_STORY_PACK_ID,
+        },
+      },
+      { silent: true }
+    );
+    const rawIndex = localStorage.getItem('dungeon_agent_story_library_index_v1');
+    const parsedIndex = JSON.parse(rawIndex!);
+    parsedIndex.activePackId = DEFAULT_STORY_PACK_ID;
+    localStorage.setItem('dungeon_agent_story_library_index_v1', JSON.stringify(parsedIndex));
+
+    storyPackLibraryService.resetForTests();
+    const healed = storyPackLibraryService.bootstrapSync();
+    assert.equal(healed.id, DEFAULT_STORY_PACK_ID);
+    assert.equal(healed.counts.locations, 16);
+    assert.equal(healed.counts.quests, 13);
+    assert.equal(healed.counts.mobs, 10);
+    assert.equal(healed.counts.factions, 6);
+    assert.equal(healed.counts.agents, 86);
+  });
+});
+

@@ -35,11 +35,11 @@ interface StudioCommandPaletteProps {
 const FILTER_TABS: { id: StudioEntityKind | 'all'; label: string }[] = [
   { id: 'all', label: 'All' },
   { id: 'quest', label: 'Quests' },
-  { id: 'agent', label: 'NPCs & Mobs' },
+  { id: 'agent', label: 'NPCs' },
   { id: 'location', label: 'Locations' },
   { id: 'item', label: 'Items' },
   { id: 'faction', label: 'Factions' },
-  { id: 'module', label: 'Modules' },
+  { id: 'module', label: 'Workspaces' },
 ];
 
 const renderKindIcon = (kind: StudioEntityKind) => {
@@ -156,7 +156,7 @@ export const StudioCommandPalette: React.FC<StudioCommandPaletteProps> = ({
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Jump to any quest, NPC, location, item, faction, or editor..."
+            placeholder="Jump to quest, character, location, item, or workspace..."
             className="flex-1 bg-transparent text-sm text-[#f3ead8] placeholder-[#7f715d] outline-none"
           />
           <button

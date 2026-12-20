@@ -82,8 +82,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onComplete, onCancel }) 
         className="fixed inset-0 bg-cover bg-center opacity-44 pointer-events-none"
         style={{ backgroundImage: `url("${assetService.getWorldMapUrl()}")` }}
       />
-      <div className="fixed inset-0 pixel-scanlines opacity-40 pointer-events-none" />
-      <div className="fixed inset-0 bg-gradient-to-b from-[#0d0a08]/78 via-[#120f0c]/55 to-[#0d0a08]/92 pointer-events-none" />
+      <div className="fixed inset-0 rpg-backdrop-scrim pointer-events-none" />
 
       <motion.div
         initial={{ opacity: 0.9, y: 8 }}
@@ -101,7 +100,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onComplete, onCancel }) 
             className="mb-4 inline-flex items-center gap-1.5 text-xs font-medium text-[#ddd0b8] hover:text-[#f4ead5] transition-colors cursor-pointer"
           >
             <ArrowLeft size={14} />
-            <span>Back to Title</span>
+            <span>Back</span>
           </button>
         )}
 
@@ -114,7 +113,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onComplete, onCancel }) 
             fill="none"
             aria-hidden="true"
             shapeRendering="crispEdges"
-            className="mx-auto mb-3 drop-shadow-[3px_3px_0_#080605]"
+            className="mx-auto mb-3 rpg-drop-shadow"
           >
             <rect x="7" y="1" width="2" height="2" fill="#dfb563" />
             <rect x="5" y="3" width="2" height="2" fill="#dfb563" />
@@ -137,11 +136,11 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onComplete, onCancel }) 
           >
             Side Story
           </h1>
-          <p className="mt-1.5 text-[11px] font-mono uppercase tracking-[0.16em] text-[#dfb563] drop-shadow-[2px_2px_0_#080605]">
-            Your RPG Making Framework
+          <p className="mt-1.5 text-[11px] font-mono uppercase tracking-[0.16em] text-[#dfb563] rpg-drop-shadow">
+            Story Framework
           </p>
-          <p className="mt-2 text-xs text-[#ddd0b8] drop-shadow-[2px_2px_0_#080605]">
-            Sign in to sync your save profiles across sessions
+          <p className="mt-1.5 text-xs text-[#ddd0b8] rpg-drop-shadow">
+            Sync saves across sessions
           </p>
         </div>
 
@@ -171,7 +170,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onComplete, onCancel }) 
                   : 'text-[#b6a68d] hover:text-[#f4ead5]'
               }`}
             >
-              Create Account
+              Register
             </button>
           </div>
 

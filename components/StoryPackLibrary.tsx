@@ -446,11 +446,8 @@ export const StoryPackLibrary: React.FC<StoryPackLibraryProps> = ({
       <div
         className="fixed inset-0 pointer-events-none transition-all duration-300"
         style={{
-          background:
-            currentTheme.id === 'classic'
-              ? 'linear-gradient(180deg, rgba(13, 10, 8, 0.88) 0%, rgba(18, 15, 12, 0.82) 50%, rgba(13, 10, 8, 0.96) 100%)'
-              : currentTheme.stageBackdropCss,
-          opacity: currentTheme.id === 'classic' ? 1 : 0.9,
+          background: currentTheme.stageBackdropCss,
+          opacity: currentTheme.id === 'classic' ? 0.92 : 0.9,
         }}
       />
 
@@ -490,8 +487,8 @@ export const StoryPackLibrary: React.FC<StoryPackLibraryProps> = ({
                 Side Story
               </span>
               <span className="text-[#70624f]" aria-hidden="true">·</span>
-              <span className="text-xs text-[#dfb563]/90 whitespace-nowrap">
-                Your RPG Making Framework
+              <span className="text-xs font-medium text-[#b6a68d] whitespace-nowrap">
+                Story Framework
               </span>
             </div>
           </div>
@@ -545,55 +542,86 @@ export const StoryPackLibrary: React.FC<StoryPackLibraryProps> = ({
                       </button>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-2 max-h-[min(460px,68vh)] overflow-y-auto no-scrollbar pr-0.5">
-                      {COLOR_THEMES.map((theme) => {
-                        const isSelected = currentTheme.id === theme.id;
-                        return (
-                          <button
-                            key={theme.id}
-                            type="button"
-                            data-testid={`quick-theme-${theme.id}`}
-                            aria-pressed={isSelected}
-                            onClick={() => {
-                              audioService.playUiSound('click');
-                              onChangeColorTheme(theme.id);
-                            }}
-                            className={`overflow-hidden rounded-2xl border text-left transition-colors cursor-pointer flex flex-col ${
-                              isSelected
-                                ? 'bg-[#241d17] border-[#dfb563] text-[#f4ead5]'
-                                : 'bg-[#120f0c] border-[#e8ce9e]/14 text-[#ddd0b8] hover:border-[#dfb563]/45 hover:text-[#f4ead5]'
-                            }`}
-                          >
-                            <div
-                              className="h-3 w-full shrink-0 border-b border-black/35"
-                              style={{ background: theme.previewGradientCss }}
-                            />
-                            <div className="px-2.5 py-2 flex flex-col gap-1">
-                              <div className="flex items-center justify-between gap-1">
-                                <span className="text-[11px] font-semibold truncate">
-                                  {theme.name}
-                                </span>
-                                {isSelected ? (
-                                  <Check size={11} className="text-[#dfb563] shrink-0" />
-                                ) : (
-                                  <span className="font-mono text-[9px] text-[#9d8e77]">
-                                    {theme.studyIndex || '00'}
-                                  </span>
-                                )}
-                              </div>
-                              <div className="flex items-center gap-1">
-                                {theme.stops.map((stop, idx) => (
-                                  <span
-                                    key={`${theme.id}-quick-stop-${idx}`}
-                                    className="w-2.5 h-2.5 rounded-full border border-white/20 shrink-0"
-                                    style={{ backgroundColor: stop.hex }}
+                    <div className="space-y-3 max-h-[min(460px,68vh)] overflow-y-auto no-scrollbar pr-0.5">
+                      {[
+                        {
+                          key: 'game',
+                          title: 'Game Palettes',
+                          items: COLOR_THEMES.filter((t) => t.category === 'game'),
+                        },
+                        {
+                          key: 'classic_study',
+                          title: 'Classic & Studies',
+                          items: COLOR_THEMES.filter((t) => t.category !== 'game'),
+                        },
+                      ].map((group) => (
+                        <div key={group.key} className="space-y-1.5">
+                          <div className="flex items-center justify-between px-0.5">
+                            <span className="font-mono text-[9px] uppercase tracking-wider text-[#9d8e77]">
+                              {group.title}
+                            </span>
+                            <span className="font-mono text-[9px] text-[#7a6b58]">
+                              {group.items.length}
+                            </span>
+                          </div>
+                          <div className="grid grid-cols-2 gap-2">
+                            {group.items.map((theme) => {
+                              const isSelected = currentTheme.id === theme.id;
+                              return (
+                                <button
+                                  key={theme.id}
+                                  type="button"
+                                  data-testid={`quick-theme-${theme.id}`}
+                                  aria-pressed={isSelected}
+                                  title={theme.subtitle}
+                                  onClick={() => {
+                                    audioService.playUiSound('click');
+                                    onChangeColorTheme(theme.id);
+                                  }}
+                                  className={`overflow-hidden rounded-2xl border text-left transition-colors cursor-pointer flex flex-col ${
+                                    isSelected
+                                      ? 'bg-[#241d17] border-[#dfb563] text-[#f4ead5]'
+                                      : 'bg-[#120f0c] border-[#e8ce9e]/14 text-[#ddd0b8] hover:border-[#dfb563]/45 hover:text-[#f4ead5]'
+                                  }`}
+                                >
+                                  <div
+                                    className="h-3 w-full shrink-0 border-b border-black/15"
+                                    style={{ background: theme.previewGradientCss }}
                                   />
-                                ))}
-                              </div>
-                            </div>
-                          </button>
-                        );
-                      })}
+                                  <div className="px-2.5 py-2 flex flex-col gap-1">
+                                    <div className="flex items-center justify-between gap-1">
+                                      <span className="text-[11px] font-semibold truncate">
+                                        {theme.name}
+                                      </span>
+                                      {isSelected ? (
+                                        <Check size={11} className="text-[#dfb563] shrink-0" />
+                                      ) : (
+                                        <span className="font-mono text-[9px] text-[#9d8e77] shrink-0">
+                                          {theme.badge || theme.studyIndex || '00'}
+                                        </span>
+                                      )}
+                                    </div>
+                                    <div className="flex items-center justify-between gap-1">
+                                      <div className="flex items-center gap-1">
+                                        {theme.stops.map((stop, idx) => (
+                                          <span
+                                            key={`${theme.id}-quick-stop-${idx}`}
+                                            className="w-2.5 h-2.5 rounded-full border border-white/20 shrink-0"
+                                            style={{ backgroundColor: stop.hex }}
+                                          />
+                                        ))}
+                                      </div>
+                                      <span className="font-mono text-[8px] uppercase text-[#877762]">
+                                        {theme.mode === 'light' ? 'Light' : 'Dark'}
+                                      </span>
+                                    </div>
+                                  </div>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ))}
                     </div>
                   </div>
                 )}
@@ -631,9 +659,9 @@ export const StoryPackLibrary: React.FC<StoryPackLibraryProps> = ({
               )}
               <span className="font-medium">
                 {isMusicMuted
-                  ? 'Music Muted'
+                  ? 'Muted'
                   : musicSnapshot.waitingForInteraction
-                    ? 'Play Music'
+                    ? 'Music'
                     : RETRO_MENU_TRACKS[musicSnapshot.trackId].shortLabel}
               </span>
             </button>
@@ -668,8 +696,8 @@ export const StoryPackLibrary: React.FC<StoryPackLibraryProps> = ({
                 </button>
               </div>
             ) : (
-              <div className="flex items-center gap-3 text-xs text-[#b6a68d] bg-[#1b1612]/90 border border-[#e8ce9e]/14 rounded-full px-4 py-2 shadow-sm">
-                <span className="whitespace-nowrap">Guest Mode</span>
+              <div className="flex items-center gap-2.5 text-xs text-[#b6a68d] bg-[#1b1612]/90 border border-[#e8ce9e]/14 rounded-full px-3.5 py-2 shadow-sm">
+                <span className="whitespace-nowrap" title="Guest Mode — saves stored locally">Local</span>
                 <button
                   type="button"
                   onClick={() => {
@@ -693,10 +721,10 @@ export const StoryPackLibrary: React.FC<StoryPackLibraryProps> = ({
               className="text-2xl sm:text-4xl font-serif font-bold tracking-tight text-[#f4ead5] leading-tight"
               style={{ textWrap: 'balance' }}
             >
-              Story Packs Library
+              Story Packs
             </h1>
-            <p className="text-xs sm:text-sm text-[#b6a68d] leading-relaxed">
-              Select a story world to launch its main screen, saves, and editor materials — or build, import, and export new packs with Side Story.
+            <p className="text-xs sm:text-sm text-[#b6a68d]">
+              Pick a world to play or edit, or create a new pack.
             </p>
           </div>
 
@@ -1118,7 +1146,13 @@ export const StoryPackLibrary: React.FC<StoryPackLibraryProps> = ({
                       referrerPolicy="no-referrer"
                       className="w-full h-full object-cover object-center"
                     />
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#1b1612] via-[#1b1612]/25 to-transparent pointer-events-none" />
+                    <div
+                      className="absolute inset-0 pointer-events-none"
+                      style={{
+                        background:
+                          'linear-gradient(to top, var(--bg-surface) 0%, transparent 55%)',
+                      }}
+                    />
                   </div>
 
                   <div className="p-5 flex-1 flex flex-col justify-between gap-4">
@@ -1300,6 +1334,19 @@ export const StoryPackLibrary: React.FC<StoryPackLibraryProps> = ({
                               <Wrench size={13} className="text-[#dfb563]" />
                               <span>Edit</span>
                             </button>
+
+                            {pack.isBuiltIn && pack.counts.quests === 0 && pack.counts.locations <= 1 && (
+                              <button
+                                type="button"
+                                data-testid={`restore-builtin-pack-${pack.id}`}
+                                onClick={() => void handleConfirmDeleteOrReset(pack, 'reset')}
+                                title="Restore built-in Chronicles of Tymeria data and assets"
+                                className="min-h-[42px] px-3.5 py-2 rounded-full bg-[#261e17] hover:bg-[#dfb563] text-[#dfb563] hover:text-[#120f0c] border border-[#dfb563]/45 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                              >
+                                <RotateCcw size={13} />
+                                <span>Restore</span>
+                              </button>
+                            )}
                           </div>
 
                           {/* Secondary Utility Strip */}
@@ -1316,7 +1363,7 @@ export const StoryPackLibrary: React.FC<StoryPackLibraryProps> = ({
                                 {exportingPackId === `${pack.id}:zip` ? (
                                   <Loader2 size={12} className="animate-spin text-[#dfb563]" />
                                 ) : (
-                                  <FileArchive size={12} className="text-[#dfb563]/85" />
+                                  <FileArchive size={12} className="text-[#dfb563]" />
                                 )}
                                 <span>ZIP</span>
                               </button>
@@ -1331,7 +1378,7 @@ export const StoryPackLibrary: React.FC<StoryPackLibraryProps> = ({
                                 {exportingPackId === `${pack.id}:json` ? (
                                   <Loader2 size={12} className="animate-spin text-[#dfb563]" />
                                 ) : (
-                                  <FileJson size={12} className="text-[#dfb563]/85" />
+                                  <FileJson size={12} className="text-[#dfb563]" />
                                 )}
                                 <span>JSON</span>
                               </button>
@@ -1398,7 +1445,7 @@ export const StoryPackLibrary: React.FC<StoryPackLibraryProps> = ({
         {/* Quiet Engine Footer */}
         <footer className="pt-4 pb-2 border-t border-[#e8ce9e]/10 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#8d7e69]">
           <span className="inline-flex items-center gap-1.5">
-            <Download size={12} className="text-[#dfb563]/70" />
+            <Download size={12} className="text-[#dfb563]" />
             <span>Each story pack stores isolated saves and full Side Story Studio materials.</span>
           </span>
           <span className="font-mono">Side Story · Your RPG Making Framework</span>

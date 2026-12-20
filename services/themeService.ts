@@ -5,9 +5,14 @@ export interface ColorStop {
   position: number; // 0..100
 }
 
+export type ColorThemeCategory = 'default' | 'game' | 'study';
+
 export interface ColorThemeDefinition {
   id: ColorThemeId;
   studyIndex?: string;
+  category?: ColorThemeCategory;
+  mode?: 'light' | 'dark';
+  badge?: string;
   name: string;
   subtitle: string;
   gradientStyle: 'linear' | 'glow';
@@ -97,6 +102,48 @@ function createStudyTheme(config: {
   );
   return {
     ...config,
+    category: 'study',
+    mode: 'dark',
+    previewGradientCss: buildLinearGradient(config.stops),
+    stageBackdropCss: backdrop,
+    stageGlowCss: glow,
+  };
+}
+
+function buildLightAtmosphericBackdrop(
+  canvasHex: string,
+  stops: [ColorStop, ColorStop, ColorStop, ColorStop]
+): { backdrop: string; glow: string } {
+  const [s0, s1, s2] = stops.map((s) => hexToRgbTuple(s.hex));
+  return {
+    backdrop: [
+      `radial-gradient(ellipse 72% 52% at 20% 12%, rgba(${s0}, 0.16) 0%, transparent 62%)`,
+      `radial-gradient(ellipse 68% 50% at 84% 18%, rgba(${s1}, 0.14) 0%, transparent 62%)`,
+      `radial-gradient(ellipse 70% 50% at 50% 92%, rgba(${s2}, 0.10) 0%, transparent 65%)`,
+      `linear-gradient(180deg, ${canvasHex} 0%, ${canvasHex} 100%)`,
+    ].join(', '),
+    glow: `radial-gradient(circle at 50% 42%, rgba(${s1}, 0.14), rgba(${s0}, 0.06) 44%, transparent 68%)`,
+  };
+}
+
+function createGameTheme(config: {
+  id: Exclude<ColorThemeId, 'classic'>;
+  studyIndex: string;
+  badge: string;
+  name: string;
+  subtitle: string;
+  mode: 'light' | 'dark';
+  gradientStyle: 'linear' | 'glow';
+  stops: [ColorStop, ColorStop, ColorStop, ColorStop];
+  tokens: ColorThemeDefinition['tokens'];
+}): ColorThemeDefinition {
+  const { backdrop, glow } =
+    config.mode === 'light'
+      ? buildLightAtmosphericBackdrop(config.tokens.canvas, config.stops)
+      : buildAtmosphericStageBackdrop(config.tokens.canvas, config.stops, config.gradientStyle);
+  return {
+    ...config,
+    category: 'game',
     previewGradientCss: buildLinearGradient(config.stops),
     stageBackdropCss: backdrop,
     stageGlowCss: glow,
@@ -106,37 +153,360 @@ function createStudyTheme(config: {
 export const COLOR_THEMES: ColorThemeDefinition[] = [
   {
     id: 'classic',
-    name: 'Obsidian Gold',
-    subtitle: 'Classic dark parchment & burnished brass',
+    category: 'default',
+    mode: 'light',
+    badge: 'Default',
+    name: 'Matte Slate',
+    subtitle: 'Clean daylight indie surfaces & cobalt brass',
     gradientStyle: 'linear',
     stops: [
-      { hex: '#120F0C', position: 0 },
-      { hex: '#2B2118', position: 37 },
-      { hex: '#DFB563', position: 67 },
-      { hex: '#F4EAD5', position: 100 },
+      { hex: '#ECEFF4', position: 0 },
+      { hex: '#CBD5E1', position: 37 },
+      { hex: '#2B5B9E', position: 67 },
+      { hex: '#1A2230', position: 100 },
     ],
-    previewGradientCss: 'linear-gradient(90deg, #1b1612 0%, #6d5227 37%, #dfb563 67%, #f4ead5 100%)',
+    previewGradientCss: 'linear-gradient(90deg, #eceff4 0%, #cbd5e1 37%, #2b5b9e 67%, #1a2230 100%)',
     stageBackdropCss:
-      'radial-gradient(ellipse 75% 60% at 50% 35%, rgba(180, 120, 50, 0.14) 0%, rgba(28, 22, 30, 0.72) 48%, rgba(18, 15, 12, 0.98) 100%)',
-    stageGlowCss: 'radial-gradient(circle at 50% 42%, rgba(217, 155, 67, 0.16), transparent 62%)',
+      'radial-gradient(ellipse 80% 60% at 50% 0%, rgba(43, 91, 158, 0.08) 0%, rgba(236, 239, 244, 0.92) 60%, #e4e8f0 100%)',
+    stageGlowCss: 'radial-gradient(circle at 50% 42%, rgba(43, 91, 158, 0.10), transparent 64%)',
     tokens: {
-      canvas: '#120f0c',
-      surface: '#1b1612',
-      elevated: '#241d17',
-      hover: '#2e251d',
-      accent: '#dfb563',
-      accentHover: '#ecc981',
-      accentDeep: '#a67b32',
-      accentSecondary: '#d6c7ae',
-      onAccent: '#120f0c',
-      ink: '#f4ead5',
-      inkSecondary: '#b6a68d',
-      inkMuted: '#8d7e69',
-      borderRgb: '232, 206, 158',
-      accentRgb: '223, 181, 99',
-      secondaryRgb: '182, 166, 141',
+      canvas: '#eceff4',
+      surface: '#ffffff',
+      elevated: '#e2e7ef',
+      hover: '#d5dce6',
+      accent: '#2b5b9e',
+      accentHover: '#234a82',
+      accentDeep: '#1d3e6e',
+      accentSecondary: '#1f7a5a',
+      onAccent: '#ffffff',
+      ink: '#1a2230',
+      inkSecondary: '#475569',
+      inkMuted: '#64748b',
+      borderRgb: '148, 163, 184',
+      accentRgb: '43, 91, 158',
+      secondaryRgb: '31, 122, 90',
     },
   },
+  createGameTheme({
+    id: 'hyrule',
+    studyIndex: 'G1',
+    badge: 'Zelda',
+    name: 'Hyrule Crest',
+    subtitle: 'Wild forest & Triforce gold',
+    mode: 'dark',
+    gradientStyle: 'glow',
+    stops: [
+      { hex: '#1E5C45', position: 0 },
+      { hex: '#47C49E', position: 36 },
+      { hex: '#F4C95D', position: 70 },
+      { hex: '#B6E6FF', position: 100 },
+    ],
+    tokens: {
+      canvas: '#0b1411',
+      surface: '#12201b',
+      elevated: '#1a2e27',
+      hover: '#233d34',
+      accent: '#F4C95D',
+      accentHover: '#FAE09B',
+      accentDeep: '#C6972E',
+      accentSecondary: '#47C49E',
+      onAccent: '#131006',
+      ink: '#EEF7F2',
+      inkSecondary: '#B2CCBF',
+      inkMuted: '#7F9E90',
+      borderRgb: '122, 204, 174',
+      accentRgb: '244, 201, 93',
+      secondaryRgb: '71, 196, 158',
+    },
+  }),
+  createGameTheme({
+    id: 'midgar',
+    studyIndex: 'G2',
+    badge: 'FFVII',
+    name: 'Mako Reactor',
+    subtitle: 'Lifestream cyan & steel plate',
+    mode: 'dark',
+    gradientStyle: 'linear',
+    stops: [
+      { hex: '#101B1E', position: 0 },
+      { hex: '#226A6C', position: 36 },
+      { hex: '#4CF0C8', position: 70 },
+      { hex: '#D5FFF3', position: 100 },
+    ],
+    tokens: {
+      canvas: '#091114',
+      surface: '#101c21',
+      elevated: '#182930',
+      hover: '#213842',
+      accent: '#4CF0C8',
+      accentHover: '#A6FBE4',
+      accentDeep: '#1E9B7D',
+      accentSecondary: '#74B9FF',
+      onAccent: '#061816',
+      ink: '#EBFAF6',
+      inkSecondary: '#A8C7C4',
+      inkMuted: '#779A99',
+      borderRgb: '76, 240, 200',
+      accentRgb: '76, 240, 200',
+      secondaryRgb: '116, 185, 255',
+    },
+  }),
+  createGameTheme({
+    id: 'bonfire',
+    studyIndex: 'G3',
+    badge: 'Souls',
+    name: 'Ashen Bonfire',
+    subtitle: 'Tarnished iron & ember gold',
+    mode: 'dark',
+    gradientStyle: 'glow',
+    stops: [
+      { hex: '#2C221E', position: 0 },
+      { hex: '#B84A24', position: 42 },
+      { hex: '#E8A849', position: 74 },
+      { hex: '#F0D9B5', position: 100 },
+    ],
+    tokens: {
+      canvas: '#120f0d',
+      surface: '#1c1714',
+      elevated: '#28201b',
+      hover: '#352a23',
+      accent: '#E8A849',
+      accentHover: '#F5C982',
+      accentDeep: '#B37320',
+      accentSecondary: '#D96336',
+      onAccent: '#181006',
+      ink: '#F6EFE4',
+      inkSecondary: '#C8B9A6',
+      inkMuted: '#998977',
+      borderRgb: '232, 168, 73',
+      accentRgb: '232, 168, 73',
+      secondaryRgb: '184, 74, 36',
+    },
+  }),
+  createGameTheme({
+    id: 'phantom',
+    studyIndex: 'G4',
+    badge: 'Persona',
+    name: 'Phantom Red',
+    subtitle: 'Ink charcoal & rebellion crimson',
+    mode: 'dark',
+    gradientStyle: 'linear',
+    stops: [
+      { hex: '#0D0D0F', position: 0 },
+      { hex: '#8C1018', position: 34 },
+      { hex: '#E61E2A', position: 68 },
+      { hex: '#F5F5F5', position: 100 },
+    ],
+    tokens: {
+      canvas: '#0b0b0d',
+      surface: '#151518',
+      elevated: '#212126',
+      hover: '#2e2e36',
+      accent: '#FF5460',
+      accentHover: '#FF8A92',
+      accentDeep: '#C91622',
+      accentSecondary: '#F5F5F5',
+      onAccent: '#160507',
+      ink: '#F7F7F7',
+      inkSecondary: '#C4C4CC',
+      inkMuted: '#9494A0',
+      borderRgb: '255, 84, 96',
+      accentRgb: '255, 84, 96',
+      secondaryRgb: '245, 245, 245',
+    },
+  }),
+  createGameTheme({
+    id: 'hollow',
+    studyIndex: 'G5',
+    badge: 'Hollow',
+    name: 'Hallownest',
+    subtitle: 'Cavern indigo & lifeblood pale',
+    mode: 'dark',
+    gradientStyle: 'glow',
+    stops: [
+      { hex: '#141926', position: 0 },
+      { hex: '#456990', position: 38 },
+      { hex: '#7AD7F0', position: 72 },
+      { hex: '#EAECEF', position: 100 },
+    ],
+    tokens: {
+      canvas: '#0c1018',
+      surface: '#141a26',
+      elevated: '#1d2638',
+      hover: '#27334a',
+      accent: '#7AD7F0',
+      accentHover: '#B5ECFA',
+      accentDeep: '#3D9BB8',
+      accentSecondary: '#C8D6E5',
+      onAccent: '#07141c',
+      ink: '#F0F4F8',
+      inkSecondary: '#B2C0D1',
+      inkMuted: '#8494AB',
+      borderRgb: '122, 215, 240',
+      accentRgb: '122, 215, 240',
+      secondaryRgb: '234, 236, 239',
+    },
+  }),
+  createGameTheme({
+    id: 'underworld',
+    studyIndex: 'G6',
+    badge: 'Hades',
+    name: 'Stygian Blood',
+    subtitle: 'Olympian bronze, ruby & teal',
+    mode: 'dark',
+    gradientStyle: 'glow',
+    stops: [
+      { hex: '#261224', position: 0 },
+      { hex: '#D93848', position: 38 },
+      { hex: '#F2B749', position: 70 },
+      { hex: '#4FD1B8', position: 100 },
+    ],
+    tokens: {
+      canvas: '#120a14',
+      surface: '#1d111f',
+      elevated: '#2a192d',
+      hover: '#38223c',
+      accent: '#F2B749',
+      accentHover: '#FAD482',
+      accentDeep: '#C2821E',
+      accentSecondary: '#FF6B78',
+      onAccent: '#180e06',
+      ink: '#FAF0F4',
+      inkSecondary: '#CDB3C2',
+      inkMuted: '#9D8293',
+      borderRgb: '217, 56, 72',
+      accentRgb: '242, 183, 73',
+      secondaryRgb: '79, 209, 184',
+    },
+  }),
+  createGameTheme({
+    id: 'cybercity',
+    studyIndex: 'G7',
+    badge: 'Cyber',
+    name: 'Night City',
+    subtitle: 'Street yellow & neon cyan',
+    mode: 'dark',
+    gradientStyle: 'linear',
+    stops: [
+      { hex: '#121426', position: 0 },
+      { hex: '#FCEE0A', position: 38 },
+      { hex: '#00F0FF', position: 72 },
+      { hex: '#FF0055', position: 100 },
+    ],
+    tokens: {
+      canvas: '#0a0b14',
+      surface: '#131524',
+      elevated: '#1c1f36',
+      hover: '#262a48',
+      accent: '#FCEE0A',
+      accentHover: '#FEF56E',
+      accentDeep: '#C9B900',
+      accentSecondary: '#00F0FF',
+      onAccent: '#0c0d12',
+      ink: '#F2F4FF',
+      inkSecondary: '#B3B9D6',
+      inkMuted: '#838AA8',
+      borderRgb: '0, 240, 255',
+      accentRgb: '252, 238, 10',
+      secondaryRgb: '255, 0, 85',
+    },
+  }),
+  createGameTheme({
+    id: 'pipboy',
+    studyIndex: 'G8',
+    badge: 'Fallout',
+    name: 'Vault CRT',
+    subtitle: 'Phosphor green terminal glow',
+    mode: 'dark',
+    gradientStyle: 'glow',
+    stops: [
+      { hex: '#061409', position: 0 },
+      { hex: '#124D22', position: 36 },
+      { hex: '#3CFF6E', position: 72 },
+      { hex: '#B6FFC8', position: 100 },
+    ],
+    tokens: {
+      canvas: '#060f08',
+      surface: '#0b1b0f',
+      elevated: '#122918',
+      hover: '#1a3822',
+      accent: '#3CFF6E',
+      accentHover: '#96FFB0',
+      accentDeep: '#199E3D',
+      accentSecondary: '#B6FFC8',
+      onAccent: '#041709',
+      ink: '#E2FFE8',
+      inkSecondary: '#9CD9AB',
+      inkMuted: '#6AA87B',
+      borderRgb: '60, 255, 110',
+      accentRgb: '60, 255, 110',
+      secondaryRgb: '182, 255, 200',
+    },
+  }),
+  createGameTheme({
+    id: 'gameboy',
+    studyIndex: 'G9',
+    badge: 'DMG-01',
+    name: 'Pocket DMG',
+    subtitle: 'Classic 4-shade olive LCD',
+    mode: 'light',
+    gradientStyle: 'linear',
+    stops: [
+      { hex: '#9BBC0F', position: 0 },
+      { hex: '#8BAC0F', position: 35 },
+      { hex: '#306230', position: 70 },
+      { hex: '#0F380F', position: 100 },
+    ],
+    tokens: {
+      canvas: '#cadc9f',
+      surface: '#dce9bc',
+      elevated: '#c0d492',
+      hover: '#b1c77f',
+      accent: '#1f4d24',
+      accentHover: '#153819',
+      accentDeep: '#0f380f',
+      accentSecondary: '#306230',
+      onAccent: '#e6f0cb',
+      ink: '#0f2814',
+      inkSecondary: '#274722',
+      inkMuted: '#3b5c34',
+      borderRgb: '48, 98, 48',
+      accentRgb: '31, 77, 36',
+      secondaryRgb: '48, 98, 48',
+    },
+  }),
+  createGameTheme({
+    id: 'stardew',
+    studyIndex: 'G10',
+    badge: 'Stardew',
+    name: 'Pelican Farm',
+    subtitle: 'Warm parchment, leaf & timber',
+    mode: 'light',
+    gradientStyle: 'linear',
+    stops: [
+      { hex: '#87CEEB', position: 0 },
+      { hex: '#64B554', position: 38 },
+      { hex: '#E8A33D', position: 72 },
+      { hex: '#7A4E2D', position: 100 },
+    ],
+    tokens: {
+      canvas: '#f4ecd8',
+      surface: '#fffbf0',
+      elevated: '#e9dec3',
+      hover: '#ddd0b0',
+      accent: '#2c6b31',
+      accentHover: '#215426',
+      accentDeep: '#1b451f',
+      accentSecondary: '#9c5221',
+      onAccent: '#fffdf7',
+      ink: '#2d2116',
+      inkSecondary: '#5c4632',
+      inkMuted: '#755c46',
+      borderRgb: '122, 78, 45',
+      accentRgb: '44, 107, 49',
+      secondaryRgb: '156, 82, 33',
+    },
+  }),
   createStudyTheme({
     id: 'horizon',
     studyIndex: '01',
@@ -459,6 +829,7 @@ export function applyColorThemeToDocument(id?: ColorThemeId | string | null): Co
   if (typeof document !== 'undefined') {
     const root = document.documentElement;
     root.dataset.colorTheme = theme.id;
+    root.dataset.themeMode = theme.mode || (theme.id === 'classic' ? 'light' : 'dark');
     const t = theme.tokens;
     root.style.setProperty('--bg-canvas', t.canvas);
     root.style.setProperty('--bg-surface', t.surface);
